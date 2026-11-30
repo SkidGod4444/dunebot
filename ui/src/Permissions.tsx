@@ -71,7 +71,7 @@ export function Permissions() {
           )}
           {r.action === "mail-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              Apple Mail, every account in it, only when you ask about your email in a chat ("any new emails?"). Never in scheduled chats, never for another bot, and from your phone only with Phone's reading switch on. Searches look at subjects and senders; reading a message doesn't mark it read. Mail must be open.
+              Apple Mail, every account in it, only when you ask about your own email in a chat ("check my email", "in Apple Mail"; not just "any new emails?"). Never in scheduled chats, never for another bot, and from your phone only with Phone's reading switch on. Searches look at subjects and senders; reading a message doesn't mark it read. Mail must be open.
             </p>
           )}
           {r.action === "mail-draft" && r.mode !== "never" && (

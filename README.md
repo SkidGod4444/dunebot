@@ -185,8 +185,8 @@ voice local even with keys saved.
   asks once to let Dune Bot control Notes (Automation, no Full Disk Access). The activity log keeps
   what was searched for, never a note's text.
 - **Apple Mail** (macOS: `search_mail`, `read_mail`, `draft_mail`, `core/src/macapps/mail.rs`), every
-  account in it, under the same rule as Notes; asking about your email ("any new emails?") names
-  Gmail and Mail alike. Searches match subjects and senders (Sent: recipients), read in bulk and
+  account in it, under the same rule as Notes: since every account in Mail opens at once, only your own
+  mail named as yours counts ("check my email", "in Apple Mail"); "any new emails?" names Gmail only. Searches match subjects and senders (Sent: recipients), read in bulk and
   filtered by Dune Bot: Mail's own search takes about a minute over a large inbox, and message text
   can't be searched quickly. Reading doesn't mark mail read. A draft shows whole on a card (from,
   to, cc, subject, text) and waits in Mail's Drafts: Dune Bot never sends, deletes or moves mail, and

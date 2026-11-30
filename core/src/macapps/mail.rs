@@ -26,7 +26,7 @@ pub fn tools() -> Vec<Value> {
     vec![
         json!({
             "name": SEARCH,
-            "description": "Search the user's Apple Mail (on this Mac, every account in it) for messages whose subject or sender contains all the given words (Sent: subject or recipients); with no words, the most recent. Message text isn't searched. Only when the user asked about their email in this conversation (\"check my email\"); otherwise it's refused and you say how to ask. Returns each message's id, date, sender, subject, account and whether it's unread. Then read_mail for one message. Mail must be open.",
+            "description": "Search the user's Apple Mail (on this Mac, every account in it) for messages whose subject or sender contains all the given words (Sent: subject or recipients); with no words, the most recent. Message text isn't searched. Only when the user asked about their own email in this conversation (\"check my email\", \"in Apple Mail\"); otherwise it's refused and you say how to ask. Returns each message's id, date, sender, subject, account and whether it's unread. Then read_mail for one message. Mail must be open.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -166,7 +166,7 @@ async fn draft(app: &App, thread: &Thread, args: &Value) -> Result<String, Strin
     if !from.is_empty() && !is_address(from) {
         return Err("\"from\" is one of the user's email addresses, or left out for Mail's default.".into());
     }
-    // The card shows the whole draft, exactly as Mail will hold it.
+    // The card shows the whole draft as written; Mail adds the user's signature when it saves it.
     let shown = format!(
         "From: {}\nTo: {}\n{}Subject: {}\n\n{}",
         if from.is_empty() { "your default Mail account" } else { from },
@@ -175,7 +175,7 @@ async fn draft(app: &App, thread: &Thread, args: &Value) -> Result<String, Strin
         subject,
         body
     );
-    app.gate(&thread.id, Action::MailDraft, "Mail: save a draft (not sent)", &shown).await?;
+    app.gate(&thread.id, Action::MailDraft, "Mail: save a draft (not sent; Mail adds your signature)", &shown).await?;
     let done = jxa(MacApp::Mail, SCRIPT, &json!({ "op": "mail-draft", "to": to, "cc": cc, "subject": subject, "body": body, "from": from })).await?;
     let sender = done.get("from").and_then(Value::as_str).unwrap_or("");
     Ok(format!(
@@ -251,7 +251,11 @@ function run(argv) {
     throw new Error("DUNEBOT: Mail kept changing while Dune Bot read it (new mail arriving). Try again in a moment.");
   }
   if (input.op === "mail-read") {
-    const m = boxOf(input.mailbox).messages.byId(input.id);
+    // Mail finds an id in any mailbox (an inbox's lookup reaches Sent, Trash, Drafts): only the
+    // mailbox searched may be read.
+    const box = boxOf(input.mailbox);
+    if (!box.messages.id().includes(input.id)) throw new Error("DUNEBOT: No message with that id in the " + input.mailbox + ". Search again for its id.");
+    const m = box.messages.byId(input.id);
     const list = (r) => { try { return r.address().join(", "); } catch (e) { return ""; } };
     const sent = input.mailbox === "sent";
     return JSON.stringify({
@@ -274,9 +278,10 @@ function run(argv) {
     for (const a of input.to) msg.toRecipients.push(Mail.ToRecipient({ address: a }));
     for (const a of input.cc || []) msg.ccRecipients.push(Mail.CcRecipient({ address: a }));
     msg.save();
+    // No close: Mail ignores it for a message never shown. The hidden message lasts until Mail
+    // quits, which drops it quietly, keeping the one saved draft (checked on a real Mac).
     let sender = "";
     try { sender = msg.sender(); } catch (e) {}
-    msg.close();
     return JSON.stringify({ from: sender });
   }
   throw new Error("DUNEBOT: unknown request");

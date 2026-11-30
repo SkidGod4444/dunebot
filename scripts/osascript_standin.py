@@ -51,9 +51,10 @@ if op == "mail-search":
     hits = sorted([m for m in box if all(w in (m["subject"] + "\n" + m[who]).lower() for w in words)], key=lambda m: m["date"], reverse=True)
     print(json.dumps({"total": len(hits), "messages": [{k: m[k] for k in ("id", "date", "subject", "unread", "account", who)} for m in hits[: req.get("limit", 10)]]}))
 elif op == "mail-read":
-    m = next((m for m in MAIL[req.get("mailbox", "inbox")] if m["id"] == req.get("id")), None)
+    box = req.get("mailbox", "inbox")
+    m = next((m for m in MAIL[box] if m["id"] == req.get("id")), None)
     if m is None:
-        fail("Error: Can't get object.", -1728)
+        fail(f"DUNEBOT: No message with that id in the {box}. Search again for its id.", -2700)
     print(json.dumps({k: m[k] for k in ("from", "to", "cc", "date", "subject", "account", "attachments", "text")}))
 elif op == "mail-draft":
     if req.get("from") and req["from"] != "me@example.org":
