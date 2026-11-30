@@ -20,11 +20,12 @@ use crate::{
 const MAX_OUTPUT: usize = 30_000;
 const MAX_READ: u64 = 256 * 1024;
 
-/// Every tool, with the connected accounts' (connectors/).
+/// Every tool, with the connected accounts' (connectors/) and, on a Mac, Notes' (macapps/).
 pub fn list_for(app: &App) -> Value {
     let mut all = list();
     if let Some(a) = all.as_array_mut() {
         a.extend(crate::connectors::tools(app));
+        a.extend(crate::macapps::tools());
     }
     all
 }
@@ -229,6 +230,8 @@ pub async fn call(app: &Arc<App>, thread: &Thread, name: &str, args: &Value) -> 
         "press_keys" => press_keys(app, thread, args).await,
         // The user's accounts (connectors/): each read only when the user asked for it in this chat.
         _ if crate::connectors::owns(name) => crate::connectors::call(app, thread, name, args).await,
+        // Apple Notes (macapps/): read only when the user asked for their notes in this chat.
+        _ if crate::macapps::owns(name) => crate::macapps::call(app, thread, name, args).await,
         _ => Err(format!("Dune Bot has no tool named \"{name}\".")),
     };
     match r {

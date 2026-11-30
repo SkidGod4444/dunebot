@@ -112,6 +112,13 @@ const SHOTS = [
   ["log-file", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "log-file.js") }],
 ];
 const problems = [];
+// The New bot editor's chips, a Mac's page (the Mac's own apps: reading in the first group, changes
+// with the accounts); other systems' pages have 10 and 5.
+const BOT_PILLS_MAC = "11,6";
+const MAC_ONLY = ["notes-read", "notes-write", "mail-read", "mail-draft", "messages-read"];
+// The core's default for a new bot, as the page sees it: a Mac drawing another system's page has a
+// core that offers the Mac's apps, which that page doesn't show.
+const botCore = (res) => (res.coreDefault ?? []).filter((k) => res.platform === "darwin" || !MAC_ONLY.includes(k));
 // DUNEBOT_SNAPSHOT_ONLY=caption,caption-stream: just those views.
 const only = process.env.DUNEBOT_SNAPSHOT_ONLY?.split(",").map((s) => s.trim()).filter(Boolean);
 
@@ -274,10 +281,9 @@ for (const theme of ["light", "dark"])
       const good =
         name === "bots-new"
           ? res?.groups?.join() === "What it may do,Changes in your accounts (sending, posting, editing)" &&
-            res.pills?.join() === "10,5" &&
-            res.on?.[0]?.length === 10 &&
+            res.pills?.join() === (res.platform === "darwin" ? BOT_PILLS_MAC : "10,5") &&
+            res.on?.[0]?.length === botCore(res).length &&
             res.on?.[1]?.length === 0 &&
-            res.coreDefault?.length === 10 &&
             !res.coreDefault.some((k) => accounts.includes(k)) &&
             res.summary?.some((s) => s.endsWith("No account changes; the rest Permissions allows"))
           : name === "schedules-delete"
@@ -287,7 +293,7 @@ for (const theme of ["light", "dark"])
       else
         note +=
           name === "bots-new"
-            ? " 15 actions in two groups, a new bot starts without account changes (here and in the core)"
+            ? ` ${res.pills[0] + res.pills[1]} actions in two groups, a new bot starts without account changes (here and in the core)`
             : name === "schedules-delete"
               ? " asks first, comes into view from the window's bottom, Cancel has the keyboard, not dimmed with the off row"
               : " the draft stays with its chat";
@@ -337,6 +343,16 @@ for (const theme of ["light", "dark"])
         (mac ? /Apple's Dictation is also turned on/.test(res.warning ?? "") : res.warning === null);
       if (!ok) problems.push(`${name} ${theme}: the dictation key picker didn't pick Ctrl twice (${JSON.stringify(res)})`);
       else note += ` dictation key: ${res.buttons.join(" / ")}; picked ${res.picked}${mac ? "; Apple Dictation warning shown" : ""}`;
+    }
+    if (name === "permissions") {
+      // Apple Notes' rows on a Mac only (a Mac drawing Windows' page has none).
+      let res = null;
+      try {
+        res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
+      } catch {}
+      const mac = res?.platform === "darwin";
+      if (!res || res.notesRead !== mac || res.notesWrite !== mac) problems.push(`${name} ${theme}: Notes' rows should be ${mac ? "shown" : "hidden"} (${JSON.stringify(res)})`);
+      else note += mac ? " Notes rows shown" : " no Notes rows";
     }
     if (name === "settings-updates") {
       // The switch saves "off" and "on"; a newer version shows with a link to the releases page; and

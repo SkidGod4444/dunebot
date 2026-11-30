@@ -257,8 +257,10 @@ pub fn switch_for(action: crate::policy::Action) -> Option<&'static str> {
         | A::GmailWrite
         | A::NotionWrite
         | A::CalendarWrite
-        | A::XPost => Some(ACTIONS),
-        A::Point => None,
+        | A::XPost
+        | A::NotesWrite => Some(ACTIONS),
+        // Reading Notes from the phone follows the accounts' switch (phone.reads, asked.rs), like Gmail.
+        A::Point | A::NotesRead => None,
     }
 }
 

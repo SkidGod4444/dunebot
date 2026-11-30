@@ -10,6 +10,7 @@ mod dictation;
 mod fixes;
 mod keys;
 mod lookonly;
+mod macapps;
 mod app;
 mod deepgram;
 mod history;

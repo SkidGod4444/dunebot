@@ -49,6 +49,8 @@ export function botLook(id: string) {
 /** What each action lets a bot do, in a few words: every action of the core's (core/src/policy.rs
  * Action::ALL, in its order), so a bot can be given any of them. The account changes are their own
  * group: their reads follow the chat as for any chat (only when you ask). */
+/** Apple Notes' tools exist only on a Mac (core/src/macapps). */
+const MAC = window.dunebot?.platform === "darwin";
 export const MAY: [string, string][] = [
   ["run-command", "Run commands"],
   ["write-file", "Change files"],
@@ -60,6 +62,7 @@ export const MAY: [string, string][] = [
   ["click", "Click"],
   ["type", "Type"],
   ["find-location", "Location"],
+  ...(MAC ? ([["notes-read", "Read notes"]] as [string, string][]) : []),
 ];
 export const MAY_ACCOUNTS: [string, string][] = [
   ["slack-write", "Slack"],
@@ -67,6 +70,7 @@ export const MAY_ACCOUNTS: [string, string][] = [
   ["notion-write", "Notion"],
   ["calendar-write", "Calendar"],
   ["x-post", "Post on X"],
+  ...(MAC ? ([["notes-write", "Create notes"]] as [string, string][]) : []),
 ];
 /** What a new bot starts with: everything on this computer, no changes in your accounts (sending,
  * posting, editing), so a bot never sends or posts until you switch that on for it. */
@@ -78,7 +82,7 @@ export const MAY_ALL: [string, string][] = [...MAY, ...MAY_ACCOUNTS];
 export function mayText(may: string[]) {
   const label = (k: string) => {
     const [key, l] = MAY_ALL.find(([x]) => x === k) ?? [k, k];
-    return MAY_ACCOUNTS.some(([x]) => x === key) && key !== "x-post" ? `change ${l}` : l[0].toLowerCase() + l.slice(1);
+    return MAY_ACCOUNTS.some(([x]) => x === key) && key !== "x-post" && key !== "notes-write" ? `change ${l}` : l[0].toLowerCase() + l.slice(1);
   };
   const yes = MAY_ALL.filter(([k]) => may.includes(k)).map(([k]) => k);
   const no = MAY_ALL.filter(([k]) => !may.includes(k)).map(([k]) => k);

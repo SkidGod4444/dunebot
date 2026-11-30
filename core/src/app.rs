@@ -389,7 +389,7 @@ impl App {
             .iter()
             .map(|a| {
                 let choices: &[&str] = if *a == Action::RunCommand { &["auto", "ask", "always", "never"] } else { &["ask", "always", "never"] };
-                json!({ "action": a.key(), "label": a.label(), "mode": self.mode(*a).key(), "choices": choices })
+                json!({ "action": a.key(), "label": a.label(), "mode": self.mode(*a).key(), "choices": choices, "mac": a.mac_only() })
             })
             .collect();
         let mut prefs = serde_json::Map::new();
@@ -457,7 +457,7 @@ impl App {
         Ok(())
     }
 
-    fn ledger(&self, thread_id: &str, action: Action, target: &str, decision: &str, detail: &str) {
+    pub fn ledger(&self, thread_id: &str, action: Action, target: &str, decision: &str, detail: &str) {
         let _ = self.db(|d| d.ledger_add(Some(thread_id), action.key(), target, decision, detail));
     }
 
@@ -563,7 +563,9 @@ impl App {
         let id = new_id();
         let (tx, rx) = oneshot::channel();
         // The card shows where it runs; `why` (Auto) says why this one asks.
-        let shown = detail.split("; asked because ").next().unwrap_or(detail);
+        // Only the reason the gate added comes off: the words "; asked because" inside a command or a
+        // note stay on the card, so nothing after them can hide from the user.
+        let shown = why.and_then(|w| detail.strip_suffix(&format!("; asked because {w}"))).unwrap_or(detail);
         let meta = json!({
             "approvalId": id, "action": action.key(), "label": action.label(),
             "target": target, "detail": shown, "why": why, "status": "pending",
