@@ -169,8 +169,9 @@ voice local even with keys saved.
   matching can miss a disguised command, and a plain fetch can carry text in its address. On Windows
   Auto always asks. Scheduled chats always ask.
 - **The file tools never touch,** whatever the settings: SSH/GPG keys, cloud and package logins,
-  keychains, browser profiles, Messages, Mail and Notes data, other apps' private data (Safari,
-  every app's container, chat apps), `.env` files, Dune Bot's own data. A command
+  keychains, browser profiles, Messages, Mail and Notes data, iPhone backups, `.env` files, Dune
+  Bot's own data; and while Dune Bot has Full Disk Access, every app's data folder (Safari, chat
+  apps, every app's container). A command
   you allow runs with your full access and can reach these; the card shows it first.
 - **Approval cards are single use.** "Allow all … in this chat" covers that one action type, in that
   chat only (history window only; the card beside the pointer offers just "Allow once" and "Don't
@@ -193,8 +194,9 @@ voice local even with keys saved.
   "iMessage"; not "send a message" or "my message"), never from your phone (one-time codes arrive by
   text), never in scheduled chats, and new bots start without it. Agents are told not to repeat a
   code or password unless you asked for it. Dune Bot can't send messages. Full Disk Access opens
-  other apps' data to commands too, so all of it is off limits to the file tools and asks under
-  Auto; turning the row off doesn't remove that access (remove it in System Settings).
+  other apps' data to commands too, so while Dune Bot has it, every app's data folder is off limits
+  to the file tools and asks under Auto (without it, macOS guards the private ones itself); turning
+  the row off doesn't remove that access (remove it in System Settings).
 - **Apple Mail** (macOS: `search_mail`, `read_mail`, `draft_mail`, `core/src/macapps/mail.rs`),
   every account in it, under the same rule as Notes: since every account in Mail opens at once, only
   your own mail named as yours counts ("check my email", "in Apple Mail"); "any new emails?" names

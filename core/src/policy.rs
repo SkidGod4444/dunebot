@@ -255,10 +255,37 @@ const PROTECTED_UNDER_HOME: &[&str] = &[
     "library/cookies",
     "library/messages",
     "library/mail",
-    // Every app's private data, Apple's and others' (Notes, Messages, Safari, WhatsApp, Telegram…):
-    // macOS keeps these from any app without Full Disk Access, which Messages search needs (macapps/
-    // messages.rs). With it, this list is the only thing between a command and them. Derived from
-    // what macOS refuses a process without the grant (2026-12-01), plus Calendars and Reminders.
+    // Apple Notes' own store: notes are read through the Notes tools (macapps/), under their rule.
+    "library/group containers/group.com.apple.notes",
+    "library/containers/com.apple.notes",
+    // iPhone and iPad backups (their messages, photos and more).
+    "library/application support/mobilesync",
+    "library/application support/com.apple.tcc",
+    "library/application support/google/chrome",
+    "library/application support/bravesoftware",
+    "library/application support/microsoft edge",
+    "library/application support/firefox",
+    ".config/gh",
+    ".config/google-chrome",
+    ".config/chromium",
+    ".config/bravesoftware",
+    ".mozilla",
+    ".local/share/keyrings",
+    "appdata/roaming/microsoft/credentials",
+    "appdata/local/microsoft/credentials",
+    "appdata/roaming/microsoft/protect",
+    "appdata/local/google/chrome/user data",
+    "appdata/local/microsoft/edge/user data",
+    "appdata/roaming/mozilla",
+];
+
+/// With Full Disk Access (Messages search needs it: macapps/messages.rs), every app's private data
+/// too: Apple's and others' (Messages, Safari, WhatsApp, Telegram…). macOS keeps these from an app
+/// without the grant; with it, this list is the only thing between a command or a file tool and
+/// them. Without the grant they stay as macOS has them (the user's choice, 2026-12-01: most app
+/// folders aren't private, and some hold the user's documents). Derived from what macOS refuses a
+/// process without the grant on a real Mac (226 folders, 2026-12-01), plus Calendars and Reminders.
+const WITH_FULL_DISK: &[&str] = &[
     "library/containers",
     "library/group containers",
     "library/daemon containers",
@@ -295,27 +322,54 @@ const PROTECTED_UNDER_HOME: &[&str] = &[
     "library/application support/com.apple.sharedfilelist",
     "library/application support/differentialprivacy",
     "library/application support/discord",
-    // iPhone and iPad backups (their messages, photos and more).
-    "library/application support/mobilesync",
     "library/application support/com.apple.launchservicestemplateapp.dv",
-    "library/application support/com.apple.tcc",
-    "library/application support/google/chrome",
-    "library/application support/bravesoftware",
-    "library/application support/microsoft edge",
-    "library/application support/firefox",
-    ".config/gh",
-    ".config/google-chrome",
-    ".config/chromium",
-    ".config/bravesoftware",
-    ".mozilla",
-    ".local/share/keyrings",
-    "appdata/roaming/microsoft/credentials",
-    "appdata/local/microsoft/credentials",
-    "appdata/roaming/microsoft/protect",
-    "appdata/local/google/chrome/user data",
-    "appdata/local/microsoft/edge/user data",
-    "appdata/roaming/mozilla",
 ];
+
+/// Whether Dune Bot has Full Disk Access (macOS), looked at again after 30 s: a folder macOS keeps
+/// from apps without it opens. Never elsewhere.
+pub fn full_disk() -> bool {
+    #[cfg(test)]
+    if let Some(v) = FULL_DISK_TEST.with(|c| c.get()) {
+        return v;
+    }
+    if !cfg!(target_os = "macos") {
+        return false;
+    }
+    static SEEN: std::sync::Mutex<Option<(std::time::Instant, bool)>> = std::sync::Mutex::new(None);
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, v)) = *seen {
+        if at.elapsed() < std::time::Duration::from_secs(30) {
+            return v;
+        }
+    }
+    let v = full_disk_now();
+    *seen = Some((std::time::Instant::now(), v));
+    v
+}
+
+fn full_disk_now() -> bool {
+    let Some(home) = home() else { return true };
+    for p in ["Library/Application Support/com.apple.TCC", "Library/Safari", "Library/Mail", "Library/Messages", "Library/Biome"] {
+        match std::fs::read_dir(home.join(p)) {
+            Ok(_) => return true,
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => return false,
+            Err(_) => continue,
+        }
+    }
+    // Nothing there to tell by: the wide list (the safe side).
+    true
+}
+
+#[cfg(test)]
+thread_local! {
+    static FULL_DISK_TEST: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Tests: as if Dune Bot had Full Disk Access, or not (this thread only).
+#[cfg(test)]
+pub fn pretend_full_disk(v: Option<bool>) {
+    FULL_DISK_TEST.with(|c| c.set(v));
+}
 
 /// Why `path` is off limits, or None. `path` must come from [`resolve`].
 pub fn denied(path: &Path, data_dir: &Path) -> Option<String> {
@@ -348,7 +402,8 @@ pub fn denied(path: &Path, data_dir: &Path) -> Option<String> {
     if let Some(home) = home() {
         if let Ok(rel) = path.strip_prefix(&home) {
             let rel = rel.to_string_lossy().replace('\\', "/").to_lowercase();
-            for pre in PROTECTED_UNDER_HOME {
+            let wide: &[&str] = if rel.starts_with("library/") && full_disk() { WITH_FULL_DISK } else { &[] };
+            for pre in PROTECTED_UNDER_HOME.iter().chain(wide) {
                 if rel == *pre || rel.starts_with(&format!("{pre}/")) {
                     return Some(format!("a protected location (~/{pre})"));
                 }

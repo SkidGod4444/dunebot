@@ -18,7 +18,8 @@ const PROTECTED = [
   "Keychains and password stores",
   "Browser profiles and cookies",
   "Messages, Mail and Notes data",
-  "Other apps' private data (Safari, WhatsApp, Telegram…)",
+  "iPhone backups",
+  "With Full Disk Access: every app's data (Safari, WhatsApp, Telegram…)",
   ".env secret files",
   "Dune Bot's own settings and approvals",
 ];
