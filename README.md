@@ -30,9 +30,9 @@ Antigravity. codemax, which runs them, is included in every download.
 Linux), and a setup window asks once for what it uses: the microphone (then checks that sound
 really arrives), notifications, your Desktop, Documents and Downloads folders, the speech model
 download and, last, Screen Recording (macOS answers that one in System Settings, then asks to
-reopen Dune Bot). It never asks for Full Disk Access or Input Monitoring; Accessibility only the
-first time an agent uses the mouse or keyboard for you, or you dictate; control of Notes or Mail only
-the first time you ask about them. Reopen setup from the menu bar: **Set up Dune Bot…**.
+reopen Dune Bot). It never asks for Input Monitoring; Accessibility only the first time an agent
+uses the mouse or keyboard for you, or you dictate; control of Notes or Mail only the first time you
+ask about them; Full Disk Access only if you turn on reading your Messages (you give it yourself). Reopen setup from the menu bar: **Set up Dune Bot…**.
 
 ## Use it
 

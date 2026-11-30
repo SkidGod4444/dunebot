@@ -391,7 +391,7 @@ export function Setup() {
 
       <p className="mt-4 text-[12px] leading-snug text-muted">
         {mac
-          ? `Dune Bot never asks for Full Disk Access or Input Monitoring, asks for Accessibility only the first time an agent clicks for you, and to control Notes or Mail only the first time you ask about them. ${keys} is read from the modifier keys only, never what you type.`
+          ? `Dune Bot never asks for Input Monitoring, asks for Accessibility only the first time an agent clicks for you, and to control Notes or Mail only the first time you ask about them. Full Disk Access only if you turn on reading your Messages (Permissions), and you give it yourself. ${keys} is read from the modifier keys only, never what you type.`
           : "You can change any of these later from the tray menu: Set up Dune Bot."}
       </p>
 
