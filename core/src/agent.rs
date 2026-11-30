@@ -610,6 +610,10 @@ async fn echo_turn(app: &Arc<App>, thread: &Thread, text: &str, turn: &mut Turn)
         // Apple Mail (macapps/mail.rs): `findmail <words>` ("mail" itself would name it), `sentmail <words>`, `readmail <id> [sent]`,
         // `draft <to,to> | <subject> | <body>`.
         "findmail" => Some(("search_mail", json!({ "query": rest }))),
+        // Messages (macapps/messages.rs): `msgs <words>`, `msgsaround <id>`, `msgstatus` (counts only).
+        "msgs" => Some(("search_messages", json!({ "query": rest }))),
+        "msgsaround" if !rest.is_empty() => Some(("read_messages", json!({ "id": rest.parse::<i64>().unwrap_or(0) }))),
+        "msgstatus" => Some(("messages_status", json!({}))),
         "sentmail" => Some(("search_mail", json!({ "query": rest, "mailbox": "sent" }))),
         "readmail" if !rest.is_empty() => {
             let (id, sent) = rest.split_once(' ').unwrap_or((rest, ""));

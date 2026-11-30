@@ -85,15 +85,17 @@ impl Source {
 pub enum MacApp {
     Notes,
     Mail,
+    Messages,
 }
 
 impl MacApp {
-    pub const ALL: [MacApp; 2] = [MacApp::Notes, MacApp::Mail];
+    pub const ALL: [MacApp; 3] = [MacApp::Notes, MacApp::Mail, MacApp::Messages];
 
     pub fn label(self) -> &'static str {
         match self {
             MacApp::Notes => "Notes",
             MacApp::Mail => "Mail",
+            MacApp::Messages => "Messages",
         }
     }
 
@@ -124,6 +126,19 @@ impl MacApp {
                         || (p[0] == "mail" && p[1] == "app")
                         || (p[0] == "in" && p[1] == "mail")
                 })
+            }
+            // The most private of the three, so the user's own messages, plural, named as theirs:
+            // "my messages", "my texts", "my text messages", "iMessage", "the Messages app", "mere
+            // messages", "मेरे मैसेज". Not "send a message", "did you get my message?", "check my
+            // text for typos", "commit message".
+            MacApp::Messages => {
+                const MINE: &[&str] = &["my", "mere", "mera", "meri", "मेरे", "मेरा", "मेरी"];
+                const TEXTS: &[&str] = &["messages", "texts", "imessages", "sms", "msgs", "मैसेज", "मैसेजेस"];
+                words.iter().any(|w| matches!(*w, "imessage" | "imessages"))
+                    || words.windows(2).any(|p| {
+                        (MINE.contains(&p[0]) && TEXTS.contains(&p[1])) || (p[0] == "messages" && p[1] == "app") || (p[0] == "apple" && p[1] == "messages")
+                    })
+                    || words.windows(3).any(|p| MINE.contains(&p[0]) && p[1] == "text" && p[2] == "messages")
             }
         }
     }
@@ -233,6 +248,12 @@ pub fn may_read(thread_id: &str, source: Source, phone_reads: bool) -> Result<()
 
 /// `may_read` for one of the user's Mac apps (Notes): the same rule.
 pub fn may_read_app(thread_id: &str, app: MacApp, phone_reads: bool) -> Result<(), String> {
+    // Never from the phone, whatever its switch: one-time codes and bank alerts come by text, and a
+    // phone turn's answer goes out through Telegram.
+    let origin = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).map(|t| t.origin);
+    if app == MacApp::Messages && origin == Some(Origin::Phone) {
+        return Err("Dune Bot never reads the user's Messages from their phone (one-time codes and bank alerts come by text). They can ask at the computer.".into());
+    }
     decide(thread_id, app.label(), |t| t.apps.contains(&app), phone_reads)
 }
 
@@ -321,6 +342,13 @@ mod tests {
         assert!(named_apps("mail this to Asha").is_empty());
         assert!(named_apps("my mailbox key is lost").is_empty());
         assert!(named_apps("write an email to the landlord").is_empty());
+        // Messages: only the user's own, plural, or the app by name.
+        for yes in ["check my messages", "any new texts in my texts?", "search my text messages for the address", "what did Asha say on iMessage", "open the Messages app", "mere messages dekho", "मेरे मैसेज पढ़ो"] {
+            assert_eq!(named_apps(yes), vec![MacApp::Messages], "{yes}");
+        }
+        for no in ["send a message to Asha", "did you get my message?", "check my text for typos", "the commit message is wrong", "text Asha that I'm late", "message me when done", "error messages in the log"] {
+            assert!(!named_apps(no).contains(&MacApp::Messages), "{no}");
+        }
     }
 
     #[test]
@@ -335,6 +363,12 @@ mod tests {
         begin(id, Origin::Phone, "my notes");
         assert!(may_read_app(id, MacApp::Notes, false).is_err(), "phone reads off");
         assert!(may_read_app(id, MacApp::Notes, true).is_ok());
+        // Messages: never from the phone, even with its reading switch on.
+        begin(id, Origin::Phone, "check my messages");
+        let no = may_read_app(id, MacApp::Messages, true).unwrap_err();
+        assert!(no.contains("never reads the user's Messages from their phone"), "{no}");
+        begin(id, Origin::User, "check my messages");
+        assert!(may_read_app(id, MacApp::Messages, false).is_ok());
         forget(id);
     }
 

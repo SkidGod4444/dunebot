@@ -1165,6 +1165,40 @@ mod tests {
 
     #[test]
     #[cfg(not(windows))]
+    fn with_full_disk_access_every_apps_data_asks() {
+        // What Full Disk Access opens (Messages search): with it, each asks; without it, macOS keeps
+        // the private ones itself, and the rest of the apps' folders read as before.
+        crate::policy::pretend_full_disk(Some(true));
+        for c in [
+            "cat ~/Library/Safari/History.db",
+            "head -c 99 ~/Library/Containers/com.apple.MobileSMS/Data/x",
+            "strings ~/Library/Application\\ Support/discord/Local\\ Storage/leveldb/1.ldb",
+            "cat ~/Library/Group\\ Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite",
+            "ls ~/Library/Application\\ Support/AddressBook",
+            "cat ~/Library/Containers/com.example.Writer/Data/Documents/draft.txt",
+            "ls ~/Library/Calendars",
+        ] {
+            assert_eq!(run(c).err().map(|a| a.category), Some("private"), "{c}");
+        }
+        crate::policy::pretend_full_disk(Some(false));
+        for c in ["cat ~/Library/Containers/com.example.Writer/Data/Documents/draft.txt", "ls ~/Library/Calendars", "cat ~/Library/Safari/History.db"] {
+            assert!(run(c).is_ok(), "without the grant, as before: {c}");
+        }
+        // Always, grant or not: Messages, Mail, Notes' store, iPhone backups, the privacy database.
+        for c in [
+            "cat ~/Library/Messages/chat.db",
+            "ls ~/Library/Mail",
+            "ls ~/Library/Containers/com.apple.Notes",
+            "ls ~/Library/Application\\ Support/MobileSync/Backup",
+            "cat ~/Library/Application\\ Support/com.apple.TCC/TCC.db",
+        ] {
+            assert_eq!(run(c).err().map(|a| a.category), Some("private"), "{c}");
+        }
+        crate::policy::pretend_full_disk(None);
+    }
+
+    #[test]
+    #[cfg(not(windows))]
     fn everything_else_asks() {
         let cases = [
             ("rm -rf ~/x", "changes-files"),
@@ -1241,6 +1275,12 @@ mod tests {
             ("head -c 64 ~/Library/Group\\ Containers/group.com.apple.notes/NoteStore.sqlite", "private"),
             ("cat \"$HOME/Library/Group Containers/group.com.apple.notes/NoteStore.sqlite\"", "private"),
             ("ls ~/Library/Containers/com.apple.Notes", "private"),
+            ("cd ~/Library && cat Messages/chat.db", "private"),
+            ("grep -r x ~/Library", "recursive-read"),
+            ("find ~ -name '*.db'", "walks-home"),
+            ("cat ~/Library/*/History.db", "pattern-read"),
+            ("ls ~/Library/Application\\ Support/MobileSync/Backup", "private"),
+            ("cat ~/Library/Application\\ Support/com.apple.TCC/TCC.db", "private"),
             ("shortcuts run Foo", "other-apps"),
             ("screencapture /tmp/s.png", "other-apps"),
             ("say -o x.aiff hi", "other-apps"),
@@ -1316,3 +1356,4 @@ mod tests {
         }
     }
 }
+

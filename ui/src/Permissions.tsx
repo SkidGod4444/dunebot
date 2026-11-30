@@ -18,6 +18,8 @@ const PROTECTED = [
   "Keychains and password stores",
   "Browser profiles and cookies",
   "Messages, Mail and Notes data",
+  "iPhone backups",
+  "With Full Disk Access: every app's data (Safari, WhatsApp, Telegram…)",
   ".env secret files",
   "Dune Bot's own settings and approvals",
 ];
@@ -72,6 +74,14 @@ export function Permissions() {
           {r.action === "mail-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
               Apple Mail, every account in it, only when you ask about your own email in a chat ("check my email", "in Apple Mail"; not just "any new emails?"). Never in scheduled chats, never for another bot, and from your phone only with Phone's reading switch on. Searches look at subjects and senders; reading a message doesn't mark it read. Mail must be open.
+            </p>
+          )}
+          {r.action === "messages-read" && (
+            <p className="mt-1.5 text-[13px] text-muted">
+              Off until you turn it on. iMessage and texts on this Mac, only when you ask about your own messages in a chat ("check my messages", "my texts"). Never from your phone, never in scheduled chats, never for another bot, and Dune Bot can't send a message. Needs Full Disk Access for Dunebot, which also lets commands you allow reach other apps' data (Dune Bot's own file tools still refuse it). Turning this off doesn't take that access away: remove it in System Settings too.{" "}
+              <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => window.dunebot.openFullDiskAccess()}>
+                Open Full Disk Access
+              </button>
             </p>
           )}
           {r.action === "mail-draft" && r.mode !== "never" && (

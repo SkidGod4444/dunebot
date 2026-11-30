@@ -44,6 +44,8 @@ contextBridge.exposeInMainWorld("dunebot", {
   onNav: listen("nav"),
   onLook: listen("look"),
   openMain: (view) => ipcRenderer.send("open-main", view),
+  // macOS: System Settings at Full Disk Access (Messages search needs it; only the user can turn it on).
+  openFullDiskAccess: () => ipcRenderer.send("settings:full-disk"),
   glassRadius: (radius) => ipcRenderer.send("glass:radius", radius),
   note: (text) => ipcRenderer.send("page:note", String(text).slice(0, 200)),
   // Hidden-window checks only (main ignores it otherwise).

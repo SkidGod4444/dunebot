@@ -30,9 +30,9 @@ Antigravity. codemax, which runs them, is included in every download.
 Linux; on macOS it's in the Dock and ⌘-Tab only while its chats window or setup is open), and a setup window asks once for what it uses: the microphone (then checks that sound
 really arrives), notifications, your Desktop, Documents and Downloads folders, the speech model
 download and, last, Screen Recording (macOS answers that one in System Settings, then asks to
-reopen Dune Bot). It never asks for Full Disk Access or Input Monitoring; Accessibility only the
-first time an agent uses the mouse or keyboard for you, or you dictate; control of Notes or Mail only
-the first time you ask about them. Reopen setup from the menu bar: **Set up Dune Bot…**.
+reopen Dune Bot). It never asks for Input Monitoring; Accessibility only the first time an agent
+uses the mouse or keyboard for you, or you dictate; control of Notes or Mail only the first time you
+ask about them; Full Disk Access only if you turn on reading your Messages (you give it yourself). Reopen setup from the menu bar: **Set up Dune Bot…**.
 
 ## Use it
 
@@ -169,7 +169,9 @@ voice local even with keys saved.
   matching can miss a disguised command, and a plain fetch can carry text in its address. On Windows
   Auto always asks. Scheduled chats always ask.
 - **The file tools never touch,** whatever the settings: SSH/GPG keys, cloud and package logins,
-  keychains, browser profiles, Messages, Mail and Notes data, `.env` files, Dune Bot's own data. A command
+  keychains, browser profiles, Messages, Mail and Notes data, iPhone backups, `.env` files, Dune
+  Bot's own data; and while Dune Bot has Full Disk Access, every app's data folder (Safari, chat
+  apps, every app's container). A command
   you allow runs with your full access and can reach these; the card shows it first.
 - **Approval cards are single use.** "Allow all … in this chat" covers that one action type, in that
   chat only (history window only; the card beside the pointer offers just "Allow once" and "Don't
@@ -184,6 +186,17 @@ voice local even with keys saved.
   note: Notes can only rewrite a note's whole body, which turns checklists into plain lists. macOS
   asks once to let Dune Bot control Notes (Automation, no Full Disk Access). The activity log keeps
   what was searched for, never a note's text.
+- **Messages** (macOS: `search_messages`, `read_messages`, `core/src/macapps/messages.rs`): off until
+  you turn on "Read your Messages", and it needs Full Disk Access for Dunebot (the Permissions row
+  opens the place). Messages has no scripting for its history, so Dune Bot reads its database
+  (`~/Library/Messages/chat.db`) read-only, never copied, decoding the text Messages archives in
+  `attributedBody`. Only your own messages named as yours count ("check my messages", "my texts",
+  "iMessage"; not "send a message" or "my message"), never from your phone (one-time codes arrive by
+  text), never in scheduled chats, and new bots start without it. Agents are told not to repeat a
+  code or password unless you asked for it. Dune Bot can't send messages. Full Disk Access opens
+  other apps' data to commands too, so while Dune Bot has it, every app's data folder is off limits
+  to the file tools and asks under Auto (without it, macOS guards the private ones itself); turning
+  the row off doesn't remove that access (remove it in System Settings).
 - **Apple Mail** (macOS: `search_mail`, `read_mail`, `draft_mail`, `core/src/macapps/mail.rs`),
   every account in it, under the same rule as Notes: since every account in Mail opens at once, only
   your own mail named as yours counts ("check my email", "in Apple Mail"); "any new emails?" names

@@ -114,7 +114,7 @@ const SHOTS = [
 const problems = [];
 // The New bot editor's chips, a Mac's page (the Mac's own apps: reading in the first group, changes
 // with the accounts); other systems' pages have 10 and 5.
-const BOT_PILLS_MAC = "12,7";
+const BOT_PILLS_MAC = "13,7";
 const MAC_ONLY = ["notes-read", "notes-write", "mail-read", "mail-draft", "messages-read"];
 // The core's default for a new bot, as the page sees it: a Mac drawing another system's page has a
 // core that offers the Mac's apps, which that page doesn't show.
@@ -285,7 +285,7 @@ for (const theme of ["light", "dark"])
             res.on?.[0]?.length === botCore(res).length &&
             res.on?.[1]?.length === 0 &&
             !res.coreDefault.some((k) => accounts.includes(k)) &&
-            res.summary?.some((s) => s.endsWith("No account changes; the rest Permissions allows"))
+            res.summary?.some((s) => /No account changes( or Messages)?; the rest Permissions allows$/.test(s))
           : name === "schedules-delete"
             ? res?.dialog === "Delete this schedule?" && /won't run again/.test(res.text ?? "") && res.focused === "Cancel" && res.faded === 0 && res.rows === 5 && res.left === 5 && res.inView === true
             : res?.chats === true && res.inOther === "" && res.back === "Half a thought for the first chat";
@@ -345,15 +345,15 @@ for (const theme of ["light", "dark"])
       else note += ` dictation key: ${res.buttons.join(" / ")}; picked ${res.picked}${mac ? "; Apple Dictation warning shown" : ""}`;
     }
     if (name === "permissions") {
-      // Apple Notes' and Mail's rows on a Mac only (a Mac drawing Windows' page has none).
+      // Apple Notes', Mail's and Messages' rows on a Mac only (a Mac drawing Windows' page has none).
       let res = null;
       try {
         res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
       } catch {}
       const mac = res?.platform === "darwin";
-      const rows = ["notesRead", "notesWrite", "mailRead", "mailDraft"];
-      if (!res || rows.some((k) => res[k] !== mac)) problems.push(`${name} ${theme}: Notes' and Mail's rows should be ${mac ? "shown" : "hidden"} (${JSON.stringify(res)})`);
-      else note += mac ? " Notes and Mail rows shown" : " no Notes or Mail rows";
+      const rows = ["notesRead", "notesWrite", "mailRead", "mailDraft", "messagesRead", "messagesExplained"];
+      if (!res || rows.some((k) => res[k] !== mac)) problems.push(`${name} ${theme}: Notes', Mail's and Messages' rows should be ${mac ? "shown" : "hidden"} (${JSON.stringify(res)})`);
+      else note += mac ? " Notes, Mail and Messages rows shown" : " no Notes, Mail or Messages rows";
     }
     if (name === "settings-updates") {
       // The switch saves "off" and "on"; a newer version shows with a link to the releases page; and

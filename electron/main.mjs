@@ -305,6 +305,11 @@ ipcMain.on("open-main", (e, view) => {
   if (fromOurPage(e)) openMain(typeof view === "string" && /^(chat|new|settings|activity|thread:[0-9a-f]{32})$/.test(view) ? view : "chat");
 });
 
+// Only the user can give Full Disk Access (Messages search); this opens the place to do it.
+ipcMain.on("settings:full-disk", (e) => {
+  if (fromOurPage(e) && isMac) shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles");
+});
+
 // ---------- shared window setup ----------
 const webPreferences = {
   preload: path.join(here, "preload.cjs"),

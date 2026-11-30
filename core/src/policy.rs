@@ -34,10 +34,12 @@ pub enum Action {
     MailRead,
     /// Saving a draft in Apple Mail. Never sending, deleting or moving mail.
     MailDraft,
+    /// Reading the user's Messages (macapps/messages.rs; needs Full Disk Access). Off until turned on.
+    MessagesRead,
 }
 
 impl Action {
-    pub const ALL: [Action; 19] = [
+    pub const ALL: [Action; 20] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -57,6 +59,7 @@ impl Action {
         Action::NotesWrite,
         Action::MailRead,
         Action::MailDraft,
+        Action::MessagesRead,
     ];
 
     pub fn key(self) -> &'static str {
@@ -80,6 +83,7 @@ impl Action {
             Action::NotesWrite => "notes-write",
             Action::MailRead => "mail-read",
             Action::MailDraft => "mail-draft",
+            Action::MessagesRead => "messages-read",
         }
     }
 
@@ -104,6 +108,7 @@ impl Action {
             Action::NotesWrite => "Create notes",
             Action::MailRead => "Read your Mail",
             Action::MailDraft => "Draft emails in Mail",
+            Action::MessagesRead => "Read your Messages",
         }
     }
 
@@ -128,6 +133,9 @@ impl Action {
             // Notes are read like an account: only when the user names them in the chat (asked.rs).
             Action::NotesRead | Action::MailRead => Mode::Always,
             Action::NotesWrite | Action::MailDraft => Mode::Ask,
+            // The user chose opt-in (2026-11-30, "users may decide to enable or disable"): texts hold
+            // one-time codes and bank alerts, and reading them needs Full Disk Access.
+            Action::MessagesRead => Mode::Never,
         }
     }
 
@@ -139,7 +147,12 @@ impl Action {
 
     /// Only on macOS (the Mac's own apps): the Permissions page hides it elsewhere.
     pub fn mac_only(self) -> bool {
-        matches!(self, Action::NotesRead | Action::NotesWrite | Action::MailRead | Action::MailDraft)
+        matches!(self, Action::NotesRead | Action::NotesWrite | Action::MailRead | Action::MailDraft | Action::MessagesRead)
+    }
+
+    /// What a new bot starts without: changes in the user's accounts, and their Messages.
+    pub fn new_bots_lack(self) -> bool {
+        self.is_account_change() || self == Action::MessagesRead
     }
 
     /// Whether this system has the tools that use it (a bot's instructions name only those).
@@ -245,6 +258,8 @@ const PROTECTED_UNDER_HOME: &[&str] = &[
     // Apple Notes' own store: notes are read through the Notes tools (macapps/), under their rule.
     "library/group containers/group.com.apple.notes",
     "library/containers/com.apple.notes",
+    // iPhone and iPad backups (their messages, photos and more).
+    "library/application support/mobilesync",
     "library/application support/com.apple.tcc",
     "library/application support/google/chrome",
     "library/application support/bravesoftware",
@@ -263,6 +278,98 @@ const PROTECTED_UNDER_HOME: &[&str] = &[
     "appdata/local/microsoft/edge/user data",
     "appdata/roaming/mozilla",
 ];
+
+/// With Full Disk Access (Messages search needs it: macapps/messages.rs), every app's private data
+/// too: Apple's and others' (Messages, Safari, WhatsApp, Telegram…). macOS keeps these from an app
+/// without the grant; with it, this list is the only thing between a command or a file tool and
+/// them. Without the grant they stay as macOS has them (the user's choice, 2026-12-01: most app
+/// folders aren't private, and some hold the user's documents). Derived from what macOS refuses a
+/// process without the grant on a real Mac (226 folders, 2026-12-01), plus Calendars and Reminders.
+const WITH_FULL_DISK: &[&str] = &[
+    "library/containers",
+    "library/group containers",
+    "library/daemon containers",
+    "library/containermanager",
+    "library/safari",
+    "library/accounts",
+    "library/applemediaservices",
+    "library/autosave information",
+    "library/biome",
+    "library/calendars",
+    "library/reminders",
+    "library/corefollowup",
+    "library/donotdisturb",
+    "library/duetexpertcenter",
+    "library/homekit",
+    "library/identityservices",
+    "library/intelligenceplatform",
+    "library/personalizationportrait",
+    "library/sharing",
+    "library/shortcuts",
+    "library/statuskit",
+    "library/suggestions",
+    "library/trial",
+    "library/weather",
+    "library/com.apple.aiml.instrumentation",
+    "library/metadata/corespotlight",
+    "library/application support/addressbook",
+    "library/application support/callhistorydb",
+    "library/application support/callhistorytransactions",
+    "library/application support/clouddocs",
+    "library/application support/facetime",
+    "library/application support/fileprovider",
+    "library/application support/knowledge",
+    "library/application support/com.apple.sharedfilelist",
+    "library/application support/differentialprivacy",
+    "library/application support/discord",
+    "library/application support/com.apple.launchservicestemplateapp.dv",
+];
+
+/// Whether Dune Bot has Full Disk Access (macOS), looked at again after 30 s: a folder macOS keeps
+/// from apps without it opens. Never elsewhere.
+pub fn full_disk() -> bool {
+    #[cfg(test)]
+    if let Some(v) = FULL_DISK_TEST.with(|c| c.get()) {
+        return v;
+    }
+    if !cfg!(target_os = "macos") {
+        return false;
+    }
+    static SEEN: std::sync::Mutex<Option<(std::time::Instant, bool)>> = std::sync::Mutex::new(None);
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, v)) = *seen {
+        if at.elapsed() < std::time::Duration::from_secs(30) {
+            return v;
+        }
+    }
+    let v = full_disk_now();
+    *seen = Some((std::time::Instant::now(), v));
+    v
+}
+
+fn full_disk_now() -> bool {
+    let Some(home) = home() else { return true };
+    for p in ["Library/Application Support/com.apple.TCC", "Library/Safari", "Library/Mail", "Library/Messages", "Library/Biome"] {
+        match std::fs::read_dir(home.join(p)) {
+            Ok(_) => return true,
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => return false,
+            Err(_) => continue,
+        }
+    }
+    // Nothing there to tell by: the wide list (the safe side).
+    true
+}
+
+#[cfg(test)]
+thread_local! {
+    static FULL_DISK_TEST: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Tests: as if Dune Bot had Full Disk Access, or not (this thread only).
+#[cfg(test)]
+pub fn pretend_full_disk(v: Option<bool>) {
+    FULL_DISK_TEST.with(|c| c.set(v));
+}
 
 /// Why `path` is off limits, or None. `path` must come from [`resolve`].
 pub fn denied(path: &Path, data_dir: &Path) -> Option<String> {
@@ -295,7 +402,8 @@ pub fn denied(path: &Path, data_dir: &Path) -> Option<String> {
     if let Some(home) = home() {
         if let Ok(rel) = path.strip_prefix(&home) {
             let rel = rel.to_string_lossy().replace('\\', "/").to_lowercase();
-            for pre in PROTECTED_UNDER_HOME {
+            let wide: &[&str] = if rel.starts_with("library/") && full_disk() { WITH_FULL_DISK } else { &[] };
+            for pre in PROTECTED_UNDER_HOME.iter().chain(wide) {
                 if rel == *pre || rel.starts_with(&format!("{pre}/")) {
                     return Some(format!("a protected location (~/{pre})"));
                 }
@@ -366,3 +474,4 @@ mod tests {
         assert!(!p.to_string_lossy().contains(".."));
     }
 }
+
