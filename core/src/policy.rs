@@ -115,7 +115,7 @@ impl Action {
             // The user chose looks without asking (2026-11-16, "dont ask to look my screen"). Pointing
             // at something to teach changes nothing either, so it never asks (nor in scheduled chats).
             Action::ReadFile | Action::ListFolder | Action::SearchChats | Action::LookScreen | Action::Point => Mode::Always,
-            // The user asked for the exact location from the system (2026-11-17); macOS asks once itself.
+            // The user asked for the exact location from the system (2026-11-17); the system asks once itself.
             Action::FindLocation => Mode::Always,
             // The user chose clicks without asking, through Dune Bot's own tool (2026-11-18); osascript,
             // which can do far more than click, still asks under Auto.

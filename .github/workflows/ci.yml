@@ -100,6 +100,14 @@ jobs:
           # Dictation's key held for real: Right Ctrl pressed from outside the core, as a keyboard would.
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1440x900x24" node scripts/check_dictation_keys_live.mjs
           else node scripts/check_dictation_keys_live.mjs; fi
+      # find_location asked of the system for real: a status the app knows, in the time it waits, and
+      # no place in the log. macOS under plain node has no Info.plist reason, so it must say so at once;
+      # the Windows runner answers whatever its location service says; Linux here has no desktop
+      # session (the GNOME job below finds a real position).
+      - name: Where the computer is (the system's own answer, in time)
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then node scripts/native.mjs && node scripts/check_location.mjs --status nokey
+          else node scripts/check_location.mjs; fi
       - name: Replies render safely (every partial state, the reply tags, attacks in the real windows) and are spoken as plain words
         run: |
           bun scripts/check_reply.tsx
@@ -168,7 +176,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: wayland
+          workspaces: |
+            wayland
+            native
       - uses: actions/cache@v4
         with:
           path: ~/apt-debs
@@ -189,22 +199,43 @@ jobs:
               gir1.2-gtk-3.0 dbus dbus-daemon libglib2.0-bin libgl1-mesa-dri libegl-mesa0 fonts-dejavu-core \
               gnome-settings-daemon xwayland dconf-cli ibus at-spi2-core gir1.2-atspi-2.0 \
               libnss3 libasound2t64 libgbm1 libxss1 libxshmfence1 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 \
-              libxcomposite1 libxdamage1 libxrandr2 libxtst6 && break
+              libxcomposite1 libxdamage1 libxrandr2 libxtst6 geoclue-2.0 && break
             echo "install try $try stalled or failed"
           done
           sudo chmod -R a+r ~/apt-debs
-          dpkg -l gnome-shell mutter xdg-desktop-portal-gnome | tail -3
+          dpkg -l gnome-shell mutter xdg-desktop-portal-gnome geoclue-2.0 | tail -4
+      # GeoClue's static source: this desktop is at one fixed place (Berlin's Brandenburg Gate), so
+      # find_location must find exactly that through the portal. No Wi-Fi lookups.
+      - name: A fixed place for GeoClue
+        run: |
+          printf '52.51627\n13.37770\n34\n10\n' | sudo tee /etc/geolocation
+          conf=/etc/geoclue/geoclue.conf
+          grep -q '^\[static-source\]' $conf || printf '\n[static-source]\nenable=true\n' | sudo tee -a $conf
+          sudo sed -i '/^\[static-source\]/,/^\[/ s/^enable=.*/enable=true/; /^\[wifi\]/,/^\[/ s/^enable=.*/enable=false/' $conf
+          grep -q '^\[xdg-desktop-portal\]' $conf || printf '\n[xdg-desktop-portal]\nallowed=true\nsystem=true\nusers=\n' | sudo tee -a $conf
+          grep -A3 -E '^\[(static-source|wifi|xdg-desktop-portal)\]' $conf
+          # GeoClue's debug lines, for out/geoclue.log.
+          sudo mkdir -p /etc/systemd/system/geoclue.service.d
+          printf '[Service]\nEnvironment=G_MESSAGES_DEBUG=all\n' | sudo tee /etc/systemd/system/geoclue.service.d/debug.conf
+          sudo systemctl daemon-reload
+          # The system bus doesn't see a policy file installed after it started: without a reload
+          # GeoClue may not take its name, exits, and every ask for it times out after 25 s.
+          sudo systemctl reload dbus
+          sudo systemctl restart geoclue
+          systemctl is-active geoclue
       - name: The helper, and Electron for the app side's own-window check
         run: |
           cargo build --release --manifest-path wayland/Cargo.toml
           bun install --frozen-lockfile
+          node scripts/native.mjs
           # The binary itself (the package may otherwise fetch it only when first started through it).
           node node_modules/electron/install.js
           test -x node_modules/electron/dist/electron
-      - name: The box, the screen, clicks, typing, the token, a stop from GNOME's top bar; then the app's side (stop, idle, GNOME's shortcuts pressed)
+      - name: The box, the screen, clicks, typing, the token, a stop from GNOME's top bar; then the app's side (stop, idle, GNOME's shortcuts pressed); then where the computer is
         env:
           DUNEBOT_WL_MONITORS: ${{ matrix.monitors }}
           DUNEBOT_WL_SCALES: ${{ matrix.scales }}
+          DUNEBOT_WL_LOCATION: "52.51627,13.37770"
         run: DUNEBOT_TEST_ELECTRON="$PWD/node_modules/electron/dist/electron" bash wayland/test/run.sh wayland/target/release/dunebot-wayland out
       - uses: actions/upload-artifact@v4
         if: always()
