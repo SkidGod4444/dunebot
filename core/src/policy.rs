@@ -295,6 +295,9 @@ const PROTECTED_UNDER_HOME: &[&str] = &[
     "library/application support/com.apple.sharedfilelist",
     "library/application support/differentialprivacy",
     "library/application support/discord",
+    // iPhone and iPad backups (their messages, photos and more).
+    "library/application support/mobilesync",
+    "library/application support/com.apple.launchservicestemplateapp.dv",
     "library/application support/com.apple.tcc",
     "library/application support/google/chrome",
     "library/application support/bravesoftware",
@@ -416,3 +419,4 @@ mod tests {
         assert!(!p.to_string_lossy().contains(".."));
     }
 }
+

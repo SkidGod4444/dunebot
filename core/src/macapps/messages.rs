@@ -205,11 +205,12 @@ struct Found {
     total: usize,
     /// Messages looked at, when the search ran out of time.
     stopped: Option<usize>,
+    looked: usize,
 }
 
 fn find(words: &[String], limit: usize) -> Result<Found, String> {
     let conn = open()?;
-    let mut st = conn.prepare(&format!("SELECT {COLS} {FROM} WHERE {WRITTEN} ORDER BY m.date DESC, m.ROWID DESC")).map_err(unreadable)?;
+    let mut st = conn.prepare(&find_sql()).map_err(unreadable)?;
     let mut rows = st.query([]).map_err(unreadable)?;
     let start = Instant::now();
     let (mut hits, mut total, mut seen, mut stopped) = (Vec::new(), 0, HashSet::new(), None);
@@ -236,7 +237,15 @@ fn find(words: &[String], limit: usize) -> Result<Found, String> {
             break;
         }
     }
-    Ok(Found { hits, total, stopped })
+    hits.sort_by(|a: &Msg, b: &Msg| b.date.cmp(&a.date).then(b.id.cmp(&a.id)));
+    Ok(Found { hits, total, stopped, looked: seen.len() })
+}
+
+/// Newest first by ROWID, the order Messages added them (near enough to time, and a walk of the
+/// table rather than a sort of all of it first, so the time limit holds); hits are put in time
+/// order after.
+fn find_sql() -> String {
+    format!("SELECT {COLS} {FROM} WHERE {WRITTEN} ORDER BY m.ROWID DESC")
 }
 
 /// The messages around one, in its conversation, and the conversation's name.
@@ -251,15 +260,26 @@ fn around(id: i64) -> Result<(Vec<Msg>, String), String> {
     let Some((chat, date)) = at else {
         return Err("No message with that id. Search again for its id.".into());
     };
-    let side = |cmp: &str, order: &str, n: i64| -> Result<Vec<Msg>, String> {
-        let sql = format!("SELECT {COLS} {FROM} WHERE j.chat_id = ?1 AND {WRITTEN} AND (IFNULL(m.date, 0), m.ROWID) {cmp} (?2, ?3) ORDER BY m.date {order}, m.ROWID {order} LIMIT ?4");
+    // The window first, from ids and times alone (a sort of one conversation without its texts).
+    let side = |cmp: &str, order: &str, n: i64| -> Result<Vec<i64>, String> {
+        let sql = format!(
+            "SELECT m.ROWID FROM chat_message_join j JOIN message m ON m.ROWID = j.message_id WHERE j.chat_id = ?1 AND {WRITTEN} \
+             AND (IFNULL(m.date, 0), m.ROWID) {cmp} (?2, ?3) ORDER BY IFNULL(m.date, 0) {order}, m.ROWID {order} LIMIT ?4"
+        );
         let mut st = conn.prepare(&sql).map_err(unreadable)?;
-        let rows = st.query_map(rusqlite::params![chat, date, id, n], row).map_err(unreadable)?;
+        let rows = st.query_map(rusqlite::params![chat, date, id, n], |r| r.get(0)).map_err(unreadable)?;
         rows.collect::<Result<Vec<_>, _>>().map_err(unreadable)
     };
-    let mut msgs = side("<=", "DESC", AROUND + 1)?;
-    msgs.reverse();
-    msgs.extend(side(">", "ASC", AROUND)?);
+    let mut ids = side("<=", "DESC", AROUND + 1)?;
+    ids.reverse();
+    ids.extend(side(">", "ASC", AROUND)?);
+    let mut msgs = Vec::new();
+    let mut st = conn.prepare(&format!("SELECT {COLS} {FROM} WHERE m.ROWID = ?1 AND j.chat_id = ?2")).map_err(unreadable)?;
+    for i in ids {
+        if let Some(m) = st.query_row(rusqlite::params![i, chat], row).optional().map_err(unreadable)? {
+            msgs.push(m);
+        }
+    }
     let name: String = conn
         .query_row("SELECT IFNULL(NULLIF(display_name, ''), IFNULL(chat_identifier, '')) FROM chat WHERE ROWID = ?1", [chat], |r| r.get(0))
         .optional()
@@ -297,28 +317,40 @@ fn unreadable(e: rusqlite::Error) -> String {
     format!("Messages' history couldn't be read ({}). Try again in a moment.", one_line(&e.to_string(), 160))
 }
 
-/// Counts only, for checking the reader on a real Mac: no text, no numbers or addresses.
+/// Counts only, for checking the reader on a real Mac: no text, no numbers or addresses. Where a
+/// message has both Messages' plain text and the archived one, whether the decoder agrees.
 pub fn status() -> Result<Value, String> {
     let start = Instant::now();
     let conn = open()?;
-    let mut st = conn.prepare("SELECT m.text IS NULL OR m.text = '', m.attributedBody, IFNULL(m.date, 0) FROM message m").map_err(unreadable)?;
+    let mut st = conn.prepare("SELECT m.text, m.attributedBody, IFNULL(m.date, 0) FROM message m").map_err(unreadable)?;
     let mut rows = st.query([]).map_err(unreadable)?;
     let (mut total, mut no_text, mut with_body, mut decoded, mut failed) = (0u64, 0u64, 0u64, 0u64, 0u64);
+    let (mut agree, mut differ) = (0u64, 0u64);
+    let tidy = |s: &str| s.replace('\u{FFFC}', "").trim().to_string();
     let (mut oldest, mut newest, mut seconds_dates) = (i64::MAX, i64::MIN, 0u64);
     while let Some(r) = rows.next().map_err(unreadable)? {
         total += 1;
-        let empty: bool = r.get(0).map_err(unreadable)?;
+        let plain: Option<String> = r.get(0).map_err(unreadable)?;
         let body: Option<Vec<u8>> = r.get(1).map_err(unreadable)?;
         let date: i64 = r.get(2).map_err(unreadable)?;
-        if empty {
+        let plain = plain.filter(|t| !t.is_empty());
+        if plain.is_none() {
             no_text += 1;
         }
         if let Some(b) = body.filter(|b| !b.is_empty()) {
             with_body += 1;
-            if body_text(&b).is_some() {
-                decoded += 1;
-            } else {
-                failed += 1;
+            match body_text(&b) {
+                Some(t) => {
+                    decoded += 1;
+                    if let Some(p) = &plain {
+                        if tidy(p) == tidy(&t) {
+                            agree += 1;
+                        } else {
+                            differ += 1;
+                        }
+                    }
+                }
+                None => failed += 1,
             }
         }
         if date != 0 {
@@ -330,9 +362,29 @@ pub fn status() -> Result<Value, String> {
         }
     }
     let year = |d: i64| if d == i64::MAX || d == i64::MIN { Value::Null } else { json!(when(d).get(..4)) };
+    let count_ms = start.elapsed().as_millis() as u64;
+    // The search's plan (table and index names only) and a search that matches nothing: the
+    // longest one can take.
+    let mut plan_st = conn.prepare(&format!("EXPLAIN QUERY PLAN {}", find_sql())).map_err(unreadable)?;
+    let plan: Vec<String> = plan_st.query_map([], |r| r.get::<_, String>(3)).map_err(unreadable)?.collect::<Result<_, _>>().map_err(unreadable)?;
+    drop(plan_st);
+    drop(rows);
+    drop(st);
+    drop(conn);
+    let t = Instant::now();
+    let none = find(&["zq-no-such-word-xj".to_string()], 1)?;
+    let scan_ms = t.elapsed().as_millis() as u64;
+    let t = Instant::now();
+    let latest = find(&[], 1)?.hits.first().map(|m| m.id);
+    let around_ms = match latest {
+        Some(id) => around(id).map(|_| t.elapsed().as_millis() as u64).ok(),
+        None => None,
+    };
     Ok(json!({
         "messages": total, "noTextColumn": no_text, "withBody": with_body, "decoded": decoded, "failed": failed,
-        "secondsDates": seconds_dates, "oldestYear": year(oldest), "newestYear": year(newest), "ms": start.elapsed().as_millis() as u64,
+        "agree": agree, "differ": differ, "secondsDates": seconds_dates, "oldestYear": year(oldest), "newestYear": year(newest),
+        "countMs": count_ms, "searchSorts": plan.iter().any(|p| p.contains("TEMP B-TREE")), "plan": plan,
+        "noMatchScanMs": scan_ms, "noMatchLooked": none.looked, "noMatchStopped": none.stopped.is_some(), "aroundMs": around_ms,
     }))
 }
 

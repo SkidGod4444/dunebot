@@ -1251,6 +1251,8 @@ mod tests {
             ("grep -r x ~/Library", "recursive-read"),
             ("find ~ -name '*.db'", "walks-home"),
             ("cat ~/Library/*/History.db", "pattern-read"),
+            ("ls ~/Library/Application\\ Support/MobileSync/Backup", "private"),
+            ("cat ~/Library/Application\\ Support/com.apple.TCC/TCC.db", "private"),
             ("shortcuts run Foo", "other-apps"),
             ("screencapture /tmp/s.png", "other-apps"),
             ("say -o x.aiff hi", "other-apps"),
