@@ -1370,9 +1370,11 @@ function screenStatus() {
 }
 
 // ---------- where the computer is, for the core's find_location ----------
-// macOS Location Services through the addon (Wi-Fi positioning: a Mac has no GPS), asked here so the
-// permission belongs to Dune Bot. The place goes to the core only; the log gets its accuracy, never
-// the place. Other systems: not yet ("unsupported"), and the agent asks the user instead.
+// The system's location service through the addon, asked here so the permission belongs to Dune Bot:
+// macOS Location Services (Wi-Fi positioning: a Mac has no GPS), Windows' location service, and on
+// Linux the desktop's Location portal (GeoClue). The place goes to the core only; the log gets its
+// accuracy, never the place. A system the addon can't ask says "unsupported", and the agent asks
+// the user instead. (scripts/check_location.mjs waits the same way.)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function findLocation() {
@@ -1383,8 +1385,8 @@ async function findLocation() {
   const poll = () => JSON.parse(addon.locationPoll());
   const started = Date.now();
   try {
-    addon.locationStart();
-    // macOS's "allow?" box the first time: wait for the user's click, up to 30 s.
+    if (!addon.locationStart()) return { status: "unsupported" };
+    // The system's "allow?" box the first time: wait for the user's click, up to 30 s.
     let s = poll();
     while (s.status === "asking" && Date.now() - started < 30_000) {
       // (A "nokey" answer comes at once and is handled below.)

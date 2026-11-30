@@ -100,7 +100,7 @@ only), Ask, Always or Never.
 | Create or change a file | **Ask** |
 | Read a file, look inside a folder, search your past chats | **Always** |
 | Look at your screen | **Always** (macOS asks once for Screen Recording) |
-| Find where you are | **Always** (macOS asks once for Location Services) |
+| Find where you are | **Always** (the system asks once: macOS Location Services, Windows' location setting, the Linux desktop's box) |
 | Click, scroll and drag on your screen | **Always** (macOS asks once for Accessibility; Linux: X11 only) |
 | Type and press keys | **Always** (the same Accessibility switch on macOS; Linux: X11 only) |
 
@@ -171,12 +171,15 @@ voice local even with keys saved.
   allow", by mouse: it never takes keyboard focus). The core refuses any "allow" that arrives within
   half a second of the card appearing (`DUNEBOT_APPROVAL_MIN_MS` changes this for tests), so a stray
   click or keystroke can't approve a command nobody read.
-- **Finding where you are** (`find_location`) asks the system: macOS Location Services. A Mac has no
-  GPS, so the place comes from the Wi-Fi networks nearby: usually tens of metres with Wi-Fi on, rough
-  or none without. Agents are told to use it for weather, "near me" and the like, never to guess
-  from the internet address, and to pass the coordinates on (`wttr.in/LAT,LON`, which runs under
-  Auto). The place goes to the agent and is kept with the chat's hidden step record; the activity log
-  and the logs get none. Windows and Linux: not yet (the agent asks you instead).
+- **Finding where you are** (`find_location`) asks the system: macOS Location Services, Windows'
+  location service, and on Linux the desktop's Location portal (GeoClue; on GNOME, Settings ›
+  Privacy › Location Services must be on). Without GPS the place comes from the Wi-Fi networks
+  nearby: usually tens of metres with Wi-Fi on, rough or none without. Only macOS names the area
+  (Apple's geocoder); Windows and Linux give the coordinates alone, so the place goes nowhere new.
+  Agents are told to use it for weather, "near me" and the like, never to guess from the internet
+  address, and to pass the coordinates on (`wttr.in/LAT,LON`, which runs under Auto). The place goes
+  to the agent and is kept with the chat's hidden step record; the activity log and the logs get
+  none. When the system says no, the agent asks you instead.
 - **Clicking for you** (`click`, macOS) is one click, double click or right click at a point in the
   chat's latest picture of the screen (`look_at_screen`, at most 3 minutes old); the app turns it
   into a point on the screen and moves the pointer there as a hand would (a gentle curve, slow to
@@ -242,7 +245,7 @@ to have `serve`.
 | `core/` | Rust | Owns everything: chats, approvals, permissions, the activity log, the tool endpoint, starting agents |
 | `electron/` | JS | Starts the core, passes calls and events to the window. No logic. |
 | `ui/` | React + Tailwind | Draws what the core says. Sends only ids and choices. |
-| `native/` | Rust (napi) | The mouse and keyboard (Quartz on macOS, SendInput on Windows, XTest on Linux). macOS also: notification permission, window appearance, the glass's corners, Location Services, Screen Recording access |
+| `native/` | Rust (napi) | The mouse and keyboard (Quartz on macOS, SendInput on Windows, XTest on Linux), and where the computer is (Location Services, Windows.Devices.Geolocation, the Linux desktop's Location portal). macOS also: notification permission, window appearance, the glass's corners, Screen Recording access |
 
 Agents run in codemax's `mcp-only` policy: their own file and shell tools are refused, so their only
 way to act is Dune Bot's tools (`run_command`, `read_file`, `write_file`, `list_folder`,
@@ -355,6 +358,7 @@ node scripts/check_follow.mjs      # where the card goes as it follows the point
 node scripts/check_dictation.mjs   # dictation: words fed to the core (no mic) typed exactly through input.mjs (fake addon); refusals type nothing
 node scripts/check_dictation_keys_live.mjs   # Windows, Linux X11: Right Ctrl, then Ctrl twice, pressed for real (addon), the core starts/ends/cancels a dictation
 node scripts/check_dictation_press.mjs   # Wayland's pressed shortcut: start, end a moment later, double tap, stop key, the desktop asking first
+node scripts/check_location.mjs    # find_location asked of this system for real (addon): a known answer in time, never the place printed
 ```
 
 `node scripts/snapshots.mjs` also runs the card on a scripted pointer (`caption-follow`): it must
@@ -396,7 +400,7 @@ on macOS, Windows and Linux. What each system forces:
 | Answer card | solid dark card that follows the pointer, read aloud | the same; Windows voices | the same on X11 (following not yet run on a real Linux display); the system voice needs speech-dispatcher; on Wayland it stays where it opened (Wayland doesn't tell apps where the pointer is) |
 | Clicking the answer card | while the pointer is on it | while the pointer is on it | only while a card waits for your OK (the window can't tell where the pointer is) |
 | Setup asks for | mic, notifications, Desktop/Documents/Downloads, speech model, Screen Recording | speech model (shows the mic if Windows has it off) | speech model |
-| Finding where you are | Location Services | not yet | not yet |
+| Finding where you are | Location Services, with the area's name | Windows' location service, coordinates only | the desktop's Location portal (GeoClue), coordinates only |
 | History window buttons | traffic lights, top left | system buttons over the top right | same as Windows |
 
 Check it (drawn hidden, never a screen capture; every system on the plain card so they compare):

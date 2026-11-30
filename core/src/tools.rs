@@ -92,7 +92,7 @@ pub fn list() -> Value {
         },
         {
             "name": "find_location",
-            "description": "Find where the user's computer is right now, from the system's location services (on a Mac: from the Wi-Fi networks nearby, usually within tens of metres). Use it whenever the answer depends on where the user is: weather, \"near me\", local time, directions, \"where am I\". Never guess the place from the internet address instead (wttr.in or ipinfo with no place given, which can be tens of km off). It never asks the user (macOS asks once, the first time). Returns the latitude and longitude, how accurate they are and the area's name; give other services the coordinates (for example wttr.in/LAT,LON).",
+            "description": "Find where the user's computer is right now, from the system's location services (from the Wi-Fi networks nearby, usually within tens of metres). Use it whenever the answer depends on where the user is: weather, \"near me\", local time, directions, \"where am I\". Never guess the place from the internet address instead (wttr.in or ipinfo with no place given, which can be tens of km off). It never asks the user (the system asks once, the first time). Returns the latitude and longitude, how accurate they are and, on a Mac, the area's name; give other services the coordinates (for example wttr.in/LAT,LON).",
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
@@ -237,27 +237,68 @@ pub async fn call(app: &Arc<App>, thread: &Thread, name: &str, args: &Value) -> 
     }
 }
 
-/// Where the computer is, from the app (macOS Location Services). The place goes to the agent and
-/// is kept with the chat's step record on this computer (not shown); the activity log and the logs
-/// get no place.
+/// Where the computer is, from the app (the system's location service). The place goes to the agent
+/// and is kept with the chat's step record on this computer (not shown); the activity log and the
+/// logs get no place.
 async fn find_location(app: &App, thread: &Thread) -> Result<String, String> {
     app.gate(&thread.id, Action::FindLocation, "where your computer is", "").await?;
     let answer = app.find_location().await.ok_or("Dune Bot couldn't find the location: the app didn't answer.")?;
     location_text(&answer)
 }
 
+/// How each system finds the place and where the user turns it on, in the agent's words.
+struct LocationWords {
+    asking: &'static str,
+    denied: &'static str,
+    off: &'static str,
+    nofix: &'static str,
+    rough: &'static str,
+}
+
+fn location_words(os: &str) -> LocationWords {
+    match os {
+        "macos" => LocationWords {
+            asking: "macOS is asking the user whether Dune Bot may use their location (a box on their screen). Ask them to click Allow, then try again.",
+            denied: "Location is turned off for Dune Bot. The user can turn it on in System Settings → Privacy & Security → Location Services.",
+            off: "Location Services are turned off on this Mac (System Settings → Privacy & Security → Location Services).",
+            nofix: "macOS couldn't work out a position. A Mac has no GPS: it finds its place from the Wi-Fi networks nearby, so Wi-Fi may be off.",
+            rough: "That's rough: a Mac finds its place from the Wi-Fi networks nearby, so Wi-Fi may be off. Say it's approximate.",
+        },
+        "windows" => LocationWords {
+            asking: "Windows is asking the user whether Dune Bot may use their location (a box on their screen). Ask them to allow it, then try again.",
+            denied: "Windows doesn't let Dune Bot use the location. The user can allow it in Settings → Privacy & security → Location (Location services, and Let desktop apps access your location).",
+            off: "Location services are turned off on this PC (Settings → Privacy & security → Location).",
+            nofix: "Windows couldn't work out a position in time. Without GPS it finds its place from the Wi-Fi networks nearby, so Wi-Fi may be off.",
+            rough: "That's rough: without Wi-Fi networks nearby, Windows only estimates the place. Say it's approximate.",
+        },
+        _ => LocationWords {
+            asking: "The desktop is asking the user whether Dune Bot may use their location (a box on their screen). Ask them to allow it, then try again.",
+            denied: "The desktop doesn't let Dune Bot use the location: the user said no in its box, or turned location off for Dune Bot in the desktop's privacy settings.",
+            off: "Location services are turned off on this computer, or the desktop has none (GNOME: Settings → Privacy → Location Services; it needs GeoClue).",
+            nofix: "The desktop's location service couldn't work out a position. It finds its place from the Wi-Fi networks nearby, so Wi-Fi may be off.",
+            rough: "That's rough: the desktop's location service may know only the town. Say it's approximate.",
+        },
+    }
+}
+
 /// The agent's sentence for the app's answer (`location.result`).
 pub fn location_text(answer: &Value) -> Result<String, String> {
+    location_text_on(answer, std::env::consts::OS)
+}
+
+/// `location_text` as `os` ("macos", "windows", "linux") words it.
+fn location_text_on(answer: &Value, os: &str) -> Result<String, String> {
     const ASK_INSTEAD: &str = "Ask the user where they are; don't guess it from the internet address.";
+    let words = location_words(os);
     let status = answer.get("status").and_then(Value::as_str).unwrap_or("");
     let num = |k: &str| answer.get(k).and_then(Value::as_f64).filter(|v| v.is_finite());
     match status {
         "located" => {}
-        "asking" => return Err("macOS is asking the user whether Dune Bot may use their location (a box on their screen). Ask them to click Allow, then try again.".into()),
-        "denied" => return Err(format!("Location is turned off for Dune Bot. The user can turn it on in System Settings → Privacy & Security → Location Services. {ASK_INSTEAD}")),
-        "off" => return Err(format!("Location Services are turned off on this Mac (System Settings → Privacy & Security → Location Services). {ASK_INSTEAD}")),
-        "nofix" => return Err(format!("macOS couldn't work out a position. A Mac has no GPS: it finds its place from the Wi-Fi networks nearby, so Wi-Fi may be off. {ASK_INSTEAD}")),
-        "unsupported" => return Err(format!("Finding the location isn't available on this system yet. {ASK_INSTEAD}")),
+        "asking" => return Err(words.asking.into()),
+        "denied" => return Err(format!("{} {ASK_INSTEAD}", words.denied)),
+        "off" => return Err(format!("{} {ASK_INSTEAD}", words.off)),
+        "nofix" => return Err(format!("{} {ASK_INSTEAD}", words.nofix)),
+        "unsupported" => return Err(format!("Finding the location isn't available on this system. {ASK_INSTEAD}")),
         _ => {
             let why: String = answer.get("error").and_then(Value::as_str).unwrap_or("no answer").chars().take(200).collect();
             return Err(format!("Dune Bot couldn't find the location ({why}). {ASK_INSTEAD}"));
@@ -276,7 +317,8 @@ pub fn location_text(answer: &Value) -> Result<String, String> {
         text.push_str(&format!(" That is in: {}.", area.trim()));
     }
     if acc > 1000.0 {
-        text.push_str(" That's rough: a Mac finds its place from the Wi-Fi networks nearby, so Wi-Fi may be off. Say it's approximate.");
+        text.push(' ');
+        text.push_str(words.rough);
     }
     text.push_str(&format!(" For weather, use these coordinates (for example wttr.in/{lat:.4},{lon:.4})."));
     Ok(text)
@@ -937,6 +979,7 @@ mod tests {
 
     #[test]
     fn location_answers_become_plain_sentences() {
+        let location_text = |a: &Value| location_text_on(a, "macos");
         let ok = location_text(&json!({ "status": "located", "latitude": 28.61394, "longitude": 77.20902, "accuracy": 35.0, "area": "Connaught Place, New Delhi, 110001, India" })).unwrap();
         assert!(ok.contains("latitude 28.61394, longitude 77.20902") && ok.contains("about 35 m") && ok.contains("Connaught Place"), "{ok}");
         assert!(ok.contains("wttr.in/28.6139,77.2090") && !ok.contains("rough"), "{ok}");
@@ -951,6 +994,22 @@ mod tests {
         }
         for bad in [json!({ "status": "located", "latitude": 91.0, "longitude": 0.0, "accuracy": 5.0 }), json!({ "status": "located", "latitude": 1.0 })] {
             assert!(location_text(&bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn location_answers_name_each_systems_own_settings() {
+        let rough = json!({ "status": "located", "latitude": 28.6, "longitude": 77.2, "accuracy": 12000.0 });
+        for (os, settings) in [("windows", "Settings → Privacy & security → Location"), ("linux", "GNOME: Settings → Privacy → Location Services")] {
+            for status in ["asking", "denied", "off", "nofix"] {
+                let e = location_text_on(&json!({ "status": status }), os).unwrap_err();
+                assert!(!e.contains("Mac") && !e.contains("macOS"), "{os} {status}: {e}");
+                assert!(status == "asking" || e.contains("Ask the user where they are"), "{os} {status}: {e}");
+            }
+            let off = location_text_on(&json!({ "status": "off" }), os).unwrap_err();
+            assert!(off.contains(settings), "{os}: {off}");
+            let r = location_text_on(&rough, os).unwrap();
+            assert!(r.contains("12.0 km") && r.contains("approximate") && !r.contains("Mac"), "{os}: {r}");
         }
     }
 

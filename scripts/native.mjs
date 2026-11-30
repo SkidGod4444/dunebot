@@ -1,5 +1,6 @@
 // Builds Dunebot's addon (Rust) to native/dunebot_native.node. macOS: notification permission, window
-// appearance, glass read-back, location, the mouse and keyboard. Windows and Linux: the mouse and keyboard.
+// appearance, glass read-back, location, the mouse and keyboard. Windows and Linux: the mouse and
+// keyboard, and location.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

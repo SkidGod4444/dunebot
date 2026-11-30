@@ -36,4 +36,16 @@ fi
 sleep 3
 node "$HERE/app_side.mjs" "$HELPER" "$OUT"
 APP_TEST=$?
-exit $(( HELPER_TEST || APP_TEST ))
+# find_location through the desktop's Location portal (native/src/location_linux.rs), when GeoClue has
+# a fixed place for this desktop (DUNEBOT_WL_LOCATION="lat,lon", the CI job's /etc/geolocation). If
+# GNOME shows its "allow?" box, it's answered as a person would.
+LOCATION_TEST=0
+if [ -n "${DUNEBOT_WL_LOCATION:-}" ]; then
+  gsettings set org.gnome.system.location enabled true
+  gdbus introspect --session -d org.freedesktop.portal.Desktop -o /org/freedesktop/portal/desktop | grep -c 'interface org.freedesktop.portal.Location' | sed 's/^/location portal interfaces: /'
+  (python3 -I "$HERE/screens.py" box allow > "$OUT/location-box.log" 2>&1 || true) &
+  node "$HERE/../../scripts/check_location.mjs" --expect "$DUNEBOT_WL_LOCATION" | tee "$OUT/location.log"
+  LOCATION_TEST=${PIPESTATUS[0]}
+  cat "$OUT/location-box.log"
+fi
+exit $(( HELPER_TEST || APP_TEST || LOCATION_TEST ))
