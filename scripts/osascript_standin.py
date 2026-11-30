@@ -42,10 +42,14 @@ MAIL = {
 }
 
 op = req.get("op")
-# DUNEBOT_STANDIN_MAIL_CLOSED: Mail was closed and is slow to load (the core's wait is shortened).
+# DUNEBOT_STANDIN_MAIL_CLOSED: Mail was closed and is slow to load (the core's wait is shortened);
+# opened on the first request, still loading on the next.
 closed = bool(os.environ.get("DUNEBOT_STANDIN_MAIL_CLOSED"))
 if op == "mail-open":
-    print(json.dumps({"launched": closed}))
+    mark = (log or "/nonexistent") + ".mail-opened"
+    first = closed and not os.path.exists(mark)
+    if first: open(mark, "w").close()
+    print(json.dumps({"launched": first}))
     sys.exit(0)
 if closed and op and op.startswith("mail-"):
     import time; time.sleep(5)

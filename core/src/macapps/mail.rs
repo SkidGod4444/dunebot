@@ -3,6 +3,8 @@
 //! and recipients), fetched in bulk and filtered here: Mail's own search (`whose`) takes about a
 //! minute over a large inbox, and its message text can't be searched quickly at all.
 
+use std::time::{Duration, Instant};
+
 use serde_json::{json, Value};
 
 use super::{fenced, jxa};
@@ -184,18 +186,59 @@ async fn draft(app: &App, thread: &Thread, args: &Value) -> Result<String, Strin
     ))
 }
 
+/// When Dune Bot last opened Mail.
+static OPENED: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+
+/// How long a just-started Mail may still be loading: on a real Mac with a large mailbox, over 8
+/// minutes the first time (2026-12-01).
+const LOADING: Duration = Duration::from_secs(15 * 60);
+
 /// Mail, opened first if it's closed: in the background (never in front of the user's work). A
-/// large mailbox can take minutes to load the first time, so a request that doesn't finish then
-/// says Mail is opening rather than blaming a permission box.
+/// slow answer from a Mail that started in the last 15 minutes (by Dune Bot, or by the user: its
+/// process's age) says it's still loading, on a retry too, rather than blaming a permission box.
 async fn mail(input: Value) -> Result<Value, String> {
     let opened = jxa(MacApp::Mail, SCRIPT, &json!({ "op": "mail-open" })).await?;
-    let launched = opened.get("launched").and_then(Value::as_bool) == Some(true);
+    if opened.get("launched").and_then(Value::as_bool) == Some(true) {
+        *OPENED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+    }
     match jxa(MacApp::Mail, SCRIPT, &input).await {
-        Err(e) if launched && e.contains("didn't answer within") => Err(
-            "Mail was closed, so Dune Bot opened it in the background. It's still loading (a large mailbox can take a few minutes the first time): try again in a minute.".into(),
-        ),
+        Err(e) if e.contains("didn't answer within") => {
+            let by_us = OPENED.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| t.elapsed() < LOADING);
+            let young = running_for().await.is_some_and(|d| d < LOADING);
+            if by_us || young {
+                Err("Mail started only minutes ago and is still loading (a large mailbox can take several minutes). Tell the user, and try again in a few minutes; it's not waiting on a permission box.".into())
+            } else {
+                Err(e)
+            }
+        }
         other => other,
     }
+}
+
+/// How long Mail's process has been running (ps), when it is. None anywhere else.
+async fn running_for() -> Option<Duration> {
+    if !cfg!(target_os = "macos") || super::stand_in().is_some() {
+        return None;
+    }
+    let pid = tokio::process::Command::new("pgrep").args(["-x", "Mail"]).output().await.ok()?;
+    let pid = String::from_utf8_lossy(&pid.stdout).lines().next()?.trim().to_string();
+    let out = tokio::process::Command::new("ps").args(["-o", "etime=", "-p", &pid]).output().await.ok()?;
+    elapsed(String::from_utf8_lossy(&out.stdout).trim())
+}
+
+/// ps's elapsed time, [[dd-]hh:]mm:ss.
+fn elapsed(s: &str) -> Option<Duration> {
+    let (days, rest) = match s.split_once('-') {
+        Some((d, r)) => (d.parse::<u64>().ok()?, r),
+        None => (0, s),
+    };
+    let parts: Vec<u64> = rest.split(':').map(|p| p.parse().ok()).collect::<Option<_>>()?;
+    let secs = match parts.as_slice() {
+        [m, s] => m * 60 + s,
+        [h, m, s] => h * 3600 + m * 60 + s,
+        _ => return None,
+    };
+    Some(Duration::from_secs(days * 86_400 + secs))
 }
 
 /// A list of plain email addresses (no names, no angle brackets, no commas).
@@ -316,6 +359,15 @@ mod tests {
         assert!(!SCRIPT.contains(".send(") && !SCRIPT.contains("send()"), "a draft is only saved");
         assert!(!SCRIPT.contains(".delete(") && !SCRIPT.contains(".move("));
         assert!(!SCRIPT.contains("readStatus ="), "reading never marks mail read");
+    }
+
+    #[test]
+    fn reads_ps_elapsed_time() {
+        assert_eq!(elapsed("04:05"), Some(Duration::from_secs(245)));
+        assert_eq!(elapsed("01:00:00"), Some(Duration::from_secs(3600)));
+        assert_eq!(elapsed("2-00:00:01"), Some(Duration::from_secs(172_801)));
+        assert_eq!(elapsed(""), None);
+        assert_eq!(elapsed("x:y"), None);
     }
 
     #[test]
