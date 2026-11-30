@@ -5,7 +5,7 @@
 // bar next to the pointer. The full chat history opens from the tray menu when wanted. On first
 // launch (and whenever macOS has forgotten a permission) a setup window asks for everything at once.
 import {
-  app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, safeStorage, screen, shell, systemPreferences, Tray,
+  app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, safeStorage, screen, shell, systemPreferences, Tray,
 } from "electron";
 import { execFile, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
@@ -24,6 +24,7 @@ import { showWhenReady } from "./show-when-ready.mjs";
 import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
+import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
 import { place as placeCaption, corner as captionCorner, covers, inside, heading, WIN_W as CAPTION_W, WIN_H as CAPTION_H } from "./caption-place.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -282,6 +283,7 @@ ipcMain.handle("core:call", (e, method, params) => {
       if (r?.prefs) {
         prefs = r.prefs;
         if (params?.key === "look.theme") applyTheme();
+        if (params?.key === "updates.check") scheduleUpdateChecks(5_000);
         broadcast({ event: "prefs.updated", prefs: r.prefs });
         refreshTray();
       }
@@ -1755,6 +1757,47 @@ async function savePref(key, value) {
   if (r) prefs = r.prefs;
 }
 
+// ---------- a newer Dune Bot (electron/updates.mjs): asked of GitHub once a day, never installed ----------
+const DAY_MS = 24 * 60 * 60 * 1000;
+let updateTimer = null;
+/** The newer version GitHub last named while it's still newer than this one, else "". */
+function newerKnown() {
+  const latest = parseVersion(prefs["updates.latest"]);
+  const now = parseVersion(app.getVersion());
+  return latest && now && isNewer(latest, now) ? latest.join(".") : "";
+}
+const checksUpdates = () => !snapshot && !selfcheck && prefs["updates.check"] !== "off";
+
+async function checkForUpdate() {
+  if (!checksUpdates()) return;
+  let found;
+  try {
+    found = (await newerRelease(net.fetch, app.getVersion())) ?? "";
+  } catch (e) {
+    log(`updates: couldn't ask GitHub (${e.message})`);
+    return;
+  }
+  log(`updates: ${found ? `${found} is out` : `nothing newer than ${app.getVersion()}`}`);
+  const before = newerKnown();
+  if (found === (prefs["updates.latest"] ?? "")) return;
+  await savePref("updates.latest", found);
+  broadcast({ event: "prefs.updated", prefs });
+  refreshTray();
+  // Once per version: the menu keeps saying so until it's installed.
+  if (found && found !== before) notify(`Dune Bot ${found} is out`, "Click to get it from the releases page.", () => shell.openExternal(`${RELEASES}/latest`));
+}
+
+/** The next check in `ms`, then one a day; none while checks are off (Settings › Updates). */
+function scheduleUpdateChecks(ms) {
+  clearTimeout(updateTimer);
+  updateTimer = null;
+  if (!checksUpdates()) return;
+  updateTimer = setTimeout(async () => {
+    await checkForUpdate();
+    scheduleUpdateChecks(DAY_MS);
+  }, ms);
+}
+
 function openSetup(step = "") {
   if (setupWin && !setupWin.isDestroyed()) {
     if (step) setupWin.webContents.send("nav", step);
@@ -1979,6 +2022,7 @@ function refreshTray() {
           : dictation.menu()),
       { label: "Agent", submenu: agentItems.length ? agentItems : [{ label: "Looking for agents…", enabled: false }] },
       { type: "separator" },
+      ...(newerKnown() ? [{ label: `Dune Bot ${newerKnown()} is out…`, click: () => shell.openExternal(`${RELEASES}/latest`) }] : []),
       { label: "Quit Dune Bot", accelerator: isMac ? "Command+Q" : undefined, click: () => app.quit() },
     ]),
   );
@@ -2485,7 +2529,10 @@ app.whenReady().then(async () => {
   sarvamImport();
   prefs = (await call("settings.get").catch(() => ({}))).prefs ?? {};
   applyTheme(); // before any window is shown (the bar and card are made hidden)
+  // A version named earlier and since installed (or passed) isn't news any more.
+  if (prefs["updates.latest"] && !newerKnown()) await savePref("updates.latest", "");
   refreshTray();
+  scheduleUpdateChecks(60_000);
   agentsLoaded = call("agents.list")
     .then((r) => {
       agents = r.agents ?? [];

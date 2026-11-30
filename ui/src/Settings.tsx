@@ -27,11 +27,49 @@ function ThemeSettings() {
   );
 }
 
-/** Settings: Dune Bot's own choices (the look, keys, voice). Everything about what may be done (agents,
- *  connected accounts, the phone, bots) stays on Permissions, in one place. */
+/** The releases page, where a new version is downloaded (the app never installs one itself). */
+const RELEASES = "https://github.com/SkidGod4444/dunebot/releases/latest";
+
+/** Whether Dune Bot asks GitHub once a day for a newer version (electron/updates.mjs). Off sends nothing. */
+function UpdateSettings() {
+  const prefs = useStore((s) => s.prefs);
+  const on = prefs["updates.check"] !== "off";
+  const latest = prefs["updates.latest"];
+  const menu = window.dunebot.platform === "darwin" ? "menu bar" : "tray menu";
+  return (
+    <div className="rounded-2xl border border-line px-4 py-3.5">
+      <div className="flex items-center gap-4">
+        <span className="flex-1 text-[15px] font-medium">Check for new versions</span>
+        <Segmented
+          label="Check for new versions"
+          value={on ? "on" : "off"}
+          options={[
+            ["on", "On"],
+            ["off", "Off"],
+          ] as const}
+          onChange={(value) => savePref("updates.check", value)}
+        />
+      </div>
+      <p className="mt-1.5 text-[13px] text-muted">
+        Once a day Dune Bot asks GitHub for its newest version number; nothing about you goes with it. A new version shows in the {menu} and once as a notification. Nothing downloads by itself: you get it from the releases page.
+      </p>
+      {latest && (
+        <p className="mt-1.5 text-[13px] text-ink">
+          Dune Bot {latest} is out.{" "}
+          <a href={RELEASES} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+            Get it from the releases page
+          </a>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Settings: Dune Bot's own choices (the look, keys, voice, updates). Everything about what may be done
+ *  (agents, connected accounts, the phone, bots) stays on Permissions, in one place. */
 export function SettingsPage() {
   return (
-    <PageShell title="Settings" intro="How Dune Bot looks, its keys, and how it listens and talks. What agents, bots, your accounts and your phone may do is in Permissions.">
+    <PageShell title="Settings" intro="How Dune Bot looks, its keys, how it listens and talks, and new versions. What agents, bots, your accounts and your phone may do is in Permissions.">
       <h2 className="mt-6 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Look</h2>
       <ThemeSettings />
       <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Keys</h2>
@@ -39,6 +77,8 @@ export function SettingsPage() {
       <DictationSetting />
       <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Voice</h2>
       <VoiceSettings />
+      <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Updates</h2>
+      <UpdateSettings />
     </PageShell>
   );
 }
