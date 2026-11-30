@@ -18,8 +18,11 @@ pub mod mail;
 pub mod notes;
 
 /// What an app may take to answer: the first call can start the app, and macOS may be asking the
-/// user to allow Dune Bot to control it.
-const WAIT: Duration = Duration::from_secs(60);
+/// user to allow Dune Bot to control it. DUNEBOT_MACAPPS_WAIT_SECS: shorter, for tests.
+fn wait() -> Duration {
+    let secs = std::env::var("DUNEBOT_MACAPPS_WAIT_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
+    Duration::from_secs(secs)
+}
 
 /// The longest answer an agent gets from an app (characters).
 pub const MAX_ANSWER: usize = 20_000;
@@ -63,11 +66,11 @@ pub async fn jxa(mac_app: MacApp, script: &str, input: &Value) -> Result<Value, 
     let mut cmd = Command::new(&program);
     cmd.args(["-l", "JavaScript", "-e", script, &input.to_string()]).kill_on_drop(true);
     let name = mac_app.label();
-    let out = match tokio::time::timeout(WAIT, cmd.output()).await {
+    let out = match tokio::time::timeout(wait(), cmd.output()).await {
         Err(_) => {
             return Err(format!(
                 "{name} didn't answer within {} s. macOS may be asking the user whether Dune Bot may control {name}: ask them to click OK, then try again.",
-                WAIT.as_secs()
+                wait().as_secs()
             ))
         }
         Ok(Err(e)) => return Err(format!("Dune Bot couldn't run osascript to reach {name}: {e}")),
