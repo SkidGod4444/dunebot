@@ -206,7 +206,15 @@ jobs:
           sudo sed -i '/^\[static-source\]/,/^\[/ s/^enable=.*/enable=true/; /^\[wifi\]/,/^\[/ s/^enable=.*/enable=false/' $conf
           grep -q '^\[xdg-desktop-portal\]' $conf || printf '\n[xdg-desktop-portal]\nallowed=true\nsystem=true\nusers=\n' | sudo tee -a $conf
           grep -A3 -E '^\[(static-source|wifi|xdg-desktop-portal)\]' $conf
-          sudo systemctl restart geoclue 2>/dev/null || true
+          # GeoClue's debug lines, for out/geoclue.log.
+          sudo mkdir -p /etc/systemd/system/geoclue.service.d
+          printf '[Service]\nEnvironment=G_MESSAGES_DEBUG=all\n' | sudo tee /etc/systemd/system/geoclue.service.d/debug.conf
+          sudo systemctl daemon-reload
+          # The system bus doesn't see a policy file installed after it started: without a reload
+          # GeoClue may not take its name, exits, and every ask for it times out after 25 s.
+          sudo systemctl reload dbus
+          sudo systemctl restart geoclue
+          systemctl is-active geoclue
       - name: The helper, and Electron for the app side's own-window check
         run: |
           cargo build --release --manifest-path wayland/Cargo.toml

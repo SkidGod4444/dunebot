@@ -15,6 +15,9 @@ fi
 pipewire > "$OUT/pipewire.log" 2>&1 &
 sleep 1
 wireplumber > "$OUT/wireplumber.log" 2>&1 &
+# Location on before the shell starts: GNOME's shell is GeoClue's agent for this user, and GeoClue
+# holds every ask until an agent is there.
+[ -n "${DUNEBOT_WL_LOCATION:-}" ] && gsettings set org.gnome.system.location enabled true
 SCREENS=()
 for m in ${DUNEBOT_WL_MONITORS:-1280x800}; do SCREENS+=(--virtual-monitor "$m"); done
 gnome-shell --headless --wayland "${SCREENS[@]}" --unsafe-mode > "$OUT/shell.log" 2>&1 &
@@ -41,11 +44,12 @@ APP_TEST=$?
 # GNOME shows its "allow?" box, it's answered as a person would.
 LOCATION_TEST=0
 if [ -n "${DUNEBOT_WL_LOCATION:-}" ]; then
-  gsettings set org.gnome.system.location enabled true
   gdbus introspect --session -d org.freedesktop.portal.Desktop -o /org/freedesktop/portal/desktop | grep -c 'interface org.freedesktop.portal.Location' | sed 's/^/location portal interfaces: /'
   (python3 -I "$HERE/screens.py" box allow > "$OUT/location-box.log" 2>&1 || true) &
   node "$HERE/../../scripts/check_location.mjs" --expect "$DUNEBOT_WL_LOCATION" | tee "$OUT/location.log"
   LOCATION_TEST=${PIPESTATUS[0]}
   cat "$OUT/location-box.log"
+  sudo -n journalctl -u geoclue -b --no-pager > "$OUT/geoclue.log" 2>&1
+  [ "$LOCATION_TEST" = 0 ] || grep -v avahi "$OUT/geoclue.log" | tail -15
 fi
 exit $(( HELPER_TEST || APP_TEST || LOCATION_TEST ))
