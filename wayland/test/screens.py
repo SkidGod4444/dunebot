@@ -6,7 +6,8 @@ usage: screens.py apply <scale per monitor, comma-separated, e.g. "2" or "1,2">
        screens.py monitors                 JSON [{x, y, w, h, scale}] in the desktop's coordinates
        screens.py window <title>           JSON {x, y, w, h, monitor} of the first window so titled
        screens.py box <switch|share>       answers GNOME's screen-sharing box (share picks every screen
-                                           first when there's more than one)"""
+                                           first when there's more than one)
+       screens.py box allow                grants an access box (the location portal's)"""
 import json
 import subprocess
 import sys
@@ -125,6 +126,15 @@ def box(which):
         hits = [n for n in nodes if n.get_role_name() in roles and n.get_name() == name]
         return next((n for n in reversed(hits) if n.get_n_actions() > 0), hits[-1] if hits else None)
 
+    if which == "allow":
+        # The access box (the location portal's): its grant button, whatever GNOME calls it.
+        names = ("Allow", "Grant Access", "Grant")
+        grant = next((b for name in names if (b := find(("push button", "button"), name))), None)
+        if not grant:
+            raise SystemExit(f"no allow button in the box: {[(n.get_role_name(), n.get_name()) for n in nodes if n.get_name()]}")
+        _press(grant)
+        print(json.dumps({"allowed": grant.get_name()}))
+        return
     if which == "switch":
         sw = find(("check box", "switch", "toggle button"), "Allow Remote Interaction")
         if not sw:
