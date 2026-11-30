@@ -62,7 +62,7 @@ export const MAY: [string, string][] = [
   ["click", "Click"],
   ["type", "Type"],
   ["find-location", "Location"],
-  ...(MAC ? ([["notes-read", "Read notes"], ["mail-read", "Read Mail"]] as [string, string][]) : []),
+  ...(MAC ? ([["notes-read", "Read notes"], ["mail-read", "Read Mail"], ["messages-read", "Read Messages"]] as [string, string][]) : []),
 ];
 export const MAY_ACCOUNTS: [string, string][] = [
   ["slack-write", "Slack"],

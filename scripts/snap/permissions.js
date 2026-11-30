@@ -1,5 +1,6 @@
 // The Permissions page: commands on Auto (the default), with what Auto means under them. Apple
-// Notes' and Mail's rows only on a Mac (core/src/macapps).
+// Notes', Mail's and Messages' rows only on a Mac (core/src/macapps); Messages' explains itself and
+// its Full Disk Access while off.
 (async () => {
   const dm = window.__dm;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -14,5 +15,7 @@
     notesWrite: rows.includes("Create notes"),
     mailRead: rows.includes("Read your Mail"),
     mailDraft: rows.includes("Draft emails in Mail"),
+    messagesRead: rows.includes("Read your Messages"),
+    messagesExplained: [...document.querySelectorAll("button")].some((b) => b.textContent === "Open Full Disk Access"),
   };
 })();

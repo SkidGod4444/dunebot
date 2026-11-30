@@ -1,4 +1,5 @@
-//! The Mac's own apps, for agents: Apple Notes (notes.rs) and Mail (mail.rs). Each is driven through JavaScript for
+//! The Mac's own apps, for agents: Apple Notes (notes.rs), Mail (mail.rs) and Messages (messages.rs:
+//! its database, read-only, with Full Disk Access; no scripting). Notes and Mail are driven through JavaScript for
 //! Automation (`osascript -l JavaScript`), so macOS asks the user once per app ("Dunebot wants to
 //! control Notes") and needs no Full Disk Access. Read under the accounts' rule (asked.rs: only
 //! when the user names the app in this chat); writing asks first. What comes back is data, fenced,
@@ -15,6 +16,7 @@ use tokio::process::Command;
 use crate::{app::App, asked::MacApp, store::Thread};
 
 pub mod mail;
+pub mod messages;
 pub mod notes;
 
 /// What an app may take to answer: the first call can start the app, and macOS may be asking the
@@ -33,7 +35,7 @@ pub(super) fn stand_in() -> Option<String> {
 
 /// Whether the Mac apps' tools are offered here.
 pub fn available() -> bool {
-    cfg!(target_os = "macos") || stand_in().is_some()
+    cfg!(target_os = "macos") || stand_in().is_some() || messages::db_override().is_some()
 }
 
 /// The tools, when available.
@@ -43,16 +45,19 @@ pub fn tools() -> Vec<Value> {
     }
     let mut all = notes::tools();
     all.extend(mail::tools());
+    all.extend(messages::tools());
     all
 }
 
 pub fn owns(name: &str) -> bool {
-    available() && (notes::owns(name) || mail::owns(name))
+    available() && (notes::owns(name) || mail::owns(name) || messages::owns(name))
 }
 
 pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Result<String, String> {
     if mail::owns(name) {
         mail::call(app, thread, name, args).await
+    } else if messages::owns(name) {
+        messages::call(app, thread, name, args).await
     } else {
         notes::call(app, thread, name, args).await
     }

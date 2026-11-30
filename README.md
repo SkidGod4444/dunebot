@@ -185,6 +185,16 @@ voice local even with keys saved.
   note: Notes can only rewrite a note's whole body, which turns checklists into plain lists. macOS
   asks once to let Dune Bot control Notes (Automation, no Full Disk Access). The activity log keeps
   what was searched for, never a note's text.
+- **Messages** (macOS: `search_messages`, `read_messages`, `core/src/macapps/messages.rs`): off until
+  you turn on "Read your Messages", and it needs Full Disk Access for Dunebot (the Permissions row
+  opens the place). Messages has no scripting for its history, so Dune Bot reads its database
+  (`~/Library/Messages/chat.db`) read-only, never copied, decoding the text Messages archives in
+  `attributedBody`. Only your own messages named as yours count ("check my messages", "my texts",
+  "iMessage"; not "send a message" or "my message"), never from your phone (one-time codes arrive by
+  text), never in scheduled chats, and new bots start without it. Agents are told not to repeat a
+  code or password unless you asked for it. Dune Bot can't send messages. Full Disk Access opens
+  other apps' data to commands too, so all of it is off limits to the file tools and asks under
+  Auto; turning the row off doesn't remove that access (remove it in System Settings).
 - **Apple Mail** (macOS: `search_mail`, `read_mail`, `draft_mail`, `core/src/macapps/mail.rs`),
   every account in it, under the same rule as Notes: since every account in Mail opens at once, only
   your own mail named as yours counts ("check my email", "in Apple Mail"); "any new emails?" names

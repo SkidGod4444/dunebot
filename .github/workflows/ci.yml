@@ -58,12 +58,13 @@ jobs:
           "$PY" -I scripts/core_smoke.py core/target/debug/dunebot-core "$(mktemp -d)"
           "$PY" -I scripts/core_location_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           "$PY" -I scripts/core_point_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-      - name: Apple Notes and Mail through the core (a stand-in for osascript, made-up notes and mail)
+      - name: Apple Notes, Mail and Messages through the core (a stand-in for osascript; made-up notes, mail and texts)
         # The stand-in is a script with #!, which Windows can't start as a program; both are macOS's.
         if: runner.os != 'Windows'
         run: |
           python3 -I scripts/core_notes_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           python3 -I scripts/core_mail_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+          python3 -I scripts/core_messages_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
       - name: Pages
         run: bunx tsc --noEmit -p . && bunx vite build
       - name: New versions (GitHub's answer read right; stand-in answers, no request)

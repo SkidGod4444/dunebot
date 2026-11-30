@@ -261,7 +261,8 @@ pub fn switch_for(action: crate::policy::Action) -> Option<&'static str> {
         | A::NotesWrite
         | A::MailDraft => Some(ACTIONS),
         // Reading Notes or Mail from the phone follows the accounts' switch (phone.reads, asked.rs), like Gmail.
-        A::Point | A::NotesRead | A::MailRead => None,
+        // Messages are never read from the phone (asked.rs).
+        A::Point | A::NotesRead | A::MailRead | A::MessagesRead => None,
     }
 }
 

@@ -34,10 +34,12 @@ pub enum Action {
     MailRead,
     /// Saving a draft in Apple Mail. Never sending, deleting or moving mail.
     MailDraft,
+    /// Reading the user's Messages (macapps/messages.rs; needs Full Disk Access). Off until turned on.
+    MessagesRead,
 }
 
 impl Action {
-    pub const ALL: [Action; 19] = [
+    pub const ALL: [Action; 20] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -57,6 +59,7 @@ impl Action {
         Action::NotesWrite,
         Action::MailRead,
         Action::MailDraft,
+        Action::MessagesRead,
     ];
 
     pub fn key(self) -> &'static str {
@@ -80,6 +83,7 @@ impl Action {
             Action::NotesWrite => "notes-write",
             Action::MailRead => "mail-read",
             Action::MailDraft => "mail-draft",
+            Action::MessagesRead => "messages-read",
         }
     }
 
@@ -104,6 +108,7 @@ impl Action {
             Action::NotesWrite => "Create notes",
             Action::MailRead => "Read your Mail",
             Action::MailDraft => "Draft emails in Mail",
+            Action::MessagesRead => "Read your Messages",
         }
     }
 
@@ -128,6 +133,9 @@ impl Action {
             // Notes are read like an account: only when the user names them in the chat (asked.rs).
             Action::NotesRead | Action::MailRead => Mode::Always,
             Action::NotesWrite | Action::MailDraft => Mode::Ask,
+            // The user chose opt-in (2026-11-30, "users may decide to enable or disable"): texts hold
+            // one-time codes and bank alerts, and reading them needs Full Disk Access.
+            Action::MessagesRead => Mode::Never,
         }
     }
 
@@ -139,7 +147,12 @@ impl Action {
 
     /// Only on macOS (the Mac's own apps): the Permissions page hides it elsewhere.
     pub fn mac_only(self) -> bool {
-        matches!(self, Action::NotesRead | Action::NotesWrite | Action::MailRead | Action::MailDraft)
+        matches!(self, Action::NotesRead | Action::NotesWrite | Action::MailRead | Action::MailDraft | Action::MessagesRead)
+    }
+
+    /// What a new bot starts without: changes in the user's accounts, and their Messages.
+    pub fn new_bots_lack(self) -> bool {
+        self.is_account_change() || self == Action::MessagesRead
     }
 
     /// Whether this system has the tools that use it (a bot's instructions name only those).

@@ -116,6 +116,7 @@ fn doing(a: Action) -> &'static str {
         Action::NotesWrite => "create notes",
         Action::MailRead => "read Mail",
         Action::MailDraft => "draft emails in Mail",
+        Action::MessagesRead => "read Messages",
     }
 }
 
@@ -137,6 +138,7 @@ fn action_of(tool: &str) -> Option<Action> {
         "create_note" => Action::NotesWrite,
         "search_mail" | "read_mail" => Action::MailRead,
         "draft_mail" => Action::MailDraft,
+        "search_messages" | "read_messages" | "messages_status" => Action::MessagesRead,
         _ => return None,
     })
 }
@@ -182,7 +184,7 @@ pub fn save(app: &App, p: &Value) -> anyhow::Result<Bot> {
         // you give it that. The user's choice (2026-11-22, "ok" to this default).
         None | Some(Value::Null) => match id.and_then(|id| get(app, id)) {
             Some(b) => b.may,
-            None => Action::ALL.iter().filter(|a| !a.is_account_change()).map(|a| a.key().to_string()).collect(),
+            None => Action::ALL.iter().filter(|a| !a.new_bots_lack()).map(|a| a.key().to_string()).collect(),
         },
         Some(Value::Array(keys)) => {
             let mut chosen = Vec::new();
@@ -652,8 +654,8 @@ mod tests {
         assert!(is_bot(&id) && w["name"] == "Writer" && w["engine"] == "claude");
         // A new bot may do everything on this computer, and nothing in your accounts until given it.
         let may: Vec<&str> = w["may"].as_array().unwrap().iter().map(|k| k.as_str().unwrap()).collect();
-        assert_eq!(may.len(), Action::ALL.len() - 7, "a new bot may do everything but change your accounts, create notes or draft mail: {may:?}");
-        assert!(Action::ALL.iter().all(|a| may.contains(&a.key()) != a.is_account_change()), "{may:?}");
+        assert_eq!(may.len(), Action::ALL.len() - 8, "a new bot may do everything but change your accounts, create notes, draft mail or read Messages: {may:?}");
+        assert!(Action::ALL.iter().all(|a| may.contains(&a.key()) != a.new_bots_lack()), "{may:?}");
         r.drain();
         assert!(r.seen.iter().any(|m| m["event"] == "bots.changed" && m["bots"][0]["name"] == "Writer"), "windows hear of it");
 
@@ -1021,7 +1023,7 @@ mod tests {
         assert!(theirs.contains("doesn't let you create or change files; look inside folders;") && theirs.contains("; find where the computer is;"), "{theirs}");
         // Notes only where its tools exist (macOS).
         if crate::macapps::available() {
-            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; or draft emails in Mail:"), "{theirs}");
+            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; draft emails in Mail; or read Messages:"), "{theirs}");
         } else {
             assert!(theirs.contains("; or post on X:") && !theirs.contains("notes:"), "{theirs}");
         }
