@@ -27,7 +27,7 @@ fn wait() -> Duration {
 /// The longest answer an agent gets from an app (characters).
 pub const MAX_ANSWER: usize = 20_000;
 
-fn stand_in() -> Option<String> {
+pub(super) fn stand_in() -> Option<String> {
     std::env::var("DUNEBOT_OSASCRIPT").ok().filter(|s| !s.is_empty())
 }
 

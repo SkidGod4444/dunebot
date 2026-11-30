@@ -128,8 +128,10 @@ chat = c.chat()
 c.send(chat, "check my email")
 tool, status, out = c.send(chat, "findmail invoice")
 got = reached(raw=True)
-check("Mail closed: opened, then \"still loading\" (not a permission box)", status == "failed" and "opened it in the background" in out and "try again in a minute" in out
-      and "Privacy" not in out and [g["op"] for g in got][:1] == ["mail-open"], f"{out[:140]!r} {[g['op'] for g in got]}")
+check("Mail closed: opened, then \"still loading\" (not a permission box)", status == "failed" and "still loading" in out
+      and "permission box" in out and "click OK" not in out and [g["op"] for g in got][:1] == ["mail-open"], f"{out[:140]!r} {[g['op'] for g in got]}")
+tool, status, out = c.send(chat, "findmail invoice")
+check("asked again while it loads: still \"still loading\"", status == "failed" and "still loading" in out and "click OK" not in out, f"{out[:140]!r}")
 c.close()
 
 rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action like 'mail-%'").fetchall()
