@@ -27,7 +27,7 @@ downloads or installs one by itself: get new versions from the
 Antigravity. codemax, which runs them, is included in every download.
 
 **First launch:** Dune Bot has no main window. It sits in the menu bar (the tray on Windows and
-Linux), and a setup window asks once for what it uses: the microphone (then checks that sound
+Linux; on macOS it's in the Dock and ⌘-Tab only while its chats window or setup is open), and a setup window asks once for what it uses: the microphone (then checks that sound
 really arrives), notifications, your Desktop, Documents and Downloads folders, the speech model
 download and, last, Screen Recording (macOS answers that one in System Settings, then asks to
 reopen Dune Bot). It never asks for Full Disk Access or Input Monitoring; Accessibility only the

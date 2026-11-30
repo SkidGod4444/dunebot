@@ -21,6 +21,7 @@ import { createWayland } from "./wayland.mjs";
 import { gnomeKeys, onGnome } from "./gnome-keys.mjs";
 import { createGuard } from "./pass-clicks.mjs";
 import { showWhenReady } from "./show-when-ready.mjs";
+import { dockFollower } from "./dock.mjs";
 import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
@@ -1285,6 +1286,10 @@ const dictation = createDictation({
   test: snapshot && process.env.DUNEBOT_DICTATION_TEST === "1" ? { ipcMain, from: (sender) => !!caption && sender === caption.webContents } : undefined,
 });
 
+// ---------- the Dock (macOS) ----------
+// A Dock icon only while the chats window or setup is open (dock.mjs).
+const dockIcon = isMac && !snapshot && app.dock ? dockFollower({ dock: app.dock, windows: () => [mainWin, setupWin], log }) : null;
+
 // ---------- the history window ----------
 let mainWin = null;
 
@@ -1328,6 +1333,7 @@ function openMain(view = "chat") {
     );
   }
   mainWin.on("closed", () => (mainWin = null));
+  dockIcon?.follow(mainWin);
   mainWin.loadURL(pageUrl(`main:${view}`));
   return mainWin;
 }
@@ -1841,6 +1847,7 @@ function openSetup(step = "") {
     );
   }
   setupWin.on("closed", () => (setupWin = null));
+  dockIcon?.follow(setupWin);
   setupWin.loadURL(pageUrl(`setup${step ? ":" + step : ""}`));
   return setupWin;
 }
@@ -2554,6 +2561,14 @@ app.whenReady().then(async () => {
       ),
     1500,
   );
+});
+// The Dock icon (there only while a window is open): a click brings that window forward.
+app.on("activate", () => {
+  const w = [mainWin, setupWin].find((w) => w && !w.isDestroyed());
+  if (!w) return;
+  if (w.isMinimized()) w.restore();
+  w.show();
+  w.focus();
 });
 app.on("window-all-closed", () => {
   if (snapshot) app.quit();

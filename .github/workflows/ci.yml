@@ -60,8 +60,8 @@ jobs:
           "$PY" -I scripts/core_point_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
       - name: Pages
         run: bunx tsc --noEmit -p . && bunx vite build
-      - name: New versions (GitHub's answer read right; stand-in answers, no request)
-        run: node scripts/check_updates.mjs
+      - name: New versions and the Dock icon (stand-ins; no request, no windows)
+        run: node scripts/check_updates.mjs && node scripts/check_dock.mjs
       - name: The answer card follows the pointer (never on it, always on the screen, no flapping at an edge)
         run: node scripts/check_follow.mjs
       - name: Mouse and keyboard steps for each system (a stand-in addon)
