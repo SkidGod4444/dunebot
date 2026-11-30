@@ -1,4 +1,4 @@
-"""Apple Notes through the core (core/src/macapps), with scripts/notes_standin.py in place of
+"""Apple Notes through the core (core/src/macapps), with scripts/osascript_standin.py in place of
 osascript: made-up notes, never the user's. Through the test agent:
  - a chat that hasn't asked for the user's notes is refused, and nothing reaches Notes;
  - once the user's words name them ("my notes"), search finds notes with all the words, fenced as
@@ -13,7 +13,7 @@ import json, os, queue, sqlite3, subprocess, sys, tempfile, threading, time
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 core, data = sys.argv[1], sys.argv[2]
 here = os.path.dirname(os.path.abspath(__file__))
-standin = os.path.join(here, "notes_standin.py")
+standin = os.path.join(here, "osascript_standin.py")
 calls = os.path.join(data, "notes-calls.jsonl")
 results = []
 LOCKED = "x-coredata://0A1B2C3D-0000-4000-8000-000000000001/ICNote/p12"

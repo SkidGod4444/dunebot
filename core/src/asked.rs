@@ -84,14 +84,16 @@ impl Source {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MacApp {
     Notes,
+    Mail,
 }
 
 impl MacApp {
-    pub const ALL: [MacApp; 1] = [MacApp::Notes];
+    pub const ALL: [MacApp; 2] = [MacApp::Notes, MacApp::Mail];
 
     pub fn label(self) -> &'static str {
         match self {
             MacApp::Notes => "Notes",
+            MacApp::Mail => "Mail",
         }
     }
 
@@ -110,6 +112,8 @@ impl MacApp {
                         || (p[0] == "notes" && p[1] == "app")
                 })
             }
+            // Asking about your email names Apple Mail as well as Gmail: Mail holds it too.
+            MacApp::Mail => Source::Gmail.words().iter().any(|w| words.contains(w)) || words.windows(2).any(|p| p[0] == "apple" && p[1] == "mail"),
         }
     }
 }
@@ -293,6 +297,13 @@ mod tests {
         assert!(named_apps("make a note of this").is_empty());
         // Accounts and apps are separate: naming Notes names no account.
         assert!(named("check my notes").is_empty());
+        // Email names Gmail and Mail alike; Apple Mail names Mail (and, as "mail", Gmail).
+        assert_eq!(named_apps("any new emails?"), vec![MacApp::Mail]);
+        assert_eq!(named("any new emails?"), vec![Source::Gmail]);
+        assert_eq!(named_apps("search Apple Mail for the invoice"), vec![MacApp::Mail]);
+        assert_eq!(named_apps("मेरे ईमेल पढ़ो"), vec![MacApp::Mail]);
+        assert!(named_apps("my mailbox key is lost").is_empty());
+        assert_eq!(named_apps("check my notes and my inbox"), vec![MacApp::Notes, MacApp::Mail]);
     }
 
     #[test]

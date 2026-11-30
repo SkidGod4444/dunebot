@@ -1,5 +1,5 @@
 // The Permissions page: commands on Auto (the default), with what Auto means under them. Apple
-// Notes' two rows only on a Mac (core/src/macapps).
+// Notes' and Mail's rows only on a Mac (core/src/macapps).
 (async () => {
   const dm = window.__dm;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -8,5 +8,11 @@
   dm.set({ view: "permissions" });
   await sleep(300);
   const rows = [...document.querySelectorAll("span")].map((s) => s.textContent);
-  return { platform: window.dunebot.platform, notesRead: rows.includes("Read your notes"), notesWrite: rows.includes("Create notes") };
+  return {
+    platform: window.dunebot.platform,
+    notesRead: rows.includes("Read your notes"),
+    notesWrite: rows.includes("Create notes"),
+    mailRead: rows.includes("Read your Mail"),
+    mailDraft: rows.includes("Draft emails in Mail"),
+  };
 })();

@@ -1,4 +1,4 @@
-//! The Mac's own apps, for agents: Apple Notes (notes.rs). Each is driven through JavaScript for
+//! The Mac's own apps, for agents: Apple Notes (notes.rs) and Mail (mail.rs). Each is driven through JavaScript for
 //! Automation (`osascript -l JavaScript`), so macOS asks the user once per app ("Dunebot wants to
 //! control Notes") and needs no Full Disk Access. Read under the accounts' rule (asked.rs: only
 //! when the user names the app in this chat); writing asks first. What comes back is data, fenced,
@@ -14,6 +14,7 @@ use tokio::process::Command;
 
 use crate::{app::App, asked::MacApp, store::Thread};
 
+pub mod mail;
 pub mod notes;
 
 /// What an app may take to answer: the first call can start the app, and macOS may be asking the
@@ -37,15 +38,21 @@ pub fn tools() -> Vec<Value> {
     if !available() {
         return Vec::new();
     }
-    notes::tools()
+    let mut all = notes::tools();
+    all.extend(mail::tools());
+    all
 }
 
 pub fn owns(name: &str) -> bool {
-    available() && notes::owns(name)
+    available() && (notes::owns(name) || mail::owns(name))
 }
 
 pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Result<String, String> {
-    notes::call(app, thread, name, args).await
+    if mail::owns(name) {
+        mail::call(app, thread, name, args).await
+    } else {
+        notes::call(app, thread, name, args).await
+    }
 }
 
 /// Runs a JavaScript for Automation script. `input` reaches it as `JSON.parse(argv[0])`: never

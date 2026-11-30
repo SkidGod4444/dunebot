@@ -30,10 +30,14 @@ pub enum Action {
     NotesRead,
     /// Creating a note in Apple Notes. Never changing, moving or deleting one.
     NotesWrite,
+    /// Reading the user's Apple Mail (macapps/mail.rs): searching and reading messages.
+    MailRead,
+    /// Saving a draft in Apple Mail. Never sending, deleting or moving mail.
+    MailDraft,
 }
 
 impl Action {
-    pub const ALL: [Action; 17] = [
+    pub const ALL: [Action; 19] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -51,6 +55,8 @@ impl Action {
         Action::XPost,
         Action::NotesRead,
         Action::NotesWrite,
+        Action::MailRead,
+        Action::MailDraft,
     ];
 
     pub fn key(self) -> &'static str {
@@ -72,6 +78,8 @@ impl Action {
             Action::XPost => "x-post",
             Action::NotesRead => "notes-read",
             Action::NotesWrite => "notes-write",
+            Action::MailRead => "mail-read",
+            Action::MailDraft => "mail-draft",
         }
     }
 
@@ -94,6 +102,8 @@ impl Action {
             Action::XPost => "Post on X",
             Action::NotesRead => "Read your notes",
             Action::NotesWrite => "Create notes",
+            Action::MailRead => "Read your Mail",
+            Action::MailDraft => "Draft emails in Mail",
         }
     }
 
@@ -116,20 +126,20 @@ impl Action {
             // Anything sent or changed in an account asks first (connectors/).
             Action::SlackWrite | Action::GmailWrite | Action::NotionWrite | Action::CalendarWrite | Action::XPost => Mode::Ask,
             // Notes are read like an account: only when the user names them in the chat (asked.rs).
-            Action::NotesRead => Mode::Always,
-            Action::NotesWrite => Mode::Ask,
+            Action::NotesRead | Action::MailRead => Mode::Always,
+            Action::NotesWrite | Action::MailDraft => Mode::Ask,
         }
     }
 
     /// A change in one of the user's accounts (sending, posting, editing in Slack, Gmail, Notion,
     /// Calendar, X) or Mac apps (Notes). A new bot starts without these (team.rs save).
     pub fn is_account_change(self) -> bool {
-        matches!(self, Action::SlackWrite | Action::GmailWrite | Action::NotionWrite | Action::CalendarWrite | Action::XPost | Action::NotesWrite)
+        matches!(self, Action::SlackWrite | Action::GmailWrite | Action::NotionWrite | Action::CalendarWrite | Action::XPost | Action::NotesWrite | Action::MailDraft)
     }
 
     /// Only on macOS (the Mac's own apps): the Permissions page hides it elsewhere.
     pub fn mac_only(self) -> bool {
-        matches!(self, Action::NotesRead | Action::NotesWrite)
+        matches!(self, Action::NotesRead | Action::NotesWrite | Action::MailRead | Action::MailDraft)
     }
 
     /// Whether this system has the tools that use it (a bot's instructions name only those).
