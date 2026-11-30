@@ -26,7 +26,7 @@ pub fn tools() -> Vec<Value> {
     vec![
         json!({
             "name": SEARCH,
-            "description": "Search the user's Apple Mail (on this Mac, every account in it) for messages whose subject or sender contains all the given words (Sent: subject or recipients); with no words, the most recent. Message text isn't searched. Only when the user asked about their own email in this conversation (\"check my email\", \"in Apple Mail\"); otherwise it's refused and you say how to ask. Returns each message's id, date, sender, subject, account and whether it's unread. Then read_mail for one message. Mail must be open.",
+            "description": "Search the user's Apple Mail (on this Mac, every account in it) for messages whose subject or sender contains all the given words (Sent: subject or recipients); with no words, the most recent. Message text isn't searched. Only when the user asked about their own email in this conversation (\"check my email\", \"in Apple Mail\"); otherwise it's refused and you say how to ask. Returns each message's id, date, sender, subject, account and whether it's unread. Then read_mail for one message. A closed Mail is opened in the background.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -97,7 +97,7 @@ async fn search(app: &App, thread: &Thread, args: &Value) -> Result<String, Stri
     let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(10).clamp(1, 25);
     let what = if words.is_empty() { format!("the most recent mail ({mailbox})") } else { format!("mail ({mailbox}) with \"{}\"", words.join(" ")) };
     may_read(app, thread, "Mail: search", &what).await?;
-    let found = jxa(MacApp::Mail, SCRIPT, &json!({ "op": "mail-search", "words": words, "mailbox": mailbox, "limit": limit })).await?;
+    let found = mail(json!({ "op": "mail-search", "words": words, "mailbox": mailbox, "limit": limit })).await?;
     let list = found.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
     let total = found.get("total").and_then(Value::as_u64).unwrap_or(list.len() as u64);
     if list.is_empty() {
@@ -125,7 +125,7 @@ async fn read(app: &App, thread: &Thread, args: &Value) -> Result<String, String
     };
     let mailbox = mailbox(args)?;
     may_read(app, thread, "Mail: read a message", &format!("one message's text ({mailbox})")).await?;
-    let m = jxa(MacApp::Mail, SCRIPT, &json!({ "op": "mail-read", "id": id, "mailbox": mailbox })).await?;
+    let m = mail(json!({ "op": "mail-read", "id": id, "mailbox": mailbox })).await?;
     let s = |k: &str| m.get(k).and_then(Value::as_str).unwrap_or("").to_string();
     let mut out = format!(
         "From: {}\nTo: {}\n{}Date: {}\nSubject: {}\nAccount: {}\n",
@@ -176,12 +176,26 @@ async fn draft(app: &App, thread: &Thread, args: &Value) -> Result<String, Strin
         body
     );
     app.gate(&thread.id, Action::MailDraft, "Mail: save a draft (not sent; Mail adds your signature)", &shown).await?;
-    let done = jxa(MacApp::Mail, SCRIPT, &json!({ "op": "mail-draft", "to": to, "cc": cc, "subject": subject, "body": body, "from": from })).await?;
+    let done = mail(json!({ "op": "mail-draft", "to": to, "cc": cc, "subject": subject, "body": body, "from": from })).await?;
     let sender = done.get("from").and_then(Value::as_str).unwrap_or("");
     Ok(format!(
         "Saved a draft in Mail's Drafts{}, not sent: the user reads and sends it from Mail.",
         if sender.is_empty() { String::new() } else { format!(" (from {})", one_line(sender, 120)) }
     ))
+}
+
+/// Mail, opened first if it's closed: in the background (never in front of the user's work). A
+/// large mailbox can take minutes to load the first time, so a request that doesn't finish then
+/// says Mail is opening rather than blaming a permission box.
+async fn mail(input: Value) -> Result<Value, String> {
+    let opened = jxa(MacApp::Mail, SCRIPT, &json!({ "op": "mail-open" })).await?;
+    let launched = opened.get("launched").and_then(Value::as_bool) == Some(true);
+    match jxa(MacApp::Mail, SCRIPT, &input).await {
+        Err(e) if launched && e.contains("didn't answer within") => Err(
+            "Mail was closed, so Dune Bot opened it in the background. It's still loading (a large mailbox can take a few minutes the first time): try again in a minute.".into(),
+        ),
+        other => other,
+    }
 }
 
 /// A list of plain email addresses (no names, no angle brackets, no commas).
@@ -220,7 +234,12 @@ const SCRIPT: &str = r#"
 function run(argv) {
   const input = JSON.parse(argv[0]);
   const Mail = Application("Mail");
-  if (!Mail.running()) throw new Error("DUNEBOT: Mail isn't open. Ask the user to open Mail (a large mailbox can take a few minutes to load), then try again.");
+  // Opened in the background if it's closed (launch, not activate: it doesn't come to the front).
+  if (input.op === "mail-open") {
+    if (Mail.running()) return JSON.stringify({ launched: false });
+    Mail.launch();
+    return JSON.stringify({ launched: true });
+  }
   const pad = (n) => (n < 10 ? "0" : "") + n;
   const when = (d) => (d instanceof Date ? d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) : "");
   const boxOf = (name) => (name === "sent" ? Mail.sentMailbox : Mail.inbox);

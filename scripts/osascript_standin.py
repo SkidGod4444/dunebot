@@ -42,8 +42,13 @@ MAIL = {
 }
 
 op = req.get("op")
-if op == "mail-search" and "closed" in req.get("words", []):
-    fail("DUNEBOT: Mail isn't open. Ask the user to open Mail (a large mailbox can take a few minutes to load), then try again.", -2700)
+# DUNEBOT_STANDIN_MAIL_CLOSED: Mail was closed and is slow to load (the core's wait is shortened).
+closed = bool(os.environ.get("DUNEBOT_STANDIN_MAIL_CLOSED"))
+if op == "mail-open":
+    print(json.dumps({"launched": closed}))
+    sys.exit(0)
+if closed and op and op.startswith("mail-"):
+    import time; time.sleep(5)
 if op == "mail-search":
     words = [w.lower() for w in req.get("words", [])]
     box = MAIL[req.get("mailbox", "inbox")]

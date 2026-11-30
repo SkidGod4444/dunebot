@@ -6,7 +6,8 @@ of osascript: made-up messages, never the user's. Through the test agent:
    recipients), fenced as data; read gives a message's text, and what it says stays data;
  - a draft asks first, with the whole draft on its card (from, to, subject, body); declined,
    nothing reaches Mail; allowed, it's saved, never sent; a name-and-address isn't an address;
- - Mail not open: says so; "Never" turns reading off;
+ - Mail closed: opened in the background; still loading: says so (not a permission box); "Never"
+   turns reading off;
  - the activity log and the core's log hold no message's text.
 macOS and Linux (the stand-in is a script with #!). Usage: python3 -I core_mail_turn.py <core> <data-dir>"""
 import json, os, queue, sqlite3, subprocess, sys, tempfile, threading, time
@@ -18,8 +19,8 @@ calls = os.path.join(data, "mail-calls.jsonl")
 results = []
 
 class Core:
-    def __init__(self):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0", DUNEBOT_OSASCRIPT=standin, DUNEBOT_NOTES_LOG=calls)
+    def __init__(self, **more):
+        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0", DUNEBOT_OSASCRIPT=standin, DUNEBOT_NOTES_LOG=calls, **more)
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.cards = []; self.decision = "deny"
@@ -60,12 +61,12 @@ class Core:
 def check(name, cond, extra=""):
     results.append(bool(cond)); print(f"{'PASS' if cond else 'FAIL'} {name} {extra}", flush=True)
 
-def reached():
-    """What reached the stand-in "Notes" since the last look."""
+def reached(raw=False):
+    """What reached the stand-in Mail since the last look (raw: with the "is Mail open?" step)."""
     if not os.path.exists(calls): return []
     with open(calls, encoding="utf-8") as f: lines = [json.loads(l) for l in f if l.strip()]
     os.remove(calls)
-    return lines
+    return lines if raw else [l for l in lines if l.get("op") != "mail-open"]
 
 c = Core()
 chat = c.chat()
@@ -111,8 +112,6 @@ check("allowed: saved as a draft, not sent", status == "done" and "Saved a draft
 tool, status, out = c.send(chat, "draft Ann <ann@example.com> | Hi | x")
 check("a name-and-address isn't an address: refused before Mail", status == "failed" and "plain email address" in out and not reached() and not c.cards, f"{out[:120]!r}")
 
-tool, status, out = c.send(chat, "findmail closed")
-check("Mail not open: says so", status == "failed" and "Mail isn't open" in out, f"{out[:120]!r}")
 reached()
 c.call("settings.set", action="mail-read", mode="never")
 tool, status, out = c.send(chat, "findmail invoice")
@@ -120,6 +119,17 @@ check("Never: reading is off, nothing reaches Mail", status == "failed" and "tur
 c.call("settings.set", action="mail-read", mode="always")
 modes = {m["action"]: m for m in c.call("settings.get")["modes"]}
 check("Permissions lists both, marked Mac-only", modes.get("mail-read", {}).get("mac") is True and modes.get("mail-draft", {}).get("mode") == "ask")
+c.close()
+reached()
+
+# Mail closed and slow to load: opened in the background, and the answer says it's loading.
+c = Core(DUNEBOT_STANDIN_MAIL_CLOSED="1", DUNEBOT_MACAPPS_WAIT_SECS="2")
+chat = c.chat()
+c.send(chat, "check my email")
+tool, status, out = c.send(chat, "findmail invoice")
+got = reached(raw=True)
+check("Mail closed: opened, then \"still loading\" (not a permission box)", status == "failed" and "opened it in the background" in out and "try again in a minute" in out
+      and "Privacy" not in out and [g["op"] for g in got][:1] == ["mail-open"], f"{out[:140]!r} {[g['op'] for g in got]}")
 c.close()
 
 rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action like 'mail-%'").fetchall()
