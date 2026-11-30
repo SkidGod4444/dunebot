@@ -24,7 +24,7 @@ pub fn tools() -> Vec<Value> {
     vec![
         json!({
             "name": SEARCH,
-            "description": "Search the user's Apple Notes (on this Mac) for notes containing all the given words, in the title or the text; with no words, the most recently changed notes. Only when the user asked about their notes in this conversation (\"check my notes\"); otherwise it's refused and you say how to ask. Returns each note's id, title, folder, when it changed and a short snippet (locked notes: the title only). Then read_note for a note's whole text.",
+            "description": "Search the user's Apple Notes (on this Mac) for notes containing all the given words, in the title or the text; with no words, the most recently changed notes. Only when the user asked about their notes in this conversation (\"check my notes\"); otherwise it's refused and you say how to ask. Returns each note's id, title, folder, when it changed and a short snippet (locked notes: the title only). A note in the folder \"Recently Deleted\" (named in the user's language) was deleted: say so if you use it. Then read_note for a note's whole text.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
