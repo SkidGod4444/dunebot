@@ -114,6 +114,8 @@ fn doing(a: Action) -> &'static str {
         Action::XPost => "post on X",
         Action::NotesRead => "read notes",
         Action::NotesWrite => "create notes",
+        Action::MailRead => "read Mail",
+        Action::MailDraft => "draft emails in Mail",
     }
 }
 
@@ -133,6 +135,8 @@ fn action_of(tool: &str) -> Option<Action> {
         "point_at" => Action::Point,
         "search_notes" | "read_note" => Action::NotesRead,
         "create_note" => Action::NotesWrite,
+        "search_mail" | "read_mail" => Action::MailRead,
+        "draft_mail" => Action::MailDraft,
         _ => return None,
     })
 }
@@ -649,8 +653,8 @@ mod tests {
         assert!(is_bot(&id) && w["name"] == "Writer" && w["engine"] == "claude");
         // A new bot may do everything on this computer, and nothing in your accounts until given it.
         let may: Vec<&str> = w["may"].as_array().unwrap().iter().map(|k| k.as_str().unwrap()).collect();
-        // (Reading notes only where Notes is: macOS.)
-        assert!(Action::ALL.iter().all(|a| may.contains(&a.key()) == (a.offered() && !a.is_account_change())), "a new bot may do everything here but change your accounts or create notes: {may:?}");
+        // (Reading notes and Mail only where they are: macOS.)
+        assert!(Action::ALL.iter().all(|a| may.contains(&a.key()) == (a.offered() && !a.is_account_change())), "a new bot may do everything here but change your accounts, create notes or draft mail: {may:?}");
         r.drain();
         assert!(r.seen.iter().any(|m| m["event"] == "bots.changed" && m["bots"][0]["name"] == "Writer"), "windows hear of it");
 
@@ -1018,7 +1022,7 @@ mod tests {
         assert!(theirs.contains("doesn't let you create or change files; look inside folders;") && theirs.contains("; find where the computer is;"), "{theirs}");
         // Notes only where its tools exist (macOS).
         if crate::macapps::available() {
-            assert!(theirs.contains("; post on X; read notes; or create notes:"), "{theirs}");
+            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; or draft emails in Mail:"), "{theirs}");
         } else {
             assert!(theirs.contains("; or post on X:") && !theirs.contains("notes:"), "{theirs}");
         }

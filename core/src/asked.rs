@@ -84,14 +84,16 @@ impl Source {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MacApp {
     Notes,
+    Mail,
 }
 
 impl MacApp {
-    pub const ALL: [MacApp; 1] = [MacApp::Notes];
+    pub const ALL: [MacApp; 2] = [MacApp::Notes, MacApp::Mail];
 
     pub fn label(self) -> &'static str {
         match self {
             MacApp::Notes => "Notes",
+            MacApp::Mail => "Mail",
         }
     }
 
@@ -108,6 +110,19 @@ impl MacApp {
                     (matches!(p[1], "notes" | "नोट्स") && BEFORE.contains(&p[0]))
                         || (p[1] == "note" && matches!(p[0], "my" | "mera" | "meri"))
                         || (p[0] == "notes" && p[1] == "app")
+                })
+            }
+            // Every account in Mail opens, so only the user's own mail named as theirs: "my email",
+            // "my inbox", "Apple Mail", "the Mail app", "in Mail", "mere emails", "मेरे ईमेल". Not
+            // "any new emails?" or "mail this to Asha" (the user's choice, 2026-12-01).
+            MacApp::Mail => {
+                const MINE: &[&str] = &["my", "mere", "mera", "meri", "मेरे", "मेरा", "मेरी"];
+                const MAIL: &[&str] = &["email", "emails", "e-mail", "e-mails", "mail", "mails", "inbox", "ईमेल", "मेल", "इनबॉक्स"];
+                words.windows(2).any(|p| {
+                    (MINE.contains(&p[0]) && MAIL.contains(&p[1]))
+                        || (p[0] == "apple" && p[1] == "mail")
+                        || (p[0] == "mail" && p[1] == "app")
+                        || (p[0] == "in" && p[1] == "mail")
                 })
             }
         }
@@ -293,6 +308,19 @@ mod tests {
         assert!(named_apps("make a note of this").is_empty());
         // Accounts and apps are separate: naming Notes names no account.
         assert!(named("check my notes").is_empty());
+        // Mail opens every account in it, so only the user's own mail named as theirs.
+        assert_eq!(named_apps("check my email please"), vec![MacApp::Mail]);
+        assert_eq!(named_apps("search Apple Mail for the invoice"), vec![MacApp::Mail]);
+        assert_eq!(named_apps("anything in Mail from Asha?"), vec![MacApp::Mail]);
+        assert_eq!(named_apps("mere emails dekho"), vec![MacApp::Mail]);
+        assert_eq!(named_apps("मेरे ईमेल पढ़ो"), vec![MacApp::Mail]);
+        assert_eq!(named_apps("check my notes and my inbox"), vec![MacApp::Notes, MacApp::Mail]);
+        // Not these: Gmail still reads on any email word, Mail doesn't.
+        assert!(named_apps("any new emails?").is_empty());
+        assert_eq!(named("any new emails?"), vec![Source::Gmail]);
+        assert!(named_apps("mail this to Asha").is_empty());
+        assert!(named_apps("my mailbox key is lost").is_empty());
+        assert!(named_apps("write an email to the landlord").is_empty());
     }
 
     #[test]

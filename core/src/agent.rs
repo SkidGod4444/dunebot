@@ -607,6 +607,19 @@ async fn echo_turn(app: &Arc<App>, thread: &Thread, text: &str, turn: &mut Turn)
         // Apple Notes (macapps/notes.rs): `notes <words>`, `note <id>`, `newnote <title> | <text>`.
         "notes" => Some(("search_notes", json!({ "query": rest }))),
         "note" if !rest.is_empty() => Some(("read_note", json!({ "id": rest }))),
+        // Apple Mail (macapps/mail.rs): `findmail <words>` ("mail" itself would name it), `sentmail <words>`, `readmail <id> [sent]`,
+        // `draft <to,to> | <subject> | <body>`.
+        "findmail" => Some(("search_mail", json!({ "query": rest }))),
+        "sentmail" => Some(("search_mail", json!({ "query": rest, "mailbox": "sent" }))),
+        "readmail" if !rest.is_empty() => {
+            let (id, sent) = rest.split_once(' ').unwrap_or((rest, ""));
+            Some(("read_mail", json!({ "id": id.parse::<i64>().unwrap_or(0), "mailbox": if sent.trim() == "sent" { "sent" } else { "inbox" } })))
+        }
+        "draft" if !rest.is_empty() => {
+            let mut p = rest.splitn(3, '|').map(str::trim);
+            let to: Vec<&str> = p.next().unwrap_or("").split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
+            Some(("draft_mail", json!({ "to": to, "subject": p.next().unwrap_or(""), "body": p.next().unwrap_or("").replace("\\n", "\n") })))
+        }
         "newnote" if !rest.is_empty() => {
             let (title, body) = rest.split_once('|').unwrap_or((rest, ""));
             Some(("create_note", json!({ "title": title.trim(), "text": body.trim().replace("\\n", "\n") })))

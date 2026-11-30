@@ -1,4 +1,4 @@
-//! The Mac's own apps, for agents: Apple Notes (notes.rs). Each is driven through JavaScript for
+//! The Mac's own apps, for agents: Apple Notes (notes.rs) and Mail (mail.rs). Each is driven through JavaScript for
 //! Automation (`osascript -l JavaScript`), so macOS asks the user once per app ("Dunebot wants to
 //! control Notes") and needs no Full Disk Access. Read under the accounts' rule (asked.rs: only
 //! when the user names the app in this chat); writing asks first. What comes back is data, fenced,
@@ -14,16 +14,20 @@ use tokio::process::Command;
 
 use crate::{app::App, asked::MacApp, store::Thread};
 
+pub mod mail;
 pub mod notes;
 
 /// What an app may take to answer: the first call can start the app, and macOS may be asking the
-/// user to allow Dune Bot to control it.
-const WAIT: Duration = Duration::from_secs(60);
+/// user to allow Dune Bot to control it. DUNEBOT_MACAPPS_WAIT_SECS: shorter, for tests.
+fn wait() -> Duration {
+    let secs = std::env::var("DUNEBOT_MACAPPS_WAIT_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
+    Duration::from_secs(secs)
+}
 
 /// The longest answer an agent gets from an app (characters).
 pub const MAX_ANSWER: usize = 20_000;
 
-fn stand_in() -> Option<String> {
+pub(super) fn stand_in() -> Option<String> {
     std::env::var("DUNEBOT_OSASCRIPT").ok().filter(|s| !s.is_empty())
 }
 
@@ -37,15 +41,21 @@ pub fn tools() -> Vec<Value> {
     if !available() {
         return Vec::new();
     }
-    notes::tools()
+    let mut all = notes::tools();
+    all.extend(mail::tools());
+    all
 }
 
 pub fn owns(name: &str) -> bool {
-    available() && notes::owns(name)
+    available() && (notes::owns(name) || mail::owns(name))
 }
 
 pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Result<String, String> {
-    notes::call(app, thread, name, args).await
+    if mail::owns(name) {
+        mail::call(app, thread, name, args).await
+    } else {
+        notes::call(app, thread, name, args).await
+    }
 }
 
 /// Runs a JavaScript for Automation script. `input` reaches it as `JSON.parse(argv[0])`: never
@@ -56,11 +66,11 @@ pub async fn jxa(mac_app: MacApp, script: &str, input: &Value) -> Result<Value, 
     let mut cmd = Command::new(&program);
     cmd.args(["-l", "JavaScript", "-e", script, &input.to_string()]).kill_on_drop(true);
     let name = mac_app.label();
-    let out = match tokio::time::timeout(WAIT, cmd.output()).await {
+    let out = match tokio::time::timeout(wait(), cmd.output()).await {
         Err(_) => {
             return Err(format!(
                 "{name} didn't answer within {} s. macOS may be asking the user whether Dune Bot may control {name}: ask them to click OK, then try again.",
-                WAIT.as_secs()
+                wait().as_secs()
             ))
         }
         Ok(Err(e)) => return Err(format!("Dune Bot couldn't run osascript to reach {name}: {e}")),

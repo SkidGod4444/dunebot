@@ -78,7 +78,7 @@ async fn may_read(app: &App, thread: &Thread, target: &str, detail: &str) -> Res
 
 async fn search(app: &App, thread: &Thread, args: &Value) -> Result<String, String> {
     let query = args.get("query").and_then(Value::as_str).unwrap_or("").trim();
-    let words = query_words(query)?;
+    let words = query_words(query, MAX_WORDS, MAX_QUERY)?;
     let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(10).clamp(1, 25);
     let what = if words.is_empty() { "the most recent notes".to_string() } else { format!("notes with \"{}\"", words.join(" ")) };
     may_read(app, thread, "Notes: search", &what).await?;
@@ -148,18 +148,18 @@ async fn create(app: &App, thread: &Thread, args: &Value) -> Result<String, Stri
     Ok(format!("Created the note \"{}\" in {}{}.", one_line(title, 120), one_line(in_folder, 60), if id.is_empty() { String::new() } else { format!(" (id: {id})") }))
 }
 
-/// The words of a search: at most 8, each without quotes' fuss.
-fn query_words(query: &str) -> Result<Vec<String>, String> {
-    if query.chars().count() > MAX_QUERY {
-        return Err(format!("Search with fewer words (at most {MAX_QUERY} characters)."));
+/// The words of a search (all must match), without the quotes around them.
+pub(super) fn query_words(query: &str, max_words: usize, max_query: usize) -> Result<Vec<String>, String> {
+    if query.chars().count() > max_query {
+        return Err(format!("Search with fewer words (at most {max_query} characters)."));
     }
     let words: Vec<String> = query
         .split_whitespace()
         .map(|w| w.trim_matches(|c: char| c == '"' || c == '\'' || c == '“' || c == '”').to_string())
         .filter(|w| !w.is_empty())
         .collect();
-    if words.len() > MAX_WORDS {
-        return Err(format!("Search with at most {MAX_WORDS} words: the note must contain all of them."));
+    if words.len() > max_words {
+        return Err(format!("Search with at most {max_words} words: each must match."));
     }
     Ok(words)
 }
@@ -202,8 +202,8 @@ fn escape(s: &str) -> String {
     out
 }
 
-/// A note's title or folder on one line, cut.
-fn one_line(s: &str, max: usize) -> String {
+/// A title, folder or sender on one line, cut.
+pub(super) fn one_line(s: &str, max: usize) -> String {
     let flat: String = s.split_whitespace().collect::<Vec<_>>().join(" ");
     if flat.chars().count() > max {
         format!("{}…", flat.chars().take(max).collect::<String>())
@@ -305,8 +305,8 @@ mod tests {
 
     #[test]
     fn search_words() {
-        assert_eq!(query_words("  \"wifi\"  password ").unwrap(), vec!["wifi", "password"]);
-        assert!(query_words("").unwrap().is_empty());
-        assert!(query_words("a b c d e f g h i").is_err());
+        assert_eq!(query_words("  \"wifi\"  password ", 8, 300).unwrap(), vec!["wifi", "password"]);
+        assert!(query_words("", 8, 300).unwrap().is_empty());
+        assert!(query_words("a b c d e f g h i", 8, 300).is_err());
     }
 }
