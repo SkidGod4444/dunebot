@@ -51,8 +51,29 @@ fn min_read_time() -> Duration {
 /// `dictation`: "off" stops Right ⌥ held alone from typing what you say (macOS; unset is on).
 /// `look.theme`: Dune Bot's colours: unset is dark; "light", or "system" to follow the computer.
 /// `dictation.key`: the key dictation listens for (dictation::CHOICES; unset is Right ⌥ / Right Ctrl).
-pub const PREFS: [&str; 11] =
-    ["agent", "bar.thread", "setup.done", "setup.folders", "bar.place", "voice.speak", "voice.engine", "keys.chord", crate::dictation::PREF, "look.theme", crate::dictation::KEY_PREF];
+/// `updates.check`: "off" stops the app asking GitHub once a day for a newer version (unset is on).
+/// `updates.latest`: the newer version GitHub last named ("0.2.0"), "" when there's none.
+pub const PREFS: [&str; 13] = [
+    "agent",
+    "bar.thread",
+    "setup.done",
+    "setup.folders",
+    "bar.place",
+    "voice.speak",
+    "voice.engine",
+    "keys.chord",
+    crate::dictation::PREF,
+    "look.theme",
+    crate::dictation::KEY_PREF,
+    "updates.check",
+    "updates.latest",
+];
+
+/// "0.2.0": three numbers and two dots, nothing else.
+fn is_version(v: &str) -> bool {
+    let parts: Vec<&str> = v.split('.').collect();
+    parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.len() <= 4 && p.bytes().all(|b| b.is_ascii_digit()))
+}
 
 pub struct App {
     pub out: Out,
@@ -416,6 +437,12 @@ impl App {
         if key == crate::dictation::KEY_PREF {
             crate::dictation::check_key(value)?;
         }
+        if key == "updates.check" && !matches!(value, "on" | "off") {
+            bail!("updates.check is \"on\" or \"off\"");
+        }
+        if key == "updates.latest" && !(value.is_empty() || is_version(value)) {
+            bail!("updates.latest is a version like 0.2.0, or empty");
+        }
         self.db(|d| d.set_setting(&format!("pref.{key}"), value))?;
         if key == "keys.chord" {
             let label = crate::keys::choose(Some(value));
@@ -599,6 +626,21 @@ impl App {
             .collect();
         for id in ids {
             let _ = self.respond(&id, "deny");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_version;
+
+    #[test]
+    fn update_versions_are_three_numbers() {
+        for ok in ["0.2.0", "1.10.300", "0.0.1"] {
+            assert!(is_version(ok), "{ok}");
+        }
+        for bad in ["", "v0.2.0", "0.2", "0.2.0.1", "0.2.0-beta", "0..1", "a.b.c", "12345.0.0", " 0.2.0"] {
+            assert!(!is_version(bad), "{bad}");
         }
     }
 }

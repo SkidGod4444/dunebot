@@ -1,5 +1,5 @@
 // Settings, at the bottom of the sidebar: ⌘, (Ctrl+, off the Mac) opens it; the sidebar's Permissions
-// and Settings buttons each open their own page. Settings has the look, keys and voice; Permissions
+// and Settings buttons each open their own page. Settings has the look, keys, voice and updates; Permissions
 // keeps every safety control (actions, accounts, the phone, bots). Drawn on Settings, from the top.
 (async () => {
   const dm = window.__dm;
