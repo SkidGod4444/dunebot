@@ -1386,20 +1386,21 @@ async function findLocation() {
   const started = Date.now();
   try {
     if (!addon.locationStart()) return { status: "unsupported" };
-    // The system's "allow?" box the first time: wait for the user's click, up to 30 s.
-    let s = poll();
-    while (s.status === "asking" && Date.now() - started < 30_000) {
-      // (A "nokey" answer comes at once and is handled below.)
-      await sleep(200);
-      s = poll();
-    }
-    if (s.status === "asking") return { status: "asking" };
-    // Then the first answer, and better ones for a few seconds: good to 100 m, or 3 s after the
-    // first, at most 12 s in all.
-    const from = Date.now();
+    // The system's "allow?" box the first time: up to 30 s from the start for the user's click. Then
+    // the first answer, and better ones for a few seconds: good to 100 m, or 3 s after the first, at
+    // most 12 s after the box. On Windows and Linux the box comes a moment after the start (its own
+    // thread asks), so "asking" can show up after "waiting": the 12 s count from when it goes.
+    let s;
+    let from = Date.now();
     let firstAt = 0;
     for (;;) {
       s = poll();
+      if (s.status === "asking") {
+        if (Date.now() - started > 30_000) return { status: "asking" };
+        from = Date.now();
+        await sleep(200);
+        continue;
+      }
       if (["denied", "off"].includes(s.status)) return { status: s.status };
       if (s.status === "nokey") return { status: "error", error: "this copy of Dune Bot can't ask macOS for the location: its Info.plist has no location reason" };
       if (s.status === "error" && !s.latitude) return { status: "error", error: s.message ?? "Location Services failed" };

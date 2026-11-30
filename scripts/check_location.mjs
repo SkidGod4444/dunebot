@@ -27,21 +27,25 @@ if (!addon.locationStart()) {
   console.log("location: this system can't be asked (locationStart said no)");
   process.exit(wantStatus === "unsupported" ? 0 : 1);
 }
-let s = poll();
-while (s.status === "asking" && Date.now() - started < 30_000) {
-  await sleep(200);
-  s = poll();
-}
-const from = Date.now();
+// As the app: "asking" may come a moment after "waiting" (Windows and Linux ask on their own thread);
+// the 12 s count from when the box goes.
+let s;
+let from = Date.now();
 let firstAt = 0;
-while (s.status === "waiting" || s.status === "located" || s.status === "asking") {
-  if (s.latitude !== undefined) {
-    firstAt ||= Date.now();
-    if (s.accuracy <= 100 || Date.now() - firstAt > 3000) break;
-  }
-  if (Date.now() - from > 12_000) break;
-  await sleep(200);
+for (;;) {
   s = poll();
+  if (s.status === "asking") {
+    if (Date.now() - started > 30_000) break;
+    from = Date.now();
+  } else {
+    if (!["waiting", "located"].includes(s.status)) break;
+    if (s.latitude !== undefined) {
+      firstAt ||= Date.now();
+      if (s.accuracy <= 100 || Date.now() - firstAt > 3000) break;
+    }
+    if (Date.now() - from > 12_000) break;
+  }
+  await sleep(200);
 }
 addon.locationStop();
 const secs = ((Date.now() - started) / 1000).toFixed(1);
