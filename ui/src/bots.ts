@@ -74,7 +74,7 @@ export const MAY_ACCOUNTS: [string, string][] = [
 ];
 /** What a new bot starts with: everything on this computer, no changes in your accounts (sending,
  * posting, editing), so a bot never sends or posts until you switch that on for it. */
-export const MAY_NEW = MAY.map(([k]) => k);
+export const MAY_NEW = MAY.map(([k]) => k).filter((k) => k !== "messages-read");
 /** Every action a bot may be given (the core checks the same list: team.rs, policy.rs). */
 export const MAY_ALL: [string, string][] = [...MAY, ...MAY_ACCOUNTS];
 
@@ -88,6 +88,9 @@ export function mayText(may: string[]) {
   const no = MAY_ALL.filter(([k]) => !may.includes(k)).map(([k]) => k);
   if (!no.length) return "May do what Permissions allows";
   if (no.length === MAY_ACCOUNTS.length && MAY_ACCOUNTS.every(([k]) => no.includes(k))) return "No account changes; the rest Permissions allows";
+  // A new bot on a Mac: no account changes, and not your Messages either (team.rs, policy.rs).
+  if (no.length === MAY_ACCOUNTS.length + 1 && no.includes("messages-read") && MAY_ACCOUNTS.every(([k]) => no.includes(k)))
+    return "No account changes or Messages; the rest Permissions allows";
   if (!yes.length) return "Only answers and hands over";
   return no.length < yes.length ? `May do all but: ${no.map(label).join(", ")}` : `May: ${yes.map(label).join(", ")}`;
 }

@@ -1,6 +1,7 @@
-// Permissions › Bots › New bot: every one of the core's 15 actions can be given, in two groups, and a
-// new bot starts with everything on this computer and nothing in your accounts. The core's own
-// default (a bot saved without a list) is the same.
+// Permissions › Bots › New bot: every action this system has can be given, in two groups, and a new
+// bot starts with everything on this computer and nothing in your accounts. The core's own default
+// (a bot saved without a list) is the same. On a Mac, Notes too: reading with the first group,
+// creating with the accounts.
 (async () => {
   const dm = window.__dm;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -18,6 +19,7 @@
   await sleep(300);
   const groups = [...(editor?.querySelectorAll("[role=group]") ?? [])];
   return {
+    platform: window.dunebot.platform,
     coreDefault: made.may,
     groups: groups.map((g) => g.getAttribute("aria-label")),
     pills: groups.map((g) => g.querySelectorAll("[aria-pressed]").length),
