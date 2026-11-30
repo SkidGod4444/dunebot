@@ -11,7 +11,8 @@ const check = (name, ok, got) => {
 };
 const answer = (body, status = 200) => async (url, opts) => {
   check(`asks only GitHub's latest-release address (${url})`, url === "https://api.github.com/repos/SkidGod4444/dunebot/releases/latest", url);
-  check("sends no more than the two headers GitHub needs", Object.keys(opts?.headers ?? {}).sort().join() === "accept,user-agent", opts?.headers);
+  const h = opts?.headers ?? {};
+  check("the same request from everyone: no cookies, fixed language and agent", opts?.credentials === "omit" && Object.keys(h).sort().join() === "accept,accept-language,user-agent" && h["accept-language"] === "en" && h["user-agent"] === "Dunebot-update-check", opts);
   return { ok: status < 400, status, json: async () => body };
 };
 

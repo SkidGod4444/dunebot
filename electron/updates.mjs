@@ -25,7 +25,12 @@ export function isNewer(a, b) {
  * can't be reached or answers with an error. `fetchFn` is Electron's net.fetch (a stand-in in checks).
  */
 export async function newerRelease(fetchFn, current) {
-  const r = await fetchFn(LATEST, { headers: { accept: "application/vnd.github+json", "user-agent": "Dunebot-update-check" } });
+  // The same request from everyone: no cookies, and a fixed language (Electron's net.fetch would
+  // otherwise send the session's cookies and the system's language).
+  const r = await fetchFn(LATEST, {
+    credentials: "omit",
+    headers: { accept: "application/vnd.github+json", "accept-language": "en", "user-agent": "Dunebot-update-check" },
+  });
   if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
   const release = await r.json();
   if (release?.draft || release?.prerelease) return null;
