@@ -1241,6 +1241,16 @@ mod tests {
             ("head -c 64 ~/Library/Group\\ Containers/group.com.apple.notes/NoteStore.sqlite", "private"),
             ("cat \"$HOME/Library/Group Containers/group.com.apple.notes/NoteStore.sqlite\"", "private"),
             ("ls ~/Library/Containers/com.apple.Notes", "private"),
+            // What Full Disk Access would open (Messages search): each asks, not only macOS's refusal.
+            ("cat ~/Library/Safari/History.db", "private"),
+            ("head -c 99 ~/Library/Containers/com.apple.MobileSMS/Data/x", "private"),
+            ("strings ~/Library/Application\\ Support/discord/Local\\ Storage/leveldb/1.ldb", "private"),
+            ("cat ~/Library/Group\\ Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite", "private"),
+            ("ls ~/Library/Application\\ Support/AddressBook", "private"),
+            ("cd ~/Library && cat Messages/chat.db", "private"),
+            ("grep -r x ~/Library", "recursive-read"),
+            ("find ~ -name '*.db'", "walks-home"),
+            ("cat ~/Library/*/History.db", "pattern-read"),
             ("shortcuts run Foo", "other-apps"),
             ("screencapture /tmp/s.png", "other-apps"),
             ("say -o x.aiff hi", "other-apps"),
@@ -1316,3 +1326,4 @@ mod tests {
         }
     }
 }
+
