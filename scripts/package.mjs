@@ -151,8 +151,9 @@ const [appDir] = await packager({
     // The reason macOS shows in its "allow?" box for the location (find_location); without it macOS never asks.
     NSLocationWhenInUseUsageDescription: "Dunebot finds where you are only when you ask something that depends on it, like the weather.",
     NSLocationUsageDescription: "Dunebot finds where you are only when you ask something that depends on it, like the weather.",
-    // The reason in macOS's "Dunebot wants to control Notes" box (core/src/macapps); without it the request fails.
-    NSAppleEventsUsageDescription: "Dunebot reads your notes only when you ask about them in a chat, and creates a note only after you allow it on its card.",
+    // The reason in macOS's "Dunebot wants to control …" box, one for every app (core/src/macapps:
+    // Notes); without it the request fails.
+    NSAppleEventsUsageDescription: "Dunebot reads from an app like Notes only when you ask about it in a chat, and adds anything to it only after you allow it on its card.",
   },
   ...(identity
     ? {
