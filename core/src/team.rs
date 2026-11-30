@@ -178,7 +178,8 @@ pub fn save(app: &App, p: &Value) -> anyhow::Result<Bot> {
         // you give it that. The user's choice (2026-11-22, "ok" to this default).
         None | Some(Value::Null) => match id.and_then(|id| get(app, id)) {
             Some(b) => b.may,
-            None => Action::ALL.iter().filter(|a| !a.is_account_change()).map(|a| a.key().to_string()).collect(),
+            // Only what this system has (no Notes on Windows or Linux).
+            None => Action::ALL.iter().filter(|a| a.offered() && !a.is_account_change()).map(|a| a.key().to_string()).collect(),
         },
         Some(Value::Array(keys)) => {
             let mut chosen = Vec::new();
@@ -648,8 +649,8 @@ mod tests {
         assert!(is_bot(&id) && w["name"] == "Writer" && w["engine"] == "claude");
         // A new bot may do everything on this computer, and nothing in your accounts until given it.
         let may: Vec<&str> = w["may"].as_array().unwrap().iter().map(|k| k.as_str().unwrap()).collect();
-        assert_eq!(may.len(), Action::ALL.len() - 6, "a new bot may do everything but change your accounts or create notes: {may:?}");
-        assert!(Action::ALL.iter().all(|a| may.contains(&a.key()) != a.is_account_change()), "{may:?}");
+        // (Reading notes only where Notes is: macOS.)
+        assert!(Action::ALL.iter().all(|a| may.contains(&a.key()) == (a.offered() && !a.is_account_change())), "a new bot may do everything here but change your accounts or create notes: {may:?}");
         r.drain();
         assert!(r.seen.iter().any(|m| m["event"] == "bots.changed" && m["bots"][0]["name"] == "Writer"), "windows hear of it");
 
