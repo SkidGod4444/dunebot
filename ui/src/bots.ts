@@ -72,8 +72,9 @@ export const MAY_ACCOUNTS: [string, string][] = [
   ["x-post", "Post on X"],
   ...(MAC ? ([["notes-write", "Create notes"], ["mail-draft", "Draft emails in Mail"]] as [string, string][]) : []),
 ];
-/** What a new bot starts with: everything on this computer, no changes in your accounts (sending,
- * posting, editing), so a bot never sends or posts until you switch that on for it. */
+/** What a new bot starts with: everything on this computer but your Messages, and no changes in
+ * your accounts (sending, posting, editing), so a bot never sends or posts until you switch that on
+ * for it. */
 export const MAY_NEW = MAY.map(([k]) => k).filter((k) => k !== "messages-read");
 /** Every action a bot may be given (the core checks the same list: team.rs, policy.rs). */
 export const MAY_ALL: [string, string][] = [...MAY, ...MAY_ACCOUNTS];
