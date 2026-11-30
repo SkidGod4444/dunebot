@@ -1,9 +1,11 @@
 // The Dock icon (electron/dock.mjs) follows Dune Bot's own windows, with stand-in windows and Dock:
 // shown while one is open or minimized, hidden when the last one hides or closes, and the window
-// brought back in front after the icon appears.
+// brought back in front after the icon appears. And the menu at the top then (electron/app-menu.mjs):
+// trimmed, but with Edit whole, Settings on ⌘, and Close on ⌘W.
 //   node scripts/check_dock.mjs
 import { EventEmitter } from "node:events";
 import { dockFollower } from "../electron/dock.mjs";
+import { appMenuTemplate } from "../electron/app-menu.mjs";
 
 let failed = 0;
 const check = (name, ok, got) => {
@@ -64,6 +66,19 @@ await tick();
 main.hide();
 await tick();
 check("shown, then hidden (not closed): shown and gone again", calls.join() === "show,hide,show,hide", calls);
+
+// The menu.
+const roles = (t) => t.flatMap((m) => [m.role, ...(m.submenu ?? []).flatMap((i) => [i.role, ...(i.submenu ?? []).map((j) => j.role)])]).filter(Boolean);
+let opened = 0;
+const shipped = appMenuTemplate({ openSettings: () => opened++ });
+const fromSource = appMenuTemplate({ openSettings: () => {}, dev: true });
+check("packaged: no Reload or Developer Tools", !roles(shipped).some((r) => ["reload", "forceReload", "toggleDevTools"].includes(r)), roles(shipped));
+check("run from source: they're there", ["reload", "toggleDevTools"].every((r) => roles(fromSource).includes(r)), roles(fromSource));
+check("Edit whole (copy and paste in text fields), Hide, Quit, Close, Minimize", ["editMenu", "hide", "quit", "close", "minimize"].every((r) => roles(shipped).includes(r)), roles(shipped));
+check("no File, View or Help menus", shipped.map((m) => m.label ?? m.role).join() === "Dune Bot,editMenu,Window", shipped.map((m) => m.label ?? m.role));
+const settings = shipped[0].submenu.find((i) => i.label === "Settings…");
+settings?.click();
+check("Settings… on ⌘, opens Settings", settings?.accelerator === "Command+," && opened === 1, settings);
 
 console.log(failed ? `${failed} FAILED` : "ALL PASS");
 process.exit(failed ? 1 : 0);

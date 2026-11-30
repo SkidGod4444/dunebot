@@ -22,6 +22,7 @@ import { gnomeKeys, onGnome } from "./gnome-keys.mjs";
 import { createGuard } from "./pass-clicks.mjs";
 import { showWhenReady } from "./show-when-ready.mjs";
 import { dockFollower } from "./dock.mjs";
+import { appMenuTemplate } from "./app-menu.mjs";
 import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
@@ -2523,7 +2524,10 @@ app.whenReady().then(async () => {
     return;
   }
   telegramKey.ready(); // the phone's bot answers from the start (Permissions › Phone)
-  if (isMac) app.dock?.hide();
+  if (isMac) {
+    app.dock?.hide();
+    Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate({ openSettings: () => openMain("settings"), dev: !app.isPackaged })));
+  }
   tray = new Tray(nativeImage.createFromPath(path.join(here, "assets", ICONS.idle)));
   // Windows/Linux: a left click opens the bar (macOS shows the menu).
   if (!isMac) tray.on("click", () => showBar({ focus: true }));
