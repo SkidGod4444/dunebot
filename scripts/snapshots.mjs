@@ -338,6 +338,16 @@ for (const theme of ["light", "dark"])
       if (!ok) problems.push(`${name} ${theme}: the dictation key picker didn't pick Ctrl twice (${JSON.stringify(res)})`);
       else note += ` dictation key: ${res.buttons.join(" / ")}; picked ${res.picked}${mac ? "; Apple Dictation warning shown" : ""}`;
     }
+    if (name === "permissions") {
+      // Apple Notes' rows on a Mac only (a Mac drawing Windows' page has none).
+      let res = null;
+      try {
+        res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
+      } catch {}
+      const mac = res?.platform === "darwin";
+      if (!res || res.notesRead !== mac || res.notesWrite !== mac) problems.push(`${name} ${theme}: Notes' rows should be ${mac ? "shown" : "hidden"} (${JSON.stringify(res)})`);
+      else note += mac ? " Notes rows shown" : " no Notes rows";
+    }
     if (name === "settings-updates") {
       // The switch saves "off" and "on"; a newer version shows with a link to the releases page; and
       // a test run never asks GitHub.

@@ -27,7 +27,7 @@ export function Permissions() {
   return (
     <PageShell title="Permissions" intro="What agents may do on this computer, with your accounts and from your phone. These apply to every chat. The look, keys and voice are in Settings.">
       <div className="mt-6 divide-y divide-line rounded-2xl border border-line">
-        {modes.filter((r) => !isConnectorAction(r.action)).map((r) => (
+        {modes.filter((r) => !isConnectorAction(r.action) && (!r.mac || window.dunebot.platform === "darwin")).map((r) => (
           <div key={r.action} className="px-4 py-3.5">
           <div className="flex items-center gap-4">
             <span className="flex-1 text-[15px] font-medium">{r.label}</span>
@@ -60,6 +60,14 @@ export function Permissions() {
             <p className="mt-1.5 text-[13px] text-muted">
               Typing and shortcuts in the app you're in, at a person's pace. This can do whatever you could at the keyboard, including Return in Terminal. Move the mouse to stop it. Never into Dune Bot itself. The activity log keeps how many characters, never the text. Scheduled chats always ask.
             </p>
+          )}
+          {r.action === "notes-read" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">
+              Apple Notes, only when you ask about your notes in a chat ("check my notes"). Never in scheduled chats, never for another bot, and from your phone only with Phone's reading switch on. Locked notes stay locked. macOS asks once to let Dune Bot control Notes.
+            </p>
+          )}
+          {r.action === "notes-write" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">New notes only, shown whole on a card before they're made. Dune Bot never changes, moves or deletes a note.</p>
           )}
           {r.action === "look-screen" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">

@@ -31,7 +31,8 @@ Linux), and a setup window asks once for what it uses: the microphone (then chec
 really arrives), notifications, your Desktop, Documents and Downloads folders, the speech model
 download and, last, Screen Recording (macOS answers that one in System Settings, then asks to
 reopen Dune Bot). It never asks for Full Disk Access or Input Monitoring; Accessibility only the
-first time an agent uses the mouse or keyboard for you, or you dictate. Reopen setup from the menu bar: **Set up Dune Bot…**.
+first time an agent uses the mouse or keyboard for you, or you dictate; control of Notes only the
+first time you ask about your notes. Reopen setup from the menu bar: **Set up Dune Bot…**.
 
 ## Use it
 
@@ -175,6 +176,14 @@ voice local even with keys saved.
   allow", by mouse: it never takes keyboard focus). The core refuses any "allow" that arrives within
   half a second of the card appearing (`DUNEBOT_APPROVAL_MIN_MS` changes this for tests), so a stray
   click or keystroke can't approve a command nobody read.
+- **Apple Notes** (macOS: `search_notes`, `read_note`, `create_note`, in `core/src/macapps/`) are
+  read like an account: only once your own words in the chat name them ("check my notes", "in Apple
+  Notes"; a bare "note" doesn't count), never in a scheduled chat or for another bot, and from your
+  phone only with its reading switch on. Locked notes stay locked. A new note shows whole on a card
+  first, and its text is escaped (no links or pictures). Dune Bot never changes, moves or deletes a
+  note: Notes can only rewrite a note's whole body, which turns checklists into plain lists. macOS
+  asks once to let Dune Bot control Notes (Automation, no Full Disk Access). The activity log keeps
+  what was searched for, never a note's text.
 - **Finding where you are** (`find_location`) asks the system: macOS Location Services. A Mac has no
   GPS, so the place comes from the Wi-Fi networks nearby: usually tens of metres with Wi-Fi on, rough
   or none without. Agents are told to use it for weather, "near me" and the like, never to guess
@@ -251,7 +260,7 @@ to have `serve`.
 Agents run in codemax's `mcp-only` policy: their own file and shell tools are refused, so their only
 way to act is Dune Bot's tools (`run_command`, `read_file`, `write_file`, `list_folder`,
 `search_chats`, `look_at_screen`, `find_location`, `click`, `scroll`, `drag`, `type_text` and
-`press_keys`), served on a loopback port with a separate token
+`press_keys`, and on a Mac `search_notes`, `read_note` and `create_note`), served on a loopback port with a separate token
 per chat. Agents are told to write one short line saying what they're doing before they use a tool
 (`instructions` in `core/src/agent.rs`), and questions asked from the bar carry a note asking for one
 or two short sentences (`SPOKEN_NOTE`).
@@ -347,6 +356,8 @@ core/target/debug/dunebot-core --transcribe some.wav   # voice path on a file (d
 python3 -I scripts/core_real_turn.py core/target/debug/dunebot-core "$(mktemp -d)" claude
 python3 -I scripts/core_location_turn.py core/target/debug/dunebot-core "$(mktemp -d)" [claude]
                                       # location answers with a stand-in place, never the real one
+python3 -I scripts/core_notes_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+                                      # Apple Notes with a stand-in osascript and made-up notes (macOS, Linux)
 ```
 
 Replies (no window, then in hidden windows with the test agent echoing attacks back):

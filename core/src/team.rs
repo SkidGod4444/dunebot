@@ -112,6 +112,8 @@ fn doing(a: Action) -> &'static str {
         Action::NotionWrite => "create or change Notion pages",
         Action::CalendarWrite => "add or change calendar events",
         Action::XPost => "post on X",
+        Action::NotesRead => "read notes",
+        Action::NotesWrite => "create notes",
     }
 }
 
@@ -129,6 +131,8 @@ fn action_of(tool: &str) -> Option<Action> {
         "type_text" | "press_keys" => Action::Type,
         // Taking the ring away (clear_pointer) is always allowed.
         "point_at" => Action::Point,
+        "search_notes" | "read_note" => Action::NotesRead,
+        "create_note" => Action::NotesWrite,
         _ => return None,
     })
 }
@@ -326,7 +330,7 @@ pub fn instructions(app: &App, thread: &Thread) -> String {
             me.name,
             one_line(&me.role, MAX_ROLE)
         ));
-        let cant: Vec<&str> = Action::ALL.iter().filter(|a| !me.may(**a)).map(|a| doing(*a)).collect();
+        let cant: Vec<&str> = Action::ALL.iter().filter(|a| a.offered() && !me.may(**a)).map(|a| doing(*a)).collect();
         if !cant.is_empty() {
             s.push_str(&format!(" The user doesn't let you {}: those tools are refused for you.", words_list(&cant)));
         }
@@ -644,7 +648,7 @@ mod tests {
         assert!(is_bot(&id) && w["name"] == "Writer" && w["engine"] == "claude");
         // A new bot may do everything on this computer, and nothing in your accounts until given it.
         let may: Vec<&str> = w["may"].as_array().unwrap().iter().map(|k| k.as_str().unwrap()).collect();
-        assert_eq!(may.len(), Action::ALL.len() - 5, "a new bot may do everything but change your accounts: {may:?}");
+        assert_eq!(may.len(), Action::ALL.len() - 6, "a new bot may do everything but change your accounts or create notes: {may:?}");
         assert!(Action::ALL.iter().all(|a| may.contains(&a.key()) != a.is_account_change()), "{may:?}");
         r.drain();
         assert!(r.seen.iter().any(|m| m["event"] == "bots.changed" && m["bots"][0]["name"] == "Writer"), "windows hear of it");
@@ -1010,7 +1014,13 @@ mod tests {
         assert!(mine.contains("only when it clearly helps") && mine.contains("say so in one short line"), "{mine}");
         let ops = all(&r.app).into_iter().find(|b| b.name == "Ops").unwrap();
         let theirs = instructions(&r.app, &r.chat(&ops.id));
-        assert!(theirs.contains("doesn't let you create or change files; look inside folders;") && theirs.contains("; find where the computer is;") && theirs.contains("; or post on X:"), "{theirs}");
+        assert!(theirs.contains("doesn't let you create or change files; look inside folders;") && theirs.contains("; find where the computer is;"), "{theirs}");
+        // Notes only where its tools exist (macOS).
+        if crate::macapps::available() {
+            assert!(theirs.contains("; post on X; read notes; or create notes:"), "{theirs}");
+        } else {
+            assert!(theirs.contains("; or post on X:") && !theirs.contains("notes:"), "{theirs}");
+        }
         let plain = instructions(&r.app, &r.chat("claude"));
         assert!(plain.contains("The user has made bots") && plain.contains("- Researcher:") && !plain.contains("You are"), "{plain}");
 

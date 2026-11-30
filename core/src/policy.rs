@@ -26,10 +26,14 @@ pub enum Action {
     NotionWrite,
     CalendarWrite,
     XPost,
+    /// Reading the user's Apple Notes (macapps/notes.rs; macOS asks once to let Dune Bot control Notes).
+    NotesRead,
+    /// Creating a note in Apple Notes. Never changing, moving or deleting one.
+    NotesWrite,
 }
 
 impl Action {
-    pub const ALL: [Action; 15] = [
+    pub const ALL: [Action; 17] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -45,6 +49,8 @@ impl Action {
         Action::NotionWrite,
         Action::CalendarWrite,
         Action::XPost,
+        Action::NotesRead,
+        Action::NotesWrite,
     ];
 
     pub fn key(self) -> &'static str {
@@ -64,6 +70,8 @@ impl Action {
             Action::NotionWrite => "notion-write",
             Action::CalendarWrite => "calendar-write",
             Action::XPost => "x-post",
+            Action::NotesRead => "notes-read",
+            Action::NotesWrite => "notes-write",
         }
     }
 
@@ -84,6 +92,8 @@ impl Action {
             Action::NotionWrite => "Create or change Notion pages",
             Action::CalendarWrite => "Add or change calendar events",
             Action::XPost => "Post on X",
+            Action::NotesRead => "Read your notes",
+            Action::NotesWrite => "Create notes",
         }
     }
 
@@ -105,13 +115,26 @@ impl Action {
             Action::Type => Mode::Always,
             // Anything sent or changed in an account asks first (connectors/).
             Action::SlackWrite | Action::GmailWrite | Action::NotionWrite | Action::CalendarWrite | Action::XPost => Mode::Ask,
+            // Notes are read like an account: only when the user names them in the chat (asked.rs).
+            Action::NotesRead => Mode::Always,
+            Action::NotesWrite => Mode::Ask,
         }
     }
 
     /// A change in one of the user's accounts (sending, posting, editing in Slack, Gmail, Notion,
-    /// Calendar, X). A new bot starts without these (team.rs save).
+    /// Calendar, X) or Mac apps (Notes). A new bot starts without these (team.rs save).
     pub fn is_account_change(self) -> bool {
-        matches!(self, Action::SlackWrite | Action::GmailWrite | Action::NotionWrite | Action::CalendarWrite | Action::XPost)
+        matches!(self, Action::SlackWrite | Action::GmailWrite | Action::NotionWrite | Action::CalendarWrite | Action::XPost | Action::NotesWrite)
+    }
+
+    /// Only on macOS (the Mac's own apps): the Permissions page hides it elsewhere.
+    pub fn mac_only(self) -> bool {
+        matches!(self, Action::NotesRead | Action::NotesWrite)
+    }
+
+    /// Whether this system has the tools that use it (a bot's instructions name only those).
+    pub fn offered(self) -> bool {
+        !self.mac_only() || crate::macapps::available()
     }
 
     pub fn from_key(k: &str) -> Option<Self> {

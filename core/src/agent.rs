@@ -604,6 +604,13 @@ async fn echo_turn(app: &Arc<App>, thread: &Thread, text: &str, turn: &mut Turn)
         "read" if !rest.is_empty() => Some(("read_file", json!({ "path": rest }))),
         "look" => Some(("look_at_screen", json!({}))),
         "where" => Some(("find_location", json!({}))),
+        // Apple Notes (macapps/notes.rs): `notes <words>`, `note <id>`, `newnote <title> | <text>`.
+        "notes" => Some(("search_notes", json!({ "query": rest }))),
+        "note" if !rest.is_empty() => Some(("read_note", json!({ "id": rest }))),
+        "newnote" if !rest.is_empty() => {
+            let (title, body) = rest.split_once('|').unwrap_or((rest, ""));
+            Some(("create_note", json!({ "title": title.trim(), "text": body.trim().replace("\\n", "\n") })))
+        }
         "click" => {
             let mut w = rest.splitn(3, char::is_whitespace);
             let n = |v: Option<&str>| v.and_then(|v| v.parse::<f64>().ok());

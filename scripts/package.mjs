@@ -116,10 +116,11 @@ const notaryProfile = process.env.DUNEBOT_NOTARY_PROFILE;
 if (notaryProfile && !identity) throw new Error("package: DUNEBOT_NOTARY_PROFILE needs DUNEBOT_SIGN_IDENTITY (a Developer ID certificate)");
 const allow = (...keys) => keys.map((k) => `com.apple.security.${k}`);
 const ENTITLEMENTS = {
-  // The app: V8 needs JIT; it asks for the microphone and, for find_location, the location.
-  app: allow("cs.allow-jit", "device.audio-input", "personal-information.location"),
-  // The core records from the microphone itself.
-  core: allow("device.audio-input"),
+  // The app: V8 needs JIT; it asks for the microphone and, for find_location, the location. macOS
+  // asks it, as the responsible app, whether Dune Bot may control Notes (core/src/macapps).
+  app: allow("cs.allow-jit", "device.audio-input", "personal-information.location", "automation.apple-events"),
+  // The core records from the microphone itself, and runs osascript for the Notes tools.
+  core: allow("device.audio-input", "automation.apple-events"),
   // codemax is a Bun build: its runtime needs these to start under the hardened runtime.
   codemax: allow("cs.allow-jit", "cs.allow-unsigned-executable-memory", "cs.disable-executable-page-protection", "cs.allow-dyld-environment-variables", "cs.disable-library-validation"),
 };
@@ -150,6 +151,8 @@ const [appDir] = await packager({
     // The reason macOS shows in its "allow?" box for the location (find_location); without it macOS never asks.
     NSLocationWhenInUseUsageDescription: "Dunebot finds where you are only when you ask something that depends on it, like the weather.",
     NSLocationUsageDescription: "Dunebot finds where you are only when you ask something that depends on it, like the weather.",
+    // The reason in macOS's "Dunebot wants to control Notes" box (core/src/macapps); without it the request fails.
+    NSAppleEventsUsageDescription: "Dunebot reads your notes only when you ask about them in a chat, and creates a note only after you allow it on its card.",
   },
   ...(identity
     ? {

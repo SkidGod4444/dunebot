@@ -80,16 +80,62 @@ impl Source {
     }
 }
 
+/// One of the user's Mac apps Dune Bot can read (macapps/): read under the same rule as an account.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MacApp {
+    Notes,
+}
+
+impl MacApp {
+    pub const ALL: [MacApp; 1] = [MacApp::Notes];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            MacApp::Notes => "Notes",
+        }
+    }
+
+    /// Whether a message's words name it. "Note" and "notes" are everyday words ("please note",
+    /// "release notes"), so only as the user's own: "my notes", "in Notes", "Apple Notes", "check
+    /// notes", "the Notes app", "my note", "mere notes", "मेरे नोट्स".
+    fn named_in(self, words: &[&str]) -> bool {
+        match self {
+            MacApp::Notes => {
+                const BEFORE: &[&str] = &[
+                    "my", "in", "apple", "from", "search", "check", "read", "open", "find", "show", "mere", "meri", "mera", "मेरे", "मेरी", "मेरा",
+                ];
+                words.windows(2).any(|p| {
+                    (matches!(p[1], "notes" | "नोट्स") && BEFORE.contains(&p[0]))
+                        || (p[1] == "note" && matches!(p[0], "my" | "mera" | "meri"))
+                        || (p[0] == "notes" && p[1] == "app")
+                })
+            }
+        }
+    }
+}
+
+/// A message's words, lowercase: letters and marks (Devanagari vowel signs are marks), digits, and
+/// . - for x.com, e-mail.
+fn words_of(lower: &str) -> Vec<&str> {
+    lower
+        .split(|c: char| !(c.is_alphanumeric() || c == '.' || c == '-' || is_mark(c)))
+        .map(|w| w.trim_matches(|c| c == '.' || c == '-'))
+        .filter(|w| !w.is_empty())
+        .collect()
+}
+
+/// The Mac apps the user's own message names.
+pub fn named_apps(text: &str) -> Vec<MacApp> {
+    let lower = text.to_lowercase();
+    let words = words_of(&lower);
+    MacApp::ALL.into_iter().filter(|a| a.named_in(&words)).collect()
+}
+
 /// The accounts the user's own message names. "X" alone is too common a letter: it counts only as
 /// "on X", "my X", "X account/feed/timeline/post(s)/DM(s)", or x.com.
 pub fn named(text: &str) -> Vec<Source> {
     let lower = text.to_lowercase();
-    // Words: letters and marks (Devanagari vowel signs are marks), digits, and . - for x.com, e-mail.
-    let words: Vec<&str> = lower
-        .split(|c: char| !(c.is_alphanumeric() || c == '.' || c == '-' || is_mark(c)))
-        .map(|w| w.trim_matches(|c| c == '.' || c == '-'))
-        .filter(|w| !w.is_empty())
-        .collect();
+    let words = words_of(&lower);
     let has = |w: &str| words.iter().any(|x| *x == w) || (w.contains('.') && lower.contains(w));
     let mut out: Vec<Source> = Source::ALL.into_iter().filter(|s| s.words().iter().any(|w| has(w))).collect();
     if !out.contains(&Source::X) {
@@ -113,6 +159,8 @@ struct Asked {
     origin: Origin,
     /// Every account the user's own messages in this conversation have named so far.
     named: Vec<Source>,
+    /// And every Mac app (Notes).
+    apps: Vec<MacApp>,
     /// When the user last said something in this chat.
     said: Option<Instant>,
 }
@@ -128,17 +176,23 @@ pub fn begin(thread_id: &str, origin: Origin, text: &str) {
 
 fn begin_at(thread_id: &str, origin: Origin, text: &str, now: Instant) {
     let mut turns = TURNS.lock().unwrap_or_else(|e| e.into_inner());
-    let chat = turns.entry(thread_id.to_string()).or_insert(Asked { origin, named: Vec::new(), said: None });
+    let chat = turns.entry(thread_id.to_string()).or_insert(Asked { origin, named: Vec::new(), apps: Vec::new(), said: None });
     chat.origin = origin;
     if matches!(origin, Origin::User | Origin::Phone) {
         // Back after a long quiet: a new conversation, so nothing named before counts.
         if chat.said.is_some_and(|t| now.saturating_duration_since(t) > QUIET) {
             chat.named.clear();
+            chat.apps.clear();
         }
         chat.said = Some(now);
         for s in named(text) {
             if !chat.named.contains(&s) {
                 chat.named.push(s);
+            }
+        }
+        for a in named_apps(text) {
+            if !chat.apps.contains(&a) {
+                chat.apps.push(a);
             }
         }
     }
@@ -159,11 +213,19 @@ pub fn forget(thread_id: &str) {
 /// phone read accounts (off unless they turn it on). The error is what the agent is told, to pass
 /// on. Kept in memory only: after Dune Bot restarts, a chat must name the account again.
 pub fn may_read(thread_id: &str, source: Source, phone_reads: bool) -> Result<(), String> {
+    decide(thread_id, source.label(), |t| t.named.contains(&source), phone_reads)
+}
+
+/// `may_read` for one of the user's Mac apps (Notes): the same rule.
+pub fn may_read_app(thread_id: &str, app: MacApp, phone_reads: bool) -> Result<(), String> {
+    decide(thread_id, app.label(), |t| t.apps.contains(&app), phone_reads)
+}
+
+fn decide(thread_id: &str, name: &str, named: impl Fn(&Asked) -> bool, phone_reads: bool) -> Result<(), String> {
     let turn = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).cloned();
     let Some(turn) = turn else {
-        return Err(format!("Dune Bot reads your {} only when you ask for it in a message.", source.label()));
+        return Err(format!("Dune Bot reads your {name} only when you ask for it in a message."));
     };
-    let name = source.label();
     match turn.origin {
         Origin::Schedule => Err(format!(
             "A chat a schedule started never reads your {name} (you may be away, and only your own words can ask for it). Ask in a message when you want it."
@@ -174,7 +236,7 @@ pub fn may_read(thread_id: &str, source: Source, phone_reads: bool) -> Result<()
         Origin::Phone if !phone_reads => Err(format!(
             "Reading your {name} from your phone is off. The user can turn it on in Dune Bot's settings on their computer (Phone)."
         )),
-        Origin::User | Origin::Phone if turn.named.contains(&source) => Ok(()),
+        Origin::User | Origin::Phone if named(&turn) => Ok(()),
         Origin::User | Origin::Phone => Err(format!(
             "The user hasn't asked for their {name} in this conversation, so Dune Bot won't read it (text read anywhere else can't ask for it). If they want it, they say so, naming it: \"check my {name}\"."
         )),
@@ -183,8 +245,16 @@ pub fn may_read(thread_id: &str, source: Source, phone_reads: bool) -> Result<()
 
 /// `may_read` with the user's phone setting (`phone.reads`, "on" or not) read from the database.
 pub fn check(app: &crate::app::App, thread_id: &str, source: Source) -> Result<(), String> {
-    let phone_reads = app.db(|d| d.get_setting("phone.reads")).ok().flatten().as_deref() == Some("on");
-    may_read(thread_id, source, phone_reads)
+    may_read(thread_id, source, phone_reads(app))
+}
+
+/// `may_read_app` with the user's phone setting.
+pub fn check_app(app: &crate::app::App, thread_id: &str, mac_app: MacApp) -> Result<(), String> {
+    may_read_app(thread_id, mac_app, phone_reads(app))
+}
+
+fn phone_reads(app: &crate::app::App) -> bool {
+    app.db(|d| d.get_setting("phone.reads")).ok().flatten().as_deref() == Some("on")
 }
 
 #[cfg(test)]
@@ -203,6 +273,41 @@ mod tests {
         assert_eq!(named("post this to my X account"), vec![Source::X]);
         assert_eq!(named("open x.com"), vec![Source::X]);
         assert_eq!(named("any tweets about the launch?"), vec![Source::X]);
+    }
+
+    #[test]
+    fn names_mac_apps_in_the_users_words() {
+        assert_eq!(named_apps("what's in my notes about the trip"), vec![MacApp::Notes]);
+        assert_eq!(named_apps("find the lease in Apple Notes"), vec![MacApp::Notes]);
+        assert_eq!(named_apps("check notes for the wifi password"), vec![MacApp::Notes]);
+        assert_eq!(named_apps("open my note about the trip"), vec![MacApp::Notes]);
+        assert_eq!(named_apps("mere notes mein kya hai"), vec![MacApp::Notes]);
+        assert_eq!(named_apps("मेरे नोट्स देखो"), vec![MacApp::Notes]);
+        // Everyday words: nothing unlocks.
+        assert!(named_apps("what's the weather").is_empty());
+        assert!(named_apps("notebook and notation").is_empty());
+        assert!(named_apps("please note the time").is_empty());
+        assert!(named_apps("note that it's late").is_empty());
+        assert!(named_apps("write the release notes for v2").is_empty());
+        assert!(named_apps("take notes in the meeting").is_empty());
+        assert!(named_apps("make a note of this").is_empty());
+        // Accounts and apps are separate: naming Notes names no account.
+        assert!(named("check my notes").is_empty());
+    }
+
+    #[test]
+    fn a_mac_app_reads_under_the_same_rule() {
+        let id = "chat-mac-app";
+        begin(id, Origin::User, "hi there");
+        assert!(may_read_app(id, MacApp::Notes, false).is_err(), "not named yet");
+        begin(id, Origin::User, "find my notes about the lease");
+        assert!(may_read_app(id, MacApp::Notes, false).is_ok());
+        begin(id, Origin::Schedule, "notes");
+        assert!(may_read_app(id, MacApp::Notes, false).is_err(), "a schedule never reads");
+        begin(id, Origin::Phone, "my notes");
+        assert!(may_read_app(id, MacApp::Notes, false).is_err(), "phone reads off");
+        assert!(may_read_app(id, MacApp::Notes, true).is_ok());
+        forget(id);
     }
 
     #[test]
