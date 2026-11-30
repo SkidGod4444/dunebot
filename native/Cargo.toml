@@ -29,3 +29,7 @@ windows = { version = "0.62", features = ["Devices_Geolocation", "Foundation", "
 napi-build = "2"
 
 [profile.release]
+
+# Proc macros unstripped, so macOS 27 can load them: see core/Cargo.toml.
+[profile.release.build-override]
+strip = false

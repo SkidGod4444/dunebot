@@ -14,28 +14,31 @@
 //    notarytool keychain profile, made once with `xcrun notarytool store-credentials <name>`).
 // 5. DUNEBOT_ARCHIVE=1: packs the folder into out/Dunebot-<version>-<os>-<arch>.zip (.tar.gz on Linux).
 //
-// DUNEBOT_CODEMAX_BIN: the codemax to bundle (default ../codemax-cli/dist/codemax).
+// DUNEBOT_ARCH=x64 or arm64 (macOS): the app for that processor, built on any Mac (scripts/arch.mjs).
+// DUNEBOT_CODEMAX_BIN: the codemax to bundle (default ../codemax-cli/dist/codemax, or
+// codemax-darwin-<arch> there for the other Mac processor).
 // Check the result without opening it: DUNEBOT_SELFCHECK=1 <app executable>
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { packager } from "@electron/packager";
+import { buildArch } from "./arch.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const electronVersion = JSON.parse(fs.readFileSync(path.join(root, "node_modules", "electron", "package.json"), "utf8")).version;
 const platform = process.platform;
-const arch = process.arch;
+const { arch, cross, cargoTarget, targetDir, env: buildEnv } = buildArch();
 const isMac = platform === "darwin";
 const exe = platform === "win32" ? ".exe" : "";
 const out = path.join(root, "out");
 const stage = path.join(out, "stage");
 const res = path.join(out, "resources");
-const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: "inherit" });
+const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: "inherit", env: buildEnv });
 
 // 1. Build.
-run("cargo", ["build", "--release", "--manifest-path", "core/Cargo.toml"]);
+run("cargo", ["build", "--release", ...cargoTarget, "--manifest-path", "core/Cargo.toml"]);
 run("node", ["scripts/native.mjs"]);
 run(process.execPath, [path.join(root, "node_modules", "vite", "bin", "vite.js"), "build"]);
 
@@ -45,7 +48,7 @@ fs.rmSync(res, { recursive: true, force: true });
 const copy = (from, to = from) => fs.cpSync(path.join(root, from), path.join(stage, to), { recursive: true, dereference: true });
 copy("electron");
 copy("dist/ui");
-copy("native/dunebot_native.node"); // the mouse and keyboard everywhere; more on macOS
+copy(cross ? `native/dunebot_native-${arch}.node` : "native/dunebot_native.node", "native/dunebot_native.node"); // the mouse and keyboard everywhere; more on macOS
 if (isMac) {
   for (const m of ["electron-liquid-glass/package.json", "electron-liquid-glass/dist", "electron-liquid-glass/prebuilds", "node-gyp-build"])
     copy(`node_modules/${m}`);
@@ -69,7 +72,7 @@ fs.writeFileSync(
   ),
 );
 fs.mkdirSync(path.join(res, "core"), { recursive: true });
-fs.copyFileSync(path.join(root, "core", "target", "release", `dunebot-core${exe}`), path.join(res, "core", `dunebot-core${exe}`));
+fs.copyFileSync(path.join(root, "core", "target", ...targetDir, "release", `dunebot-core${exe}`), path.join(res, "core", `dunebot-core${exe}`));
 // Linux: the Wayland helper beside the core (GNOME's screen share, keyboard and pointer; wayland/).
 // Building it needs PipeWire's and xkbcommon's headers (libpipewire-0.3-dev, libxkbcommon-dev, clang).
 if (platform === "linux") {
@@ -80,7 +83,7 @@ if (platform === "linux") {
 }
 // Dune Bot's license (AGPL-3.0-only) ships with every download: resources/LICENSE.
 const extraResource = [path.join(res, "core"), path.join(root, "LICENSE")];
-const codemax = process.env.DUNEBOT_CODEMAX_BIN || path.join(root, "..", "codemax-cli", "dist", `codemax${exe}`);
+const codemax = process.env.DUNEBOT_CODEMAX_BIN || path.join(root, "..", "codemax-cli", "dist", cross ? `codemax-darwin-${arch}` : `codemax${exe}`);
 const codemaxFits = () => {
   if (!fs.existsSync(codemax)) return false;
   if (platform === "win32") return true;

@@ -43,3 +43,11 @@ voice = ["dep:cpal", "dep:whisper-rs"]
 opt-level = 3
 [profile.dev.package.whisper-rs]
 opt-level = 3
+
+# macOS 27 won't load a library whose name table isn't 8-byte aligned, and Rust 1.97 and older leave
+# it 4-byte aligned when they strip one. Release builds strip build-time code (proc macros, build
+# scripts) by default, so rustc then can't load its own proc macros ("can't find crate for
+# tokio_macros"). Unstripped, they load; the core itself is stripped as before.
+# https://github.com/rust-lang/rust/issues/157750
+[profile.release.build-override]
+strip = false

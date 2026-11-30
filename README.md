@@ -18,8 +18,10 @@ and is read aloud. Every action goes through one gate that asks you first when i
 | Windows, x64 | `Dunebot-<version>-windows-x64.zip` | Unzip anywhere, run `Dunebot.exe`. It isn't code-signed yet: if SmartScreen warns, click **More info**, then **Run anyway**. |
 | Linux, x64 | `Dunebot-<version>-linux-x64.tar.gz` | `tar -xzf` it, then run `Dunebot-linux-x64/dunebot`. |
 
-Each download has a `.sha256` checksum next to it. There are no automatic updates yet: get new
-versions from the [releases page](https://github.com/SkidGod4444/dunebot/releases).
+Each download has a `.sha256` checksum next to it. Once a day Dune Bot asks GitHub whether a newer
+version is out, and says so in the menu bar (the tray) and once as a notification. It never
+downloads or installs one by itself: get new versions from the
+[releases page](https://github.com/SkidGod4444/dunebot/releases). Settings › Updates turns the check off.
 
 **You need** one coding agent installed and signed in: Claude Code, Codex, Cursor, OpenCode, Grok or
 Antigravity. codemax, which runs them, is included in every download.
@@ -86,7 +88,7 @@ first time an agent uses the mouse or keyboard for you, or you dictate. Reopen s
   in a chat you didn't ask from the bar, the card appears in the screen's top corner and a
   notification says so.
 - **Settings** (bottom of that window's sidebar, **Settings…** in the menu bar, or ⌘, / Ctrl+,):
-  the look, keys and dictation, and voice. **Permissions**, beside it, keeps everything about what
+  the look, keys and dictation, voice, and updates. **Permissions**, beside it, keeps everything about what
   may be done: each action, your connected accounts, your phone, your bots, and what's off limits.
 
 ### What agents may do
@@ -144,7 +146,9 @@ voice local even with keys saved.
   Bot itself.
 - **What goes out:** what you ask, and what the agent reads, sees or finds for you, go to the agent
   you picked and from there to its provider (Claude Code to Anthropic, Codex to OpenAI, and so on).
-  Voice services are covered under [Voice](#voice).
+  Voice services are covered under [Voice](#voice). Once a day Dune Bot itself asks GitHub
+  (api.github.com) for its newest version number; the request carries nothing about you beyond your
+  internet address. Settings › Updates › Off sends nothing.
 - **Chats** are kept in a database and exported as one MDX file per chat in `history/`. A new chat's
   first message goes to the agent with a short record of your chats from the past day (no tool
   output, at most about 4,000 characters), so a follow-up in a fresh chat still knows what you meant.
@@ -317,6 +321,13 @@ never committed; `DUNEBOT_SIGN_IDENTITY` overrides it, `-` signs ad hoc).
 `DUNEBOT_ARCHIVE=1` also writes `out/Dunebot-<version>-<os>-<arch>.zip` (`.tar.gz` on Linux). The
 self-check uses temp folders and never touches your chats.
 
+**Intel Macs:** any Mac builds the Intel app with `DUNEBOT_ARCH=x64 bun run package` (once:
+`rustup target add x86_64-apple-darwin`), to `out/Dunebot-darwin-x64/`. It runs on macOS 13 or
+later, like Electron itself, and whisper.cpp uses AVX2, which every Intel Mac on macOS 13 has.
+codemax for it is `codemax-darwin-x64` from codemax-cli's release (pass it as `DUNEBOT_CODEMAX_BIN`,
+or keep it at `../codemax-cli/dist/codemax-darwin-x64`). An Apple Silicon Mac checks the result
+under Rosetta: the self-check above, with `x64` for `arm64`.
+
 The icon is drawn once from `assets/icon/dunebot.svg`: `bun run icon` makes the macOS `.icns`, the
 Windows `.ico`, the window icon Linux uses (`electron/assets/icon.png`) and the mark the app's pages
 show (`ui/src/mascot.svg`), and all four are kept in the repo.
@@ -326,8 +337,9 @@ show (`ui/src/mascot.svg`), and all four are kept in the repo.
 1. Set the version in `package.json` and write `docs/releases/v<version>.md`.
 2. Push the tag `v<version>`. `.github/workflows/release.yml` makes a draft release with those notes
    and attaches the Windows and Linux downloads (codemax bundled, each self-checked).
-3. On a Mac, build the Mac download and attach it:
-   `DUNEBOT_SIGN_IDENTITY=… DUNEBOT_NOTARY_PROFILE=… DUNEBOT_CODEMAX_BIN=… DUNEBOT_ARCHIVE=1 bun run package`.
+3. On a Mac, build both Mac downloads and attach them (Apple Silicon, then Intel with its own codemax):
+   `DUNEBOT_SIGN_IDENTITY=… DUNEBOT_NOTARY_PROFILE=… DUNEBOT_CODEMAX_BIN=… DUNEBOT_ARCHIVE=1 bun run package`,
+   then the same with `DUNEBOT_ARCH=x64` and `DUNEBOT_CODEMAX_BIN=<codemax-darwin-x64>`.
 4. Publish the draft once every download is there.
 
 ### Tests
@@ -359,6 +371,7 @@ node scripts/check_dictation.mjs   # dictation: words fed to the core (no mic) t
 node scripts/check_dictation_keys_live.mjs   # Windows, Linux X11: Right Ctrl, then Ctrl twice, pressed for real (addon), the core starts/ends/cancels a dictation
 node scripts/check_dictation_press.mjs   # Wayland's pressed shortcut: start, end a moment later, double tap, stop key, the desktop asking first
 node scripts/check_location.mjs    # find_location asked of this system for real (addon): a known answer in time, never the place printed
+node scripts/check_updates.mjs     # the new-version check reads GitHub's answer right (stand-ins; --live asks GitHub once)
 ```
 
 `node scripts/snapshots.mjs` also runs the card on a scripted pointer (`caption-follow`): it must

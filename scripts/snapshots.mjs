@@ -89,13 +89,15 @@ const SHOTS = [
   // Activity in plain words (a file change you allowed, a schedule and a bot added).
   ["activity", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "activity.js") }],
   ["permissions", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions.js") }],
-  // Settings (bottom of the sidebar, or ⌘,): the look, keys and voice; Permissions keeps every safety control.
+  // Settings (bottom of the sidebar, or ⌘,): the look, keys, voice and updates; Permissions keeps every safety control.
   ["settings", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "settings.js") }],
   ["permissions-voice", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-voice.js") }],
   // Settings › Look: the other theme picked; the window's colours follow (drawn in the one picked).
   ["permissions-theme", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-theme.js") }],
   // Settings › Keys: the dictation key picker, "Ctrl twice" picked (for keyboards with no right-hand key).
   ["settings-dictation-key", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "settings-dictation-key.js"), DUNEBOT_SNAPSHOT_APPLE_DICTATION: "1" }],
+  // Settings › Updates: the new-version check turned off and on, and the line once a newer version is known.
+  ["settings-updates", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "settings-updates.js") }],
   // Permissions › Bots (three bots, one open in the editor), and the bar's picker with them in it.
   ["bots", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "bots.js") }],
   ["bar-bots", "bar", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "bar-bots.js") }],
@@ -298,12 +300,12 @@ for (const theme of ["light", "dark"])
       else note += " waited for the reading to end";
     }
     if (name === "settings") {
-      // ⌘, opens Settings (look, keys, voice); every safety control stays on Permissions.
+      // ⌘, opens Settings (look, keys, voice, updates); every safety control stays on Permissions.
       let res = null;
       try {
         res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
       } catch {}
-      const want = "Look,Keys,Voice";
+      const want = "Look,Keys,Voice,Updates";
       const ok =
         res?.byKey === "Settings" &&
         res.permissions.title === "Permissions" &&
@@ -335,6 +337,25 @@ for (const theme of ["light", "dark"])
         (mac ? /Apple's Dictation is also turned on/.test(res.warning ?? "") : res.warning === null);
       if (!ok) problems.push(`${name} ${theme}: the dictation key picker didn't pick Ctrl twice (${JSON.stringify(res)})`);
       else note += ` dictation key: ${res.buttons.join(" / ")}; picked ${res.picked}${mac ? "; Apple Dictation warning shown" : ""}`;
+    }
+    if (name === "settings-updates") {
+      // The switch saves "off" and "on"; a newer version shows with a link to the releases page; and
+      // a test run never asks GitHub.
+      let res = null;
+      try {
+        res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
+      } catch {}
+      const ok =
+        res?.found &&
+        res.before?.on === true &&
+        res.before?.line === false &&
+        res.off === "off" &&
+        res.on === "on" &&
+        /^Dune Bot 9\.9\.9 is out\./.test(res.line ?? "") &&
+        res.link === "https://github.com/SkidGod4444/dunebot/releases/latest" &&
+        !/updates: /.test(log);
+      if (!ok) problems.push(`${name} ${theme}: the updates switch or its line (${JSON.stringify(res)}; log ${log.includes("updates: ") ? "asked GitHub" : "asked nothing"})`);
+      else note += " updates: off and on saved; 9.9.9 shown with the releases link; GitHub never asked";
     }
     if (name === "permissions-theme") {
       // Picking Light in a dark window (Dark in a light one) turns the whole window over, and it stays picked.
