@@ -1,5 +1,6 @@
 // Builds Dunebot's addon (Rust) to native/dunebot_native.node. macOS: notification permission, window
-// appearance, glass read-back, location, the mouse and keyboard. Windows and Linux: the mouse and keyboard.
+// appearance, glass read-back, location, the mouse and keyboard. Windows and Linux: the mouse and
+// keyboard, and location.
 // DUNEBOT_ARCH (macOS, scripts/arch.mjs) builds it for the other Mac processor instead, to
 // native/dunebot_native-<arch>.node, so the app run here keeps an addon it can load.
 import { execFileSync } from "node:child_process";

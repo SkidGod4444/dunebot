@@ -10,6 +10,11 @@
   while (Date.now() < end && !dm.get().busy[t.id]) await sleep(20);
   end = Date.now() + 15000;
   while (Date.now() < end && dm.get().busy[t.id]) await sleep(100);
-  await sleep(500);
-  return { ended: !dm.get().busy[t.id] };
+  // Drawn once the card shows the agent's last words: a turn this short can end before they're on
+  // screen, and the picture is compared with another run's (the packaged app's).
+  end = Date.now() + 5000;
+  while (Date.now() < end && !document.body.textContent.includes("About to crash.")) await sleep(50);
+  const shown = document.body.textContent.includes("About to crash.");
+  await sleep(300);
+  return { ended: !dm.get().busy[t.id], shown };
 })();

@@ -2,7 +2,7 @@
 name = "dunebot-native"
 version = "0.1.0"
 edition = "2024"
-description = "Dunebot's addon. macOS: notification permission, window appearance, location, the mouse and keyboard (the glass comes from electron-liquid-glass). Windows and Linux: the mouse and keyboard."
+description = "Dunebot's addon. macOS: notification permission, window appearance, location, the mouse and keyboard (the glass comes from electron-liquid-glass). Windows and Linux: the mouse and keyboard, and location."
 
 [lib]
 crate-type = ["cdylib"]
@@ -17,7 +17,13 @@ block2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSGeometry", "NSString", "objc2-core-foundation"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+async-io = "2"
+futures-lite = "2"
 libloading = "0.8"
+zbus = { version = "5", default-features = false, features = ["async-io"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["Devices_Geolocation", "Foundation", "Win32_Foundation", "Win32_System_WinRT"] }
 
 [build-dependencies]
 napi-build = "2"

@@ -167,7 +167,7 @@ impl App {
     }
 
     /// Asks the app where the computer is (the app holds the system's location permission). Nothing
-    /// here logs the place. The app waits for macOS's own "allow?" box itself (up to 30 s), so this
+    /// here logs the place. The app waits for the system's own "allow?" box itself (up to 30 s), so this
     /// waits longer.
     pub async fn find_location(&self) -> Option<Value> {
         let id = new_id();

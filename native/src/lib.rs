@@ -1706,6 +1706,67 @@ pub fn request_notifications() -> napi::Result<()> {
     }
 }
 
+/// How far finding the location got, the same on every system: the latest answer only, in memory.
+/// Each system's module fills it (macOS `location`, Windows `location_windows`, Linux
+/// `location_linux`); `locationPoll` hands it to the app as JSON.
+mod place {
+    use std::sync::{Mutex, MutexGuard};
+
+    #[derive(Default, Clone)]
+    pub struct State {
+        /// "waiting" (no answer yet), "asking" (the system's box is up), "located", "denied", "off",
+        /// "nokey" (macOS: this app's Info.plist gives macOS no reason to show, so it can't ask), "error"
+        pub status: String,
+        /// latitude, longitude, accuracy in metres, seconds old when it came
+        pub fix: Option<(f64, f64, f64, f64)>,
+        pub fixes: u32,
+        /// The area's name for `named` (the fix it was asked for), "" when the geocoder had none.
+        pub area: Option<String>,
+        pub named: Option<(f64, f64)>,
+        pub naming: bool,
+        pub message: Option<String>,
+    }
+    static STATE: Mutex<Option<State>> = Mutex::new(None);
+
+    pub fn lock() -> MutexGuard<'static, Option<State>> {
+        STATE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn update(f: impl FnOnce(&mut State)) {
+        f(lock().get_or_insert_with(State::default));
+    }
+
+    fn quote(t: &str) -> String {
+        let mut out = String::from("\"");
+        for ch in t.chars() {
+            match ch {
+                '"' => out.push_str("\\\""),
+                '\\' => out.push_str("\\\\"),
+                c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+                c => out.push(c),
+            }
+        }
+        out.push('"');
+        out
+    }
+
+    pub fn poll() -> String {
+        let s = lock().clone().unwrap_or_default();
+        let mut out = format!("{{\"status\":{},\"fixes\":{},\"naming\":{}", quote(&s.status), s.fixes, s.naming);
+        if let Some((lat, lon, acc, age)) = s.fix {
+            out.push_str(&format!(",\"latitude\":{lat},\"longitude\":{lon},\"accuracy\":{acc},\"age\":{age:.1}"));
+        }
+        if let (Some(area), Some((lat, lon))) = (&s.area, s.named) {
+            out.push_str(&format!(",\"area\":{},\"areaFor\":[{lat},{lon}]", quote(area)));
+        }
+        if let Some(m) = &s.message {
+            out.push_str(&format!(",\"message\":{}", quote(m)));
+        }
+        out.push('}');
+        out
+    }
+}
+
 /// Where this Mac is, from macOS Location Services. A Mac has no GPS: macOS works it out from the
 /// Wi-Fi networks nearby (with Wi-Fi off, the answer is rough or there is none). Asked "while using"
 /// the app; macOS shows its own box the first time. `locationStart` begins, `locationPoll` says how
@@ -1719,8 +1780,8 @@ mod location {
     use objc2::runtime::{AnyClass, AnyObject, Bool, NSObject};
     use objc2::{ClassType, define_class, msg_send};
     use objc2_foundation::NSString;
+    use crate::place::{State, lock, update};
     use std::cell::RefCell;
-    use std::sync::{Mutex, MutexGuard};
 
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -1739,30 +1800,6 @@ mod location {
 
     /// A position older than this is macOS's memory of an earlier one, not where the Mac is now.
     const STALE_SECS: f64 = 120.0;
-
-    #[derive(Default, Clone)]
-    pub struct State {
-        /// "waiting" (no answer yet), "asking" (macOS's box is up), "located", "denied", "off",
-        /// "nokey" (this app's Info.plist gives macOS no reason to show, so it can't ask), "error"
-        pub status: String,
-        /// latitude, longitude, accuracy in metres, seconds old when it came
-        pub fix: Option<(f64, f64, f64, f64)>,
-        pub fixes: u32,
-        /// The area's name for `named` (the fix it was asked for), "" when the geocoder had none.
-        pub area: Option<String>,
-        pub named: Option<(f64, f64)>,
-        pub naming: bool,
-        pub message: Option<String>,
-    }
-    pub static STATE: Mutex<Option<State>> = Mutex::new(None);
-
-    fn lock() -> MutexGuard<'static, Option<State>> {
-        STATE.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    fn update(f: impl FnOnce(&mut State)) {
-        f(lock().get_or_insert_with(State::default));
-    }
 
     unsafe fn text(s: *mut NSString) -> Option<String> {
         if s.is_null() { None } else { Some(unsafe { (*s).to_string() }).filter(|t| !t.trim().is_empty()) }
@@ -1995,39 +2032,10 @@ mod location {
         GEOCODER.with(|g| *g.borrow_mut() = Some(geocoder));
         true
     }
-
-    fn quote(t: &str) -> String {
-        let mut out = String::from("\"");
-        for ch in t.chars() {
-            match ch {
-                '"' => out.push_str("\\\""),
-                '\\' => out.push_str("\\\\"),
-                c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-                c => out.push(c),
-            }
-        }
-        out.push('"');
-        out
-    }
-
-    pub fn poll() -> String {
-        let s = lock().clone().unwrap_or_default();
-        let mut out = format!("{{\"status\":{},\"fixes\":{},\"naming\":{}", quote(&s.status), s.fixes, s.naming);
-        if let Some((lat, lon, acc, age)) = s.fix {
-            out.push_str(&format!(",\"latitude\":{lat},\"longitude\":{lon},\"accuracy\":{acc},\"age\":{age:.1}"));
-        }
-        if let (Some(area), Some((lat, lon))) = (&s.area, s.named) {
-            out.push_str(&format!(",\"area\":{},\"areaFor\":[{lat},{lon}]", quote(area)));
-        }
-        if let Some(m) = &s.message {
-            out.push_str(&format!(",\"message\":{}", quote(m)));
-        }
-        out.push('}');
-        out
-    }
 }
 
-/// Starts finding where this Mac is (see `location`). False on other systems.
+/// Starts finding where this computer is (macOS `location`, Windows `location_windows`, Linux
+/// `location_linux`). False on a system it can't ask.
 #[napi]
 pub fn location_start() -> napi::Result<bool> {
     #[cfg(target_os = "macos")]
@@ -2035,7 +2043,17 @@ pub fn location_start() -> napi::Result<bool> {
         location::start().map_err(napi::Error::from_reason)?;
         Ok(true)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        location_windows::start();
+        Ok(true)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        location_linux::start();
+        Ok(true)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     {
         Ok(false)
     }
@@ -2044,17 +2062,11 @@ pub fn location_start() -> napi::Result<bool> {
 /// How far finding the location got: {status, fixes, naming, latitude?, longitude?, accuracy?, age?, area?, areaFor?, message?}.
 #[napi]
 pub fn location_poll() -> String {
-    #[cfg(target_os = "macos")]
-    {
-        location::poll()
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        "{\"status\":\"unsupported\"}".into()
-    }
+    place::poll()
 }
 
-/// Asks for the area's name around the best position so far; false when there is none yet.
+/// Asks for the area's name around the best position so far; false when there is none yet, and
+/// always on Windows and Linux (no geocoder there that sends the place nowhere new).
 #[napi]
 pub fn location_name() -> bool {
     #[cfg(target_os = "macos")]
@@ -2070,8 +2082,17 @@ pub fn location_name() -> bool {
 #[napi]
 pub fn location_stop() {
     #[cfg(target_os = "macos")]
-    location::stop()
+    location::stop();
+    #[cfg(target_os = "windows")]
+    location_windows::stop();
+    #[cfg(target_os = "linux")]
+    location_linux::stop();
 }
+
+#[cfg(target_os = "windows")]
+mod location_windows;
+#[cfg(target_os = "linux")]
+mod location_linux;
 
 /// One more entry in the import table, built only with `--cfg dunebot_pad` (scripts/native.mjs does
 /// that when needed): Xcode 27's linker (ld 27106.1) leaves the symbol-name table 4 bytes off the

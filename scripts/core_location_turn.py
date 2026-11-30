@@ -55,12 +55,17 @@ def check(name, cond, extra=""):
     results.append(cond); print(f"{'PASS' if cond else 'FAIL'} {name} {extra}", flush=True)
 
 c = Core()
+# Each system's own words and settings (core/src/tools.rs, location_words).
+WORDS = {
+    "darwin": {"rough": "Wi-Fi", "asking": "click Allow", "denied": "Privacy & Security", "off": "Location Services are turned off"},
+    "win32": {"rough": "approximate", "asking": "Windows is asking", "denied": "Privacy & security", "off": "Location services are turned off on this PC"},
+}.get(sys.platform, {"rough": "approximate", "asking": "The desktop is asking", "denied": "privacy settings", "off": "GNOME: Settings → Privacy → Location Services"})
 cases = [
     (PLACE, "done", ["latitude 28.63151, longitude 77.21672", "about 35 m", "Connaught Place", "wttr.in/28.6315,77.2167"]),
-    (dict(PLACE, accuracy=9000.0, area=""), "done", ["9.0 km", "Wi-Fi"]),
-    ({"status": "asking"}, "failed", ["Allow"]),
-    ({"status": "denied"}, "failed", ["Privacy & Security", "Ask the user where they are"]),
-    ({"status": "off"}, "failed", ["Location Services are turned off"]),
+    (dict(PLACE, accuracy=9000.0, area=""), "done", ["9.0 km", WORDS["rough"]]),
+    ({"status": "asking"}, "failed", [WORDS["asking"]]),
+    ({"status": "denied"}, "failed", [WORDS["denied"], "Ask the user where they are"]),
+    ({"status": "off"}, "failed", [WORDS["off"]]),
     ({"status": "nofix"}, "failed", ["Wi-Fi"]),
     ({"status": "unsupported"}, "failed", ["isn't available"]),
     ({"status": "located", "latitude": 123.0, "longitude": 5.0, "accuracy": 3.0}, "failed", ["couldn't find"]),
