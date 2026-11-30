@@ -314,6 +314,13 @@ never committed; `DUNEBOT_SIGN_IDENTITY` overrides it, `-` signs ad hoc).
 `DUNEBOT_ARCHIVE=1` also writes `out/Dunebot-<version>-<os>-<arch>.zip` (`.tar.gz` on Linux). The
 self-check uses temp folders and never touches your chats.
 
+**Intel Macs:** any Mac builds the Intel app with `DUNEBOT_ARCH=x64 bun run package` (once:
+`rustup target add x86_64-apple-darwin`), to `out/Dunebot-darwin-x64/`. It runs on macOS 13 or
+later, like Electron itself, and whisper.cpp uses AVX2, which every Intel Mac on macOS 13 has.
+codemax for it is `codemax-darwin-x64` from codemax-cli's release (pass it as `DUNEBOT_CODEMAX_BIN`,
+or keep it at `../codemax-cli/dist/codemax-darwin-x64`). An Apple Silicon Mac checks the result
+under Rosetta: the self-check above, with `x64` for `arm64`.
+
 The icon is drawn once from `assets/icon/dunebot.svg`: `bun run icon` makes the macOS `.icns`, the
 Windows `.ico`, the window icon Linux uses (`electron/assets/icon.png`) and the mark the app's pages
 show (`ui/src/mascot.svg`), and all four are kept in the repo.
@@ -323,8 +330,9 @@ show (`ui/src/mascot.svg`), and all four are kept in the repo.
 1. Set the version in `package.json` and write `docs/releases/v<version>.md`.
 2. Push the tag `v<version>`. `.github/workflows/release.yml` makes a draft release with those notes
    and attaches the Windows and Linux downloads (codemax bundled, each self-checked).
-3. On a Mac, build the Mac download and attach it:
-   `DUNEBOT_SIGN_IDENTITY=… DUNEBOT_NOTARY_PROFILE=… DUNEBOT_CODEMAX_BIN=… DUNEBOT_ARCHIVE=1 bun run package`.
+3. On a Mac, build both Mac downloads and attach them (Apple Silicon, then Intel with its own codemax):
+   `DUNEBOT_SIGN_IDENTITY=… DUNEBOT_NOTARY_PROFILE=… DUNEBOT_CODEMAX_BIN=… DUNEBOT_ARCHIVE=1 bun run package`,
+   then the same with `DUNEBOT_ARCH=x64` and `DUNEBOT_CODEMAX_BIN=<codemax-darwin-x64>`.
 4. Publish the draft once every download is there.
 
 ### Tests
