@@ -224,14 +224,19 @@ function run(argv) {
   const folderOf = (n) => { try { return n.container().name(); } catch (e) { return ""; } };
   if (input.op === "search") {
     const words = input.words || [];
-    const found = words.length
-      ? Notes.notes.whose({ _and: words.map((w) => ({ _or: [{ name: { _contains: w } }, { plaintext: { _contains: w } }] })) })
-      : Notes.notes;
+    // Notes refuses "_and" with one clause, so one word is its own clause.
+    const each = words.map((w) => ({ _or: [{ name: { _contains: w } }, { plaintext: { _contains: w } }] }));
+    const found = each.length > 1 ? Notes.notes.whose({ _and: each }) : each.length ? Notes.notes.whose(each[0]) : Notes.notes;
     const ids = found.id();
     if (!ids.length) return JSON.stringify({ total: 0, notes: [] });
     const dates = found.modificationDate();
-    const order = ids.map((_, i) => i).sort((a, b) => dates[b] - dates[a]).slice(0, input.limit || 10);
     const lower = words.map((w) => w.toLowerCase());
+    // A locked note's text stays locked: it's found only by words in its title, or searching could
+    // reveal its words one at a time.
+    const lockedAll = found.passwordProtected();
+    const names = found.name();
+    const kept = ids.map((_, i) => i).filter((i) => !lockedAll[i] || lower.every((w) => (names[i] || "").toLowerCase().includes(w)));
+    const order = kept.sort((a, b) => dates[b] - dates[a]).slice(0, input.limit || 10);
     const notes = order.map((i) => {
       const n = Notes.notes.byId(ids[i]);
       const locked = n.passwordProtected();
@@ -243,7 +248,7 @@ function run(argv) {
       }
       return out;
     });
-    return JSON.stringify({ total: ids.length, notes: notes });
+    return JSON.stringify({ total: kept.length, notes: notes });
   }
   if (input.op === "read") {
     const n = Notes.notes.byId(input.id);

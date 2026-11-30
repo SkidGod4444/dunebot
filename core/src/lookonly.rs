@@ -1236,6 +1236,11 @@ mod tests {
             ("cd \"$(dirname x)\" && cat notes", "unknown-folder"),
             // Risky under Auto (2026-11-17): these still ask.
             ("osascript -e 'tell app \"Finder\" to quit'", "other-apps"),
+            // Notes only through its tools (macapps/), never a command that skips their rule.
+            ("osascript -l JavaScript -e 'Application(\"Notes\").notes.plaintext()'", "other-apps"),
+            ("head -c 64 ~/Library/Group\\ Containers/group.com.apple.notes/NoteStore.sqlite", "private"),
+            ("cat \"$HOME/Library/Group Containers/group.com.apple.notes/NoteStore.sqlite\"", "private"),
+            ("ls ~/Library/Containers/com.apple.Notes", "private"),
             ("shortcuts run Foo", "other-apps"),
             ("screencapture /tmp/s.png", "other-apps"),
             ("say -o x.aiff hi", "other-apps"),

@@ -169,7 +169,7 @@ voice local even with keys saved.
   matching can miss a disguised command, and a plain fetch can carry text in its address. On Windows
   Auto always asks. Scheduled chats always ask.
 - **The file tools never touch,** whatever the settings: SSH/GPG keys, cloud and package logins,
-  keychains, browser profiles, Messages and Mail data, `.env` files, Dune Bot's own data. A command
+  keychains, browser profiles, Messages, Mail and Notes data, `.env` files, Dune Bot's own data. A command
   you allow runs with your full access and can reach these; the card shows it first.
 - **Approval cards are single use.** "Allow all … in this chat" covers that one action type, in that
   chat only (history window only; the card beside the pointer offers just "Allow once" and "Don't

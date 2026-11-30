@@ -232,6 +232,9 @@ const PROTECTED_UNDER_HOME: &[&str] = &[
     "library/cookies",
     "library/messages",
     "library/mail",
+    // Apple Notes' own store: notes are read through the Notes tools (macapps/), under their rule.
+    "library/group containers/group.com.apple.notes",
+    "library/containers/com.apple.notes",
     "library/application support/com.apple.tcc",
     "library/application support/google/chrome",
     "library/application support/bravesoftware",

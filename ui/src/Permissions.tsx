@@ -17,7 +17,7 @@ const PROTECTED = [
   "Cloud, git and package-manager logins",
   "Keychains and password stores",
   "Browser profiles and cookies",
-  "Messages and Mail data",
+  "Messages, Mail and Notes data",
   ".env secret files",
   "Dune Bot's own settings and approvals",
 ];

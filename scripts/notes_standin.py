@@ -33,7 +33,9 @@ if op == "search":
     words = [w.lower() for w in req.get("words", [])]
     if "denied" in words:
         fail("Not authorized to send Apple events to Notes.", -1743)
+    # As Notes' search, then the script's rule: a locked note only by words in its title.
     hits = [n for n in NOTES if all(w in (n["title"] + "\n" + n["text"]).lower() for w in words)]
+    hits = [n for n in hits if not n["locked"] or all(w in n["title"].lower() for w in words)]
     hits.sort(key=lambda n: n["modified"], reverse=True)
     out = []
     for n in hits[: req.get("limit", 10)]:
