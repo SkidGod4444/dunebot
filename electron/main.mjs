@@ -345,7 +345,9 @@ function harden(win) {
 // Other systems, and snapshots: the page draws plain cards.
 const nodeRequire = createRequire(import.meta.url);
 const addon = (() => {
-  if (!isMac || snapshot) return null;
+  // Snapshots run without it (the same pictures everywhere), unless a check needs macOS's own
+  // permissions through it: DUNEBOT_SNAPSHOT_ADDON=1 (scripts/check_calendar.mjs).
+  if (!isMac || (snapshot && process.env.DUNEBOT_SNAPSHOT_ADDON !== "1")) return null;
   try {
     return nodeRequire(path.join(root, "native", "dunebot_native.node")); // notification permission, appearance
   } catch (e) {

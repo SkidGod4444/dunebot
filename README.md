@@ -398,6 +398,7 @@ python3 -I scripts/core_mail_turn.py core/target/debug/dunebot-core "$(mktemp -d
                                       # Notes and Mail with a stand-in osascript, made-up data (macOS, Linux)
 python3 -I scripts/core_calendar_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # Calendar and Reminders, the script playing the app (any system)
+node scripts/check_calendar.mjs [Dunebot.app]   # a real read through a built app (macOS): counts only
 ```
 
 Replies (no window, then in hidden windows with the test agent echoing attacks back):
