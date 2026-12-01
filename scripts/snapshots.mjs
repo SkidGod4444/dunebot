@@ -89,6 +89,13 @@ const SHOTS = [
   // Activity in plain words (a file change you allowed, a schedule and a bot added).
   ["activity", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "activity.js") }],
   ["permissions", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions.js") }],
+  // Cards for long text: a note of several lines, then one long line, each whole in the card's box (a
+  // stand-in osascript, a script with #!, so not on Windows).
+  ...(process.platform === "win32" ? [] : [["approval-long", "main", {
+    DUNEBOT_OSASCRIPT: path.join(root, "scripts", "osascript_standin.py"),
+    DUNEBOT_NOTES_LOG: path.join(os.tmpdir(), "dunebot-snap-notes.jsonl"),
+    DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "approval-long.js"),
+  }]]),
   // A Shortcuts run's card: its two-line input whole in the box, and no "for this chat" (a stand-in
   // shortcuts command, a script with #!, so not on Windows).
   ...(process.platform === "win32" ? [] : [["approval-shortcut", "main", {
@@ -357,6 +364,15 @@ for (const theme of ["light", "dark"])
         (mac ? /Apple's Dictation is also turned on/.test(res.warning ?? "") : res.warning === null);
       if (!ok) problems.push(`${name} ${theme}: the dictation key picker didn't pick Ctrl twice (${JSON.stringify(res)})`);
       else note += ` dictation key: ${res.buttons.join(" / ")}; picked ${res.picked}${mac ? "; Apple Dictation warning shown" : ""}`;
+    }
+    if (name === "approval-long") {
+      let res = null;
+      try {
+        res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
+      } catch {}
+      const ok = res?.lines?.box?.endsWith("\n\nShopping\n\nmilk\neggs\nbread") && res.lines.oneLine === 0 && res.one?.box?.endsWith(`\n\n${res.long}`) && res.one.oneLine === 0;
+      if (!ok) problems.push(`${name} ${theme}: long text should show whole in the card's box (${JSON.stringify(res)})`);
+      else note += " a note of several lines, then one long line: each whole in the box";
     }
     if (name === "approval-shortcut") {
       let res = null;
