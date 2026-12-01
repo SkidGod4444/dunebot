@@ -530,6 +530,7 @@ for (const theme of ["light", "dark"])
         res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
       } catch {}
       if (!res?.shown) why.push(`the card never showed the agent's last words, "About to crash." (${JSON.stringify(res)})`);
+      else if (!res.held) why.push(`the card didn't stay under the pointer, so the picture depends on when it's taken (${JSON.stringify(res)})`);
       if (missing.length) why.push(`${missing.length} of ${printed.length} printed lines not in the file, first: ${missing[0]}`);
       if (why.length) problems.push(`${name} ${theme}: ${why.join("; ")}`);
       else note += ` log file holds all ${printed.length} lines, the core's too`;
