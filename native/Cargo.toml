@@ -1,6 +1,6 @@
 [package]
 name = "dunebot-native"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Dunebot's addon. macOS: notification permission, window appearance, location, the mouse and keyboard (the glass comes from electron-liquid-glass). Windows and Linux: the mouse and keyboard, and location."
 

@@ -8,13 +8,14 @@ work on your computer, not in a cloud box, and the answer appears in a small car
 and is read aloud. Every action goes through one gate that asks you first when it's risky.
 
 **[Download the latest release](https://github.com/SkidGod4444/dunebot/releases/latest)** for macOS
-(Apple Silicon), Windows or Linux.
+(Apple Silicon or Intel), Windows or Linux.
 
 ## Install
 
 | System | Download | Install |
 |---|---|---|
 | macOS, Apple Silicon | `Dunebot-<version>-mac-arm64.zip` | Unzip, move `Dunebot.app` to Applications, open it. Signed and notarized by Apple. |
+| macOS, Intel | `Dunebot-<version>-mac-x64.zip` | The same; macOS 13 or later. |
 | Windows, x64 | `Dunebot-<version>-windows-x64.zip` | Unzip anywhere, run `Dunebot.exe`. It isn't code-signed yet: if SmartScreen warns, click **More info**, then **Run anyway**. |
 | Linux, x64 | `Dunebot-<version>-linux-x64.tar.gz` | `tar -xzf` it, then run `Dunebot-linux-x64/dunebot`. |
 
@@ -104,8 +105,8 @@ only), Ask, Always or Never.
 | Read a file, look inside a folder, search your past chats | **Always** |
 | Look at your screen | **Always** (macOS asks once for Screen Recording) |
 | Find where you are | **Always** (the system asks once: macOS Location Services, Windows' location setting, the Linux desktop's box) |
-| Click, scroll and drag on your screen | **Always** (macOS asks once for Accessibility; Linux: X11 only) |
-| Type and press keys | **Always** (the same Accessibility switch on macOS; Linux: X11 only) |
+| Click, scroll and drag on your screen | **Always** (macOS asks once for Accessibility; Linux: X11, or on Wayland through the desktop's box, asked once; tried on GNOME) |
+| Type and press keys | **Always** (the same Accessibility switch on macOS; Linux: X11, or Wayland as above) |
 
 What Auto counts as risky, and the limits nothing can lift, are under [Safety](#safety).
 
@@ -239,9 +240,10 @@ voice local even with keys saved.
   Shortcuts there use Ctrl, Alt, Shift and Win (an agent's "cmd" means Ctrl), pressed around the key
   as a hand does and always let go. Windows asks nothing, but it silently drops clicks and keys sent
   to an app run as administrator (Task Manager, installers, an admin terminal), so Dune Bot checks
-  first and says it can't rather than claiming it did. Linux needs an X11 desktop: Wayland (the default on recent Ubuntu and Fedora) doesn't
-  let apps move the pointer or type into other apps, so there Dune Bot says it can't and tells you
-  what to do instead (on Ubuntu, "Ubuntu on Xorg" at the login screen turns X11 on).
+  first and says it can't rather than claiming it did. On Wayland (the default on recent Ubuntu and Fedora) they go through the
+  desktop's remote-desktop box instead, asked once (`wayland/`; tried on GNOME). A desktop without
+  one doesn't let apps move the pointer or type into other apps, so there Dune Bot says it can't and
+  the agent tells you what to do instead.
 - `list_folder` counts a whole folder tree (`deep: true`: files, folders, sizes, the largest files)
   without asking, and agents are told to use it instead of a command.
 - Stop ends the running command, not just the agent's turn. Cards left open when Dune Bot quits come
