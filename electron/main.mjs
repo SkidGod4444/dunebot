@@ -1455,6 +1455,64 @@ async function locationForCore(requestId) {
   call("location.result", { requestId, ...answer }).catch((e) => log(`location: answer not taken: ${e.message}`));
 }
 
+// ---------- Apple Calendar and Reminders, for the core's calendar tools (core/src/macapps/calendar.rs) ----------
+// EventKit through the addon, asked here so macOS's permission belongs to Dune Bot. The core decides
+// what may be read or added (and asked the user); this asks macOS for access the first time (its
+// own box, up to 60 s for the user's click), then fetches or saves. The log gets the kind and how
+// many, never what an event or reminder says.
+async function calendarJob(m) {
+  if (!isMac || !addon?.calendarStatus) return { status: "unsupported" };
+  const kind = m.op === "reminders" || m.op === "create-reminder" ? "reminders" : "events";
+  const writing = m.op.startsWith("create-");
+  let s = addon.calendarStatus(kind);
+  if (s === "not-determined") {
+    addon.calendarRequest(kind);
+    const until = Date.now() + 60_000;
+    let answer = null;
+    while (!answer && Date.now() < until) {
+      await sleep(250);
+      answer = addon.calendarAnswer(kind);
+    }
+    if (!answer) return { status: "asking" };
+    log(`calendar: ${kind} access ${answer.startsWith("error") ? "failed" : answer}`);
+    s = addon.calendarStatus(kind);
+  }
+  // Adding needs only "write-only" (macOS 14 can grant just that); reading needs full access.
+  if (!(s === "full" || (writing && s === "write-only"))) return { status: s };
+  const text = (v) => (typeof v === "string" ? v : "");
+  let out;
+  switch (m.op) {
+    case "events":
+      out = await addon.calendarEvents(Number(m.fromMs), Number(m.toMs), Number(m.cap) || 500);
+      break;
+    case "reminders":
+      out = await addon.calendarReminders(m.done === true, Number(m.cap) || 500);
+      break;
+    case "create-event":
+      out = await addon.calendarCreateEvent(text(m.title), Number(m.startMs), Number(m.endMs), m.allDay === true, text(m.calendar), text(m.location), text(m.notes));
+      break;
+    case "create-reminder":
+      out = await addon.calendarCreateReminder(text(m.title), text(m.list), Array.isArray(m.due) ? m.due.map(Number) : [], text(m.notes));
+      break;
+    default:
+      return { status: "error", error: `no such calendar request: ${m.op}` };
+  }
+  const r = JSON.parse(out);
+  return r.error ? { status: "error", error: r.error } : { status: "ok", ...r };
+}
+
+async function calendarForCore(m) {
+  let answer;
+  try {
+    answer = await calendarJob(m);
+  } catch (err) {
+    answer = { status: "error", error: err.message };
+  }
+  const n = answer.events?.length ?? answer.reminders?.length;
+  log(`calendar: ${m.op} ${answer.status}${n !== undefined ? ` (${n})` : ""}`);
+  call("calendar.result", { requestId: m.requestId, ...answer }).catch((e) => log(`calendar: answer not taken: ${e.message}`));
+}
+
 // ---------- the mouse and keyboard, for the core's click, scroll, drag, type_text and press_keys ----------
 // Done here, not in the core, so the permission (macOS's Accessibility list) belongs to Dune Bot.
 // Never on Dune Bot's own windows, and never typing into Dune Bot: an agent must not answer its own
@@ -2109,6 +2167,9 @@ function onCoreEvent(m) {
       return;
     case "location.request":
       locationForCore(m.requestId);
+      return;
+    case "calendar.request":
+      calendarForCore(m);
       return;
     case "input.do":
       inputForCore(m);

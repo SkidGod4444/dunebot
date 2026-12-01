@@ -62,7 +62,15 @@ export const MAY: [string, string][] = [
   ["click", "Click"],
   ["type", "Type"],
   ["find-location", "Location"],
-  ...(MAC ? ([["notes-read", "Read notes"], ["mail-read", "Read Mail"], ["messages-read", "Read Messages"]] as [string, string][]) : []),
+  ...(MAC
+    ? ([
+        ["notes-read", "Read notes"],
+        ["mail-read", "Read Mail"],
+        ["messages-read", "Read Messages"],
+        ["apple-calendar-read", "Read Calendar"],
+        ["reminders-read", "Read Reminders"],
+      ] as [string, string][])
+    : []),
 ];
 export const MAY_ACCOUNTS: [string, string][] = [
   ["slack-write", "Slack"],
@@ -70,7 +78,14 @@ export const MAY_ACCOUNTS: [string, string][] = [
   ["notion-write", "Notion"],
   ["calendar-write", "Calendar"],
   ["x-post", "Post on X"],
-  ...(MAC ? ([["notes-write", "Create notes"], ["mail-draft", "Draft emails in Mail"]] as [string, string][]) : []),
+  ...(MAC
+    ? ([
+        ["notes-write", "Create notes"],
+        ["mail-draft", "Draft emails in Mail"],
+        ["apple-calendar-write", "Add events to Calendar"],
+        ["reminders-write", "Add reminders"],
+      ] as [string, string][])
+    : []),
 ];
 /** What a new bot starts with: everything on this computer but your Messages, and no changes in
  * your accounts (sending, posting, editing), so a bot never sends or posts until you switch that on
@@ -83,7 +98,8 @@ export const MAY_ALL: [string, string][] = [...MAY, ...MAY_ACCOUNTS];
 export function mayText(may: string[]) {
   const label = (k: string) => {
     const [key, l] = MAY_ALL.find(([x]) => x === k) ?? [k, k];
-    return MAY_ACCOUNTS.some(([x]) => x === key) && key !== "x-post" && key !== "notes-write" && key !== "mail-draft" ? `change ${l}` : l[0].toLowerCase() + l.slice(1);
+    const plain = ["x-post", "notes-write", "mail-draft", "apple-calendar-write", "reminders-write"];
+    return MAY_ACCOUNTS.some(([x]) => x === key) && !plain.includes(key) ? `change ${l}` : l[0].toLowerCase() + l.slice(1);
   };
   const yes = MAY_ALL.filter(([k]) => may.includes(k)).map(([k]) => k);
   const no = MAY_ALL.filter(([k]) => !may.includes(k)).map(([k]) => k);

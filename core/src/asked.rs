@@ -86,16 +86,20 @@ pub enum MacApp {
     Notes,
     Mail,
     Messages,
+    Calendar,
+    Reminders,
 }
 
 impl MacApp {
-    pub const ALL: [MacApp; 3] = [MacApp::Notes, MacApp::Mail, MacApp::Messages];
+    pub const ALL: [MacApp; 5] = [MacApp::Notes, MacApp::Mail, MacApp::Messages, MacApp::Calendar, MacApp::Reminders];
 
     pub fn label(self) -> &'static str {
         match self {
             MacApp::Notes => "Notes",
             MacApp::Mail => "Mail",
             MacApp::Messages => "Messages",
+            MacApp::Calendar => "Calendar",
+            MacApp::Reminders => "Reminders",
         }
     }
 
@@ -140,6 +144,13 @@ impl MacApp {
                     })
                     || words.windows(3).any(|p| MINE.contains(&p[0]) && p[1] == "text" && p[2] == "messages")
             }
+            // The same words as the Google Calendar connector's (the user's choice, 2026-12-01: "my
+            // calendar" reaches both, and the agent uses whichever the user has).
+            MacApp::Calendar => Source::Calendar.words().iter().any(|w| words.contains(w)),
+            // Reminders and to-dos, by name: "my reminders", "to-do list", "todos", "मेरे रिमाइंडर".
+            MacApp::Reminders => words.iter().any(|w| {
+                matches!(*w, "reminders" | "reminder" | "to-do" | "to-dos" | "todo" | "todos" | "रिमाइंडर" | "रिमाइंडर्स")
+            }),
         }
     }
 }
@@ -314,6 +325,14 @@ mod tests {
     #[test]
     fn names_mac_apps_in_the_users_words() {
         assert_eq!(named_apps("what's in my notes about the trip"), vec![MacApp::Notes]);
+        // Calendar: the connector's words, so "my calendar" reads Apple Calendar and Google's both.
+        assert_eq!(named_apps("what's on my calendar tomorrow"), vec![MacApp::Calendar]);
+        assert_eq!(named("what's on my calendar tomorrow"), vec![Source::Calendar]);
+        assert_eq!(named_apps("any meetings this afternoon?"), vec![MacApp::Calendar]);
+        assert_eq!(named_apps("मेरा कैलेंडर देखो"), vec![MacApp::Calendar]);
+        assert_eq!(named_apps("what's on my to-do list"), vec![MacApp::Reminders]);
+        assert_eq!(named_apps("check my reminders and my calendar"), vec![MacApp::Calendar, MacApp::Reminders]);
+        assert!(named_apps("remind me to call mom at 5").is_empty());
         assert_eq!(named_apps("find the lease in Apple Notes"), vec![MacApp::Notes]);
         assert_eq!(named_apps("check notes for the wifi password"), vec![MacApp::Notes]);
         assert_eq!(named_apps("open my note about the trip"), vec![MacApp::Notes]);
@@ -325,7 +344,8 @@ mod tests {
         assert!(named_apps("please note the time").is_empty());
         assert!(named_apps("note that it's late").is_empty());
         assert!(named_apps("write the release notes for v2").is_empty());
-        assert!(named_apps("take notes in the meeting").is_empty());
+        // "Meeting" is a calendar word (the Google Calendar connector's too): Calendar, not Notes.
+        assert_eq!(named_apps("take notes in the meeting"), vec![MacApp::Calendar]);
         assert!(named_apps("make a note of this").is_empty());
         // Accounts and apps are separate: naming Notes names no account.
         assert!(named("check my notes").is_empty());

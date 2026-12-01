@@ -36,10 +36,18 @@ pub enum Action {
     MailDraft,
     /// Reading the user's Messages (macapps/messages.rs; needs Full Disk Access). Off until turned on.
     MessagesRead,
+    /// Reading the user's Apple Calendar (macapps/calendar.rs; macOS asks once for Calendar access).
+    AppleCalendarRead,
+    /// Adding an event to Apple Calendar. Never changing or deleting one, never inviting anyone.
+    AppleCalendarWrite,
+    /// Reading the user's Apple Reminders (macOS asks once for Reminders access).
+    RemindersRead,
+    /// Adding a reminder. Never changing, completing or deleting one.
+    RemindersWrite,
 }
 
 impl Action {
-    pub const ALL: [Action; 20] = [
+    pub const ALL: [Action; 24] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -60,6 +68,10 @@ impl Action {
         Action::MailRead,
         Action::MailDraft,
         Action::MessagesRead,
+        Action::AppleCalendarRead,
+        Action::AppleCalendarWrite,
+        Action::RemindersRead,
+        Action::RemindersWrite,
     ];
 
     pub fn key(self) -> &'static str {
@@ -84,6 +96,10 @@ impl Action {
             Action::MailRead => "mail-read",
             Action::MailDraft => "mail-draft",
             Action::MessagesRead => "messages-read",
+            Action::AppleCalendarRead => "apple-calendar-read",
+            Action::AppleCalendarWrite => "apple-calendar-write",
+            Action::RemindersRead => "reminders-read",
+            Action::RemindersWrite => "reminders-write",
         }
     }
 
@@ -109,6 +125,10 @@ impl Action {
             Action::MailRead => "Read your Mail",
             Action::MailDraft => "Draft emails in Mail",
             Action::MessagesRead => "Read your Messages",
+            Action::AppleCalendarRead => "Read your Calendar",
+            Action::AppleCalendarWrite => "Add events to Calendar",
+            Action::RemindersRead => "Read your Reminders",
+            Action::RemindersWrite => "Add reminders",
         }
     }
 
@@ -131,8 +151,8 @@ impl Action {
             // Anything sent or changed in an account asks first (connectors/).
             Action::SlackWrite | Action::GmailWrite | Action::NotionWrite | Action::CalendarWrite | Action::XPost => Mode::Ask,
             // Notes are read like an account: only when the user names them in the chat (asked.rs).
-            Action::NotesRead | Action::MailRead => Mode::Always,
-            Action::NotesWrite | Action::MailDraft => Mode::Ask,
+            Action::NotesRead | Action::MailRead | Action::AppleCalendarRead | Action::RemindersRead => Mode::Always,
+            Action::NotesWrite | Action::MailDraft | Action::AppleCalendarWrite | Action::RemindersWrite => Mode::Ask,
             // The user chose opt-in (2026-11-30, "users may decide to enable or disable"): texts hold
             // one-time codes and bank alerts, and reading them needs Full Disk Access.
             Action::MessagesRead => Mode::Never,
@@ -142,12 +162,34 @@ impl Action {
     /// A change in one of the user's accounts (sending, posting, editing in Slack, Gmail, Notion,
     /// Calendar, X) or Mac apps (Notes). A new bot starts without these (team.rs save).
     pub fn is_account_change(self) -> bool {
-        matches!(self, Action::SlackWrite | Action::GmailWrite | Action::NotionWrite | Action::CalendarWrite | Action::XPost | Action::NotesWrite | Action::MailDraft)
+        matches!(
+            self,
+            Action::SlackWrite
+                | Action::GmailWrite
+                | Action::NotionWrite
+                | Action::CalendarWrite
+                | Action::XPost
+                | Action::NotesWrite
+                | Action::MailDraft
+                | Action::AppleCalendarWrite
+                | Action::RemindersWrite
+        )
     }
 
     /// Only on macOS (the Mac's own apps): the Permissions page hides it elsewhere.
     pub fn mac_only(self) -> bool {
-        matches!(self, Action::NotesRead | Action::NotesWrite | Action::MailRead | Action::MailDraft | Action::MessagesRead)
+        matches!(
+            self,
+            Action::NotesRead
+                | Action::NotesWrite
+                | Action::MailRead
+                | Action::MailDraft
+                | Action::MessagesRead
+                | Action::AppleCalendarRead
+                | Action::AppleCalendarWrite
+                | Action::RemindersRead
+                | Action::RemindersWrite
+        )
     }
 
     /// What a new bot starts without: changes in the user's accounts, and their Messages.
@@ -258,6 +300,11 @@ const PROTECTED_UNDER_HOME: &[&str] = &[
     // Apple Notes' own store: notes are read through the Notes tools (macapps/), under their rule.
     "library/group containers/group.com.apple.notes",
     "library/containers/com.apple.notes",
+    // Calendar's and Reminders' stores: read through their tools (macapps/calendar.rs), under their rule.
+    "library/calendars",
+    "library/reminders",
+    "library/group containers/group.com.apple.calendar",
+    "library/group containers/group.com.apple.reminders",
     // iPhone and iPad backups (their messages, photos and more).
     "library/application support/mobilesync",
     "library/application support/com.apple.tcc",

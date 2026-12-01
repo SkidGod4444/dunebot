@@ -17,7 +17,7 @@ const PROTECTED = [
   "Cloud, git and package-manager logins",
   "Keychains and password stores",
   "Browser profiles and cookies",
-  "Messages, Mail and Notes data",
+  "Messages, Mail, Notes, Calendar and Reminders data",
   "iPhone backups",
   "With Full Disk Access: every app's data (Safari, WhatsApp, Telegram…)",
   ".env secret files",
@@ -83,6 +83,22 @@ export function Permissions() {
                 Open Full Disk Access
               </button>
             </p>
+          )}
+          {r.action === "apple-calendar-read" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">
+              Apple Calendar, every calendar it shows (iCloud, Google, work), only when you ask about your calendar, meetings or schedule in a chat ("what's on my calendar tomorrow?"). Never in scheduled chats, never for another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Dune Bot use Calendar.
+            </p>
+          )}
+          {r.action === "apple-calendar-write" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">New events only, shown whole on a card first. Dune Bot never invites anyone, and never changes or deletes an event.</p>
+          )}
+          {r.action === "reminders-read" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">
+              Apple Reminders, only when you ask about your reminders or to-dos in a chat ("what's on my to-do list?"). Never in scheduled chats, never for another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Dune Bot use Reminders.
+            </p>
+          )}
+          {r.action === "reminders-write" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">New reminders only, shown on a card first; one with a time alerts you then. Dune Bot never changes, completes or deletes a reminder.</p>
           )}
           {r.action === "mail-draft" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">Drafts only, shown whole on a card first, then left in Mail's Drafts for you to send. Dune Bot never sends, deletes or moves mail.</p>

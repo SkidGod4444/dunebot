@@ -114,8 +114,8 @@ const SHOTS = [
 const problems = [];
 // The New bot editor's chips, a Mac's page (the Mac's own apps: reading in the first group, changes
 // with the accounts); other systems' pages have 10 and 5.
-const BOT_PILLS_MAC = "13,7";
-const MAC_ONLY = ["notes-read", "notes-write", "mail-read", "mail-draft", "messages-read"];
+const BOT_PILLS_MAC = "15,9";
+const MAC_ONLY = ["notes-read", "notes-write", "mail-read", "mail-draft", "messages-read", "apple-calendar-read", "apple-calendar-write", "reminders-read", "reminders-write"];
 // The core's default for a new bot, as the page sees it: a Mac drawing another system's page has a
 // core that offers the Mac's apps, which that page doesn't show.
 const botCore = (res) => (res.coreDefault ?? []).filter((k) => res.platform === "darwin" || !MAC_ONLY.includes(k));
