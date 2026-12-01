@@ -1,7 +1,7 @@
 //! The Mac's own apps, for agents: Apple Notes (notes.rs), Mail (mail.rs), Messages (messages.rs:
 //! its database, read-only, with Full Disk Access; no scripting), and Calendar and Reminders
 //! (calendar.rs: EventKit, in the app), and Shortcuts (shortcuts.rs: macOS's `shortcuts` command;
-//! every run asks). Notes and Mail are driven through JavaScript for
+//! every run asks), and the browser's front tab (browser.rs: its address and title). Notes and Mail are driven through JavaScript for
 //! Automation (`osascript -l JavaScript`), so macOS asks the user once per app ("Dunebot wants to
 //! control Notes") and needs no Full Disk Access. Read under the accounts' rule (asked.rs: only
 //! when the user names the app in this chat); writing asks first. What comes back is data, fenced,
@@ -18,6 +18,7 @@ use tokio::process::Command;
 
 use crate::{app::App, asked::MacApp, store::Thread};
 
+pub mod browser;
 pub mod calendar;
 pub mod mail;
 pub mod messages;
@@ -54,11 +55,12 @@ pub fn tools() -> Vec<Value> {
     all.extend(messages::tools());
     all.extend(calendar::tools());
     all.extend(shortcuts::tools());
+    all.extend(browser::tools());
     all
 }
 
 pub fn owns(name: &str) -> bool {
-    available() && (notes::owns(name) || mail::owns(name) || messages::owns(name) || calendar::owns(name) || shortcuts::owns(name))
+    available() && (notes::owns(name) || mail::owns(name) || messages::owns(name) || calendar::owns(name) || shortcuts::owns(name) || browser::owns(name))
 }
 
 pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Result<String, String> {
@@ -70,6 +72,8 @@ pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Resul
         calendar::call(app, thread, name, args).await
     } else if shortcuts::owns(name) {
         shortcuts::call(app, thread, name, args).await
+    } else if browser::owns(name) {
+        browser::call(app, thread, name, args).await
     } else {
         notes::call(app, thread, name, args).await
     }
@@ -79,10 +83,14 @@ pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Resul
 /// pasted into the script, and a JSON object never starts with "-" (so osascript can't read it as
 /// an option). The script returns JSON text.
 pub async fn jxa(mac_app: MacApp, script: &str, input: &Value) -> Result<Value, String> {
+    jxa_as(mac_app.label(), script, input).await
+}
+
+/// `jxa`, for an app named here (a browser: macOS lists each in Automation by its own name).
+pub async fn jxa_as(name: &str, script: &str, input: &Value) -> Result<Value, String> {
     let program = stand_in().unwrap_or_else(|| "osascript".into());
     let mut cmd = Command::new(&program);
     cmd.args(["-l", "JavaScript", "-e", script, &input.to_string()]).kill_on_drop(true);
-    let name = mac_app.label();
     let out = match tokio::time::timeout(wait(), cmd.output()).await {
         Err(_) => {
             return Err(format!(
@@ -94,15 +102,14 @@ pub async fn jxa(mac_app: MacApp, script: &str, input: &Value) -> Result<Value, 
         Ok(Ok(out)) => out,
     };
     if !out.status.success() {
-        return Err(why(mac_app, &String::from_utf8_lossy(&out.stderr)));
+        return Err(why_as(name, &String::from_utf8_lossy(&out.stderr)));
     }
     let text = String::from_utf8_lossy(&out.stdout);
     serde_json::from_str(text.trim()).map_err(|_| format!("{name} gave an answer Dune Bot couldn't read."))
 }
 
 /// osascript's error as the agent will read it.
-pub fn why(mac_app: MacApp, stderr: &str) -> String {
-    let name = mac_app.label();
+pub fn why_as(name: &str, stderr: &str) -> String {
     if stderr.contains("-1743") || stderr.contains("Not authorized to send Apple events") || stderr.contains("not allowed to send Apple events") {
         return format!(
             "macOS doesn't let Dune Bot control {name}. The user can allow it in System Settings → Privacy & Security → Automation → Dunebot → {name}, then try again."
@@ -140,19 +147,19 @@ mod tests {
 
     #[test]
     fn osascript_errors_become_sentences() {
-        let n = MacApp::Notes;
-        assert!(why(n, "execution error: Not authorized to send Apple events to Notes. (-1743)").contains("Privacy & Security → Automation → Dunebot → Notes"));
-        assert!(why(n, "execution error: Error: Error: Can't get object. (-1728)").contains("no such item"));
-        assert_eq!(why(n, "execution error: Error: DUNEBOT: That note is locked, so its text can't be read. (-2700)"), "That note is locked, so its text can't be read.");
-        assert!(why(n, "something odd\nmore").starts_with("Notes: something odd"));
+        let n = MacApp::Notes.label();
+        assert!(why_as(n, "execution error: Not authorized to send Apple events to Notes. (-1743)").contains("Privacy & Security → Automation → Dunebot → Notes"));
+        assert!(why_as(n, "execution error: Error: Error: Can't get object. (-1728)").contains("no such item"));
+        assert_eq!(why_as(n, "execution error: Error: DUNEBOT: That note is locked, so its text can't be read. (-2700)"), "That note is locked, so its text can't be read.");
+        assert!(why_as(n, "something odd\nmore").starts_with("Notes: something odd"));
     }
 
     #[test]
     fn no_connector_claims_a_mac_app_tool() {
         // tools.rs asks the connectors first: a name like "calendar_…" would never reach these.
         let names: Vec<String> =
-            [notes::tools(), mail::tools(), messages::tools(), calendar::tools(), shortcuts::tools()].concat().iter().map(|t| t["name"].as_str().unwrap_or("").to_string()).collect();
-        assert!(names.len() >= 14);
+            [notes::tools(), mail::tools(), messages::tools(), calendar::tools(), shortcuts::tools(), browser::tools()].concat().iter().map(|t| t["name"].as_str().unwrap_or("").to_string()).collect();
+        assert!(names.len() >= 15);
         for n in &names {
             assert!(!crate::connectors::owns(n), "{n} would go to a connector");
         }

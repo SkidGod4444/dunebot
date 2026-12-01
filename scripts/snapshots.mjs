@@ -121,8 +121,8 @@ const SHOTS = [
 const problems = [];
 // The New bot editor's chips, a Mac's page (the Mac's own apps: reading in the first group, changes
 // with the accounts); other systems' pages have 10 and 5.
-const BOT_PILLS_MAC = "17,9";
-const MAC_ONLY = ["notes-read", "notes-write", "mail-read", "mail-draft", "messages-read", "apple-calendar-read", "apple-calendar-write", "reminders-read", "reminders-write", "shortcuts-read", "shortcuts-run"];
+const BOT_PILLS_MAC = "18,9";
+const MAC_ONLY = ["notes-read", "notes-write", "mail-read", "mail-draft", "messages-read", "apple-calendar-read", "apple-calendar-write", "reminders-read", "reminders-write", "shortcuts-read", "shortcuts-run", "browser-read"];
 // The core's default for a new bot, as the page sees it: a Mac drawing another system's page has a
 // core that offers the Mac's apps, which that page doesn't show.
 const botCore = (res) => (res.coreDefault ?? []).filter((k) => res.platform === "darwin" || !MAC_ONLY.includes(k));
@@ -376,9 +376,9 @@ for (const theme of ["light", "dark"])
         res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
       } catch {}
       const mac = res?.platform === "darwin";
-      const rows = ["notesRead", "notesWrite", "mailRead", "mailDraft", "messagesRead", "messagesExplained", "calendarRead", "calendarWrite", "remindersRead", "remindersWrite", "shortcutsRead", "shortcutsRun"];
-      if (!res || rows.some((k) => res[k] !== mac)) problems.push(`${name} ${theme}: the Mac apps' rows (Notes, Mail, Messages, Calendar, Reminders, Shortcuts) should be ${mac ? "shown" : "hidden"} (${JSON.stringify(res)})`);
-      else note += mac ? " Notes, Mail, Messages, Calendar, Reminders and Shortcuts rows shown" : " no Mac app rows";
+      const rows = ["notesRead", "notesWrite", "mailRead", "mailDraft", "messagesRead", "messagesExplained", "calendarRead", "calendarWrite", "remindersRead", "remindersWrite", "shortcutsRead", "shortcutsRun", "browserRead"];
+      if (!res || rows.some((k) => res[k] !== mac)) problems.push(`${name} ${theme}: the Mac apps' rows (Notes, Mail, Messages, Calendar, Reminders, Shortcuts, browser) should be ${mac ? "shown" : "hidden"} (${JSON.stringify(res)})`);
+      else note += mac ? " Notes, Mail, Messages, Calendar, Reminders, Shortcuts and browser rows shown" : " no Mac app rows";
     }
     if (name === "settings-updates") {
       // The switch saves "off" and "on"; a newer version shows with a link to the releases page; and

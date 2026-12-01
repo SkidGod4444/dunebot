@@ -226,6 +226,16 @@ voice local even with keys saved.
   "for this chat"; schedules and new bots can't run one. The card names the shortcut and its folder
   and shows its whole input; what it gives back is fenced as data, and a run is stopped after
   2 minutes. The card guards Dune Bot's own tool: clicks and commands can still open Shortcuts.
+- **Your browser's front tab** (macOS: `read_browser_tab`, `core/src/macapps/browser.rs`): its
+  address and title in Safari, Chrome or Brave, through each browser's own scripting (macOS asks
+  once per browser). Only once you point at it in the chat: "this", "current" or "my" with page,
+  tab or site ("summarise this page"), or the browser named ("in Safari"); a bare "page" or "link"
+  doesn't count. It reads the browser named, else the one in front (asking from the bar gives the
+  keyboard back to it), else the only one open; with two open it asks. Never the page's text
+  (Chrome and Brave would need "Allow JavaScript from Apple Events", which Dune Bot never turns
+  on), never an incognito window in Chrome or Brave, never a browser that isn't open. Safari
+  doesn't say whether a window is private, so a private Safari window's address and title can be
+  read. An address can hold a sign-in token, so it goes only to the agent: never the activity log.
 - **Finding where you are** (`find_location`) asks the system: macOS Location Services, Windows'
   location service, and on Linux the desktop's Location portal (GeoClue; on GNOME, Settings ›
   Privacy › Location Services must be on). Without GPS the place comes from the Wi-Fi networks
@@ -409,6 +419,8 @@ python3 -I scripts/core_mail_turn.py core/target/debug/dunebot-core "$(mktemp -d
 python3 -I scripts/core_calendar_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # Calendar and Reminders, the script playing the app (any system)
 python3 -I scripts/core_shortcuts_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+python3 -I scripts/core_browser_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+                                      # the browser tab, the stand-in osascript playing three browsers
                                       # Shortcuts with a stand-in shortcuts command (macOS, Linux)
 node scripts/check_shortcuts.mjs [Dunebot.app]  # one real run of your own "Dune Bot test" shortcut (macOS)
 node scripts/check_calendar.mjs [Dunebot.app]   # a real read through a built app (macOS): counts only

@@ -48,10 +48,12 @@ pub enum Action {
     ShortcutsRead,
     /// Running one of them. Asks every time (`once_only`): Dune Bot can't see what a shortcut does.
     ShortcutsRun,
+    /// The address and title of the front tab in the user's browser (macapps/browser.rs).
+    BrowserRead,
 }
 
 impl Action {
-    pub const ALL: [Action; 26] = [
+    pub const ALL: [Action; 27] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -78,6 +80,7 @@ impl Action {
         Action::RemindersWrite,
         Action::ShortcutsRead,
         Action::ShortcutsRun,
+        Action::BrowserRead,
     ];
 
     pub fn key(self) -> &'static str {
@@ -108,6 +111,7 @@ impl Action {
             Action::RemindersWrite => "reminders-write",
             Action::ShortcutsRead => "shortcuts-read",
             Action::ShortcutsRun => "shortcuts-run",
+            Action::BrowserRead => "browser-read",
         }
     }
 
@@ -139,6 +143,7 @@ impl Action {
             Action::RemindersWrite => "Add reminders",
             Action::ShortcutsRead => "See your Shortcuts",
             Action::ShortcutsRun => "Run your Shortcuts",
+            Action::BrowserRead => "Read your browser's front tab",
         }
     }
 
@@ -161,7 +166,7 @@ impl Action {
             // Anything sent or changed in an account asks first (connectors/).
             Action::SlackWrite | Action::GmailWrite | Action::NotionWrite | Action::CalendarWrite | Action::XPost => Mode::Ask,
             // Notes are read like an account: only when the user names them in the chat (asked.rs).
-            Action::NotesRead | Action::MailRead | Action::AppleCalendarRead | Action::RemindersRead | Action::ShortcutsRead => Mode::Always,
+            Action::NotesRead | Action::MailRead | Action::AppleCalendarRead | Action::RemindersRead | Action::ShortcutsRead | Action::BrowserRead => Mode::Always,
             // Every run asks (once_only): the user's choice, 2026-12-01.
             Action::ShortcutsRun => Mode::Ask,
             Action::NotesWrite | Action::MailDraft | Action::AppleCalendarWrite | Action::RemindersWrite => Mode::Ask,
@@ -203,6 +208,7 @@ impl Action {
                 | Action::RemindersWrite
                 | Action::ShortcutsRead
                 | Action::ShortcutsRun
+                | Action::BrowserRead
         )
     }
 

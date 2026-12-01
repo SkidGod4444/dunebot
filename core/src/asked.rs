@@ -89,10 +89,12 @@ pub enum MacApp {
     Calendar,
     Reminders,
     Shortcuts,
+    /// The front tab of the user's browser (macapps/browser.rs).
+    Browser,
 }
 
 impl MacApp {
-    pub const ALL: [MacApp; 6] = [MacApp::Notes, MacApp::Mail, MacApp::Messages, MacApp::Calendar, MacApp::Reminders, MacApp::Shortcuts];
+    pub const ALL: [MacApp; 7] = [MacApp::Notes, MacApp::Mail, MacApp::Messages, MacApp::Calendar, MacApp::Reminders, MacApp::Shortcuts, MacApp::Browser];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -102,6 +104,7 @@ impl MacApp {
             MacApp::Calendar => "Calendar",
             MacApp::Reminders => "Reminders",
             MacApp::Shortcuts => "Shortcuts",
+            MacApp::Browser => "browser tab",
         }
     }
 
@@ -159,6 +162,21 @@ impl MacApp {
             MacApp::Shortcuts => {
                 const SHORTCUT: &[&str] = &["shortcut", "shortcuts", "शॉर्टकट", "शॉर्टकट्स"];
                 words.iter().enumerate().any(|(i, w)| SHORTCUT.contains(w) && !(i > 0 && matches!(words[i - 1], "keyboard" | "key")))
+            }
+            // The page the user is on, pointed at (the user's choice, 2026-12-02): "this page", "this
+            // site", "my current tab", "this web page", "इस पेज"; or the browser named: "in Safari",
+            // "my Chrome tab", "my browser". Not a bare "page" or "link" ("page 3 of the PDF", "send me
+            // a link"), nor "be brave".
+            MacApp::Browser => {
+                const THIS: &[&str] = &["this", "current", "my", "इस", "ये", "यह", "मेरा", "मेरे", "मेरी"];
+                const PAGE: &[&str] = &["page", "tab", "tabs", "site", "webpage", "website", "पेज", "टैब", "साइट", "वेबसाइट"];
+                const BROWSERS: &[&str] = &["safari", "chrome", "brave"];
+                words.windows(2).any(|p| {
+                    (THIS.contains(&p[0]) && PAGE.contains(&p[1]))
+                        || (matches!(p[0], "in" | "my" | "from" | "on") && BROWSERS.contains(&p[1]))
+                        || (BROWSERS.contains(&p[0]) && matches!(p[1], "tab" | "tabs" | "page" | "window"))
+                        || (matches!(p[0], "my" | "this") && p[1] == "browser")
+                }) || words.windows(3).any(|p| THIS.contains(&p[0]) && p[1] == "web" && matches!(p[2], "page" | "site"))
             }
         }
     }
@@ -365,6 +383,12 @@ mod tests {
         assert_eq!(named_apps("run my Lights off shortcut"), vec![MacApp::Shortcuts]);
         assert_eq!(named_apps("मेरा फोकस शॉर्टकट चलाओ"), vec![MacApp::Shortcuts]);
         assert!(named_apps("what's the keyboard shortcut for undo?").is_empty());
+        for said in ["summarise this page", "what's this site?", "my current tab", "what's open in Safari?", "this web page", "इस पेज का सार बताओ"] {
+            assert_eq!(named_apps(said), vec![MacApp::Browser], "{said}");
+        }
+        for said in ["page 3 of the PDF", "send me a link", "be brave", "open the browser settings"] {
+            assert!(!named_apps(said).contains(&MacApp::Browser), "{said}");
+        }
         assert!(named_apps("remind me to call mom at 5").is_empty());
         assert_eq!(named_apps("find the lease in Apple Notes"), vec![MacApp::Notes]);
         assert_eq!(named_apps("check notes for the wifi password"), vec![MacApp::Notes]);

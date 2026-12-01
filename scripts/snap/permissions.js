@@ -23,5 +23,6 @@
     remindersWrite: rows.includes("Add reminders"),
     shortcutsRead: rows.includes("See your Shortcuts"),
     shortcutsRun: rows.includes("Run your Shortcuts"),
+    browserRead: rows.includes("Read your browser's front tab"),
   };
 })();

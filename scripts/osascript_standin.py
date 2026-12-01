@@ -42,6 +42,23 @@ MAIL = {
 }
 
 op = req.get("op")
+# The browser (macapps/browser.rs): DUNEBOT_STANDIN_BROWSER names a JSON file the test rewrites between
+# turns: {"running": ["safari", …], "front": "chrome" | null, "pages": {"safari": {"title", "url"} |
+# {"private": true} | {"none": true}}, "denied": "safari"} (macOS refusing Dune Bot control of it).
+if op in ("browser-which", "browser-page"):
+    state = json.load(open(os.environ["DUNEBOT_STANDIN_BROWSER"], encoding="utf-8"))
+    if op == "browser-which":
+        print(json.dumps({"running": state.get("running", []), "front": state.get("front")}))
+        sys.exit(0)
+    k = req.get("browser")
+    if k not in ("safari", "chrome", "brave"):
+        fail("DUNEBOT: Dune Bot reads only Safari, Chrome and Brave.", -2700)
+    if k not in state.get("running", []):
+        fail("DUNEBOT: That browser isn't open, and Dune Bot doesn't open it.", -2700)
+    if state.get("denied") == k:
+        fail("Not authorized to send Apple events to the browser.", -1743)
+    print(json.dumps(state.get("pages", {}).get(k, {"none": True})))
+    sys.exit(0)
 # DUNEBOT_STANDIN_MAIL_CLOSED: Mail was closed and is slow to load (the core's wait is shortened);
 # opened on the first request, still loading on the next.
 closed = bool(os.environ.get("DUNEBOT_STANDIN_MAIL_CLOSED"))
