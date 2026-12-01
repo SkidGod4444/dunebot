@@ -6,6 +6,8 @@
 (async () => {
   const call = window.dunebot.call;
   const TITLE = "Dune Bot test (delete me)";
+  // check_calendar.mjs --add=event: the event alone (set in the copy it runs).
+  const ONLY = null;
   const mask = (s) => String(s ?? "").replace(/[^\s@()"]+@[^\s@()"]+/g, "<email>");
   const t = await call("threads.create", { agent: "echo", cwd: "~" });
   const cards = [];
@@ -43,14 +45,14 @@
     ["event back", `evts ${JSON.stringify({ from: day(2), to: day(3), query: "Dune Bot test (delete me)" })}`],
     ["reminder back", `rems ${JSON.stringify({ query: "Dune Bot test (delete me)" })}`],
   ];
-  for (const [step, text] of texts) {
+  for (const [step, text] of texts.filter(([s]) => !ONLY || s === "named" || s.startsWith(ONLY))) {
     const done = ended();
     await call("threads.send", { id: t.id, text });
     const status = await done;
     const tool = (await call("threads.get", { id: t.id })).messages.filter((m) => m.role === "tool").at(-1);
     const out = String(tool?.meta?.output ?? "");
-    // Reads: only the lines about the test items (the query found nothing else, or they're dropped).
-    const lines = step.endsWith("back") ? out.split("\n").filter((l) => l.includes(TITLE)) : [out.slice(0, 300)];
+    // Reads: only the test items' own lines ("- …"; the query found nothing else, or they're dropped).
+    const lines = step.endsWith("back") ? out.split("\n").filter((l) => l.startsWith("- ") && l.includes(TITLE)) : [out.slice(0, 300)];
     steps.push({ step, status, result: step === "named" ? null : tool?.meta?.status, lines: lines.map(mask) });
   }
   offCards();

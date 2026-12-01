@@ -374,7 +374,10 @@ fn new_event(start: &str, end: &str) -> Result<NewEvent, String> {
             }
             let (a, b) = (midnight(first)?, midnight(last)?);
             let when = if last == first { format!("{}, all day", long_day(a)) } else { format!("{} to {}, all day", long_day(a), long_day(b)) };
-            Ok(NewEvent { start_ms: a.timestamp_millis(), end_ms: b.timestamp_millis(), all_day: true, when })
+            // EventKit ends an all-day event at the last second of its last day (a real save ending
+            // at the next midnight read back a day short, 2026-12-01).
+            let end = midnight(last + Duration::days(1))? - Duration::seconds(1);
+            Ok(NewEvent { start_ms: a.timestamp_millis(), end_ms: end.timestamp_millis(), all_day: true, when })
         }
         When::At(t) => {
             let a = local(t)?;
@@ -578,9 +581,13 @@ mod tests {
         assert!(!e.all_day && e.end_ms - e.start_ms == 3_600_000, "{e:?}");
         assert!(e.when.starts_with("Thursday 3 December 2026, 15:00–16:00 (UTC"), "{}", e.when);
         let d = new_event("2026-12-03", "").unwrap();
-        assert!(d.all_day && d.start_ms == d.end_ms && d.when == "Thursday 3 December 2026, all day", "{d:?}");
+        assert!(d.all_day && d.end_ms - d.start_ms == 86_399_000 && d.when == "Thursday 3 December 2026, all day", "{d:?}");
         let two = new_event("2026-12-03", "2026-12-04").unwrap();
-        assert!(two.when.contains(" to Friday 4 December 2026, all day"), "{}", two.when);
+        assert!(two.when.contains(" to Friday 4 December 2026, all day") && two.end_ms - two.start_ms == 2 * 86_400_000 - 1000, "{}", two.when);
+        // As it reads back: the two days.
+        let now = Local.with_ymd_and_hms(2026, 12, 1, 9, 0, 0).unwrap();
+        let e = json!({ "title": "Offsite", "start": two.start_ms as f64, "end": two.end_ms as f64, "allDay": true, "calendar": "Work" });
+        assert_eq!(event_lines(&e, now), "\n- Thu 3 Dec – Fri 4 Dec (all day): Offsite (calendar: Work)");
         assert!(new_event("2026-12-03T15:00", "2026-12-03T14:00").unwrap_err().contains("after the start"));
         assert!(new_event("2026-12-03", "2026-12-03T14:00").is_err());
         assert!(new_event("2026-12-03T15:00", "2026-12-30T15:00").unwrap_err().contains("14 days"));

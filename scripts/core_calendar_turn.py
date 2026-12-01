@@ -187,7 +187,7 @@ check("allowed: saved for an hour, nobody invited", status == "done" and req.get
       and "Added \"Lunch with Asha\" to the calendar Work (iCloud)" in out and "No one was invited" in out, f"{status} {req} {out[:160]!r}")
 tool, status, out = c.send(chat, cmd("newevt", title="Offsite", start="2026-12-07", end="2026-12-08", calendar="work"))
 req = saved() or {}
-check("an all-day event: its first and last days", status == "done" and req.get("allDay") is True and req.get("startMs") == ms(2026, 12, 7) and req.get("endMs") == ms(2026, 12, 8)
+check("an all-day event: its first day, and the last second of its last day", status == "done" and req.get("allDay") is True and req.get("startMs") == ms(2026, 12, 7) and req.get("endMs") == ms(2026, 12, 9) - 1000
       and req.get("calendar") == "Work" and c.shown and "Monday 7 December 2026 to Tuesday 8 December 2026, all day" in c.shown[0], f"{req} {c.shown}")
 for name, says in [("Holidays", "is read-only"), ("Gym", "no calendar named \"Gym\""), ("shared", "More than one calendar is named \"shared\" (in iCloud, Exchange)")]:
     tool, status, out = c.send(chat, cmd("newevt", title="Party", start="2026-12-24T19:00", calendar=name))
