@@ -212,7 +212,9 @@ voice local even with keys saved.
   app, so each occurrence of a repeating event comes back on its own, from every calendar Calendar
   shows (iCloud, Google, work). Read under the same rule as Notes: the calendar words that open a
   Google Calendar connector ("my calendar", "meetings", "agenda") open Apple Calendar too, and
-  "reminders" or "to-do" open Reminders. A new event or reminder shows whole on a card first; an
+  "reminders" or "to-do" open Reminders. Unlike the others, a schedule you set up may read them when
+  its own text names them ("every morning: what's on my calendar today?"); that doesn't carry over
+  to the chat afterwards, and schedules still never read mail, notes, messages or connected accounts. A new event or reminder shows whole on a card first; an
   event never invites anyone, and a reminder with a time alerts you then. Dune Bot never changes,
   completes or deletes either. macOS asks once for each (Privacy & Security › Calendars, Reminders).
   The activity log keeps the dates and words asked for and each addition's card, never what was read.

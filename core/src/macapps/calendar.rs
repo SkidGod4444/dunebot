@@ -38,7 +38,7 @@ pub fn tools() -> Vec<Value> {
     vec![
         json!({
             "name": EVENTS,
-            "description": format!("The events in the user's Apple Calendar (on this Mac: every calendar it shows) from one date or time to another, soonest first; each occurrence of a repeating event on its own. Only when the user asked about their calendar, meetings or schedule in this conversation (\"what's on my calendar tomorrow?\"); otherwise it's refused and you say how to ask. Its answer starts with the date and time now: work out \"today\", \"tomorrow\" and \"next week\" from that. Returns each event's time, title, calendar, place, notes and whether it repeats, and the calendars there are. {BOTH_CALENDARS}"),
+            "description": format!("The events in the user's Apple Calendar (on this Mac: every calendar it shows) from one date or time to another, soonest first; each occurrence of a repeating event on its own. Only when the user asked about their calendar, meetings or schedule in this conversation (\"what's on my calendar tomorrow?\"), or a schedule they set up names it; otherwise it's refused and you say how to ask. Its answer starts with the date and time now: work out \"today\", \"tomorrow\" and \"next week\" from that. Returns each event's time, title, calendar, place, notes and whether it repeats, and the calendars there are. {BOTH_CALENDARS}"),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -67,7 +67,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": REMINDERS,
-            "description": "The user's Apple Reminders (on this Mac): those not done yet, due soonest first (no due date last); or, with completed, those done in the last 30 days. Only when the user asked about their reminders or to-dos in this conversation (\"what's on my to-do list?\"); otherwise it's refused and you say how to ask. Its answer starts with the date and time now. Returns each reminder's title, list, due date, priority and notes, and the lists there are.",
+            "description": "The user's Apple Reminders (on this Mac): those not done yet, due soonest first (no due date last); or, with completed, those done in the last 30 days. Only when the user asked about their reminders or to-dos in this conversation (\"what's on my to-do list?\"), or a schedule they set up names them; otherwise it's refused and you say how to ask. Its answer starts with the date and time now. Returns each reminder's title, list, due date, priority and notes, and the lists there are.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

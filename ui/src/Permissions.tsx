@@ -86,7 +86,7 @@ export function Permissions() {
           )}
           {r.action === "apple-calendar-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              Apple Calendar, every calendar it shows (iCloud, Google, work), only when you ask about your calendar, meetings or schedule in a chat ("what's on my calendar tomorrow?"). Never in scheduled chats, never for another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Dune Bot use Calendar.
+              Apple Calendar, every calendar it shows (iCloud, Google, work), only when you ask about your calendar, meetings or schedule in a chat ("what's on my calendar tomorrow?"), or a schedule you set up names it ("every morning: what's on my calendar today?"). Never for another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Dune Bot use Calendar.
             </p>
           )}
           {r.action === "apple-calendar-write" && r.mode !== "never" && (
@@ -94,7 +94,7 @@ export function Permissions() {
           )}
           {r.action === "reminders-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              Apple Reminders, only when you ask about your reminders or to-dos in a chat ("what's on my to-do list?"). Never in scheduled chats, never for another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Dune Bot use Reminders.
+              Apple Reminders, only when you ask about your reminders or to-dos in a chat ("what's on my to-do list?"), or a schedule you set up names them. Never for another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Dune Bot use Reminders.
             </p>
           )}
           {r.action === "reminders-write" && r.mode !== "never" && (
