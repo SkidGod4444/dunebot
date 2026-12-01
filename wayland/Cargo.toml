@@ -1,6 +1,6 @@
 [package]
 name = "dunebot-wayland"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Dune Bot's hand and eyes on a Wayland desktop (GNOME): the desktop's remote-control permission (one box, remembered), the screen from its video stream, clicks and keys through libei. Linux only; a separate program so the app and its addon never need these libraries."
 
