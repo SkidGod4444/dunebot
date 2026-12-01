@@ -410,6 +410,7 @@ python3 -I scripts/core_calendar_turn.py core/target/debug/dunebot-core "$(mktem
                                       # Calendar and Reminders, the script playing the app (any system)
 python3 -I scripts/core_shortcuts_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # Shortcuts with a stand-in shortcuts command (macOS, Linux)
+node scripts/check_shortcuts.mjs [Dunebot.app]  # one real run of your own "Dune Bot test" shortcut (macOS)
 node scripts/check_calendar.mjs [Dunebot.app]   # a real read through a built app (macOS): counts only
 ```
 
