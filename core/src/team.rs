@@ -117,6 +117,10 @@ fn doing(a: Action) -> &'static str {
         Action::MailRead => "read Mail",
         Action::MailDraft => "draft emails in Mail",
         Action::MessagesRead => "read Messages",
+        Action::AppleCalendarRead => "read Apple Calendar",
+        Action::AppleCalendarWrite => "add events to Apple Calendar",
+        Action::RemindersRead => "read Reminders",
+        Action::RemindersWrite => "add reminders",
     }
 }
 
@@ -139,6 +143,10 @@ fn action_of(tool: &str) -> Option<Action> {
         "search_mail" | "read_mail" => Action::MailRead,
         "draft_mail" => Action::MailDraft,
         "search_messages" | "read_messages" | "messages_status" => Action::MessagesRead,
+        "apple_calendar_events" => Action::AppleCalendarRead,
+        "apple_calendar_add_event" => Action::AppleCalendarWrite,
+        "list_reminders" => Action::RemindersRead,
+        "create_reminder" => Action::RemindersWrite,
         _ => return None,
     })
 }
@@ -1023,7 +1031,7 @@ mod tests {
         assert!(theirs.contains("doesn't let you create or change files; look inside folders;") && theirs.contains("; find where the computer is;"), "{theirs}");
         // Notes only where its tools exist (macOS).
         if crate::macapps::available() {
-            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; draft emails in Mail; or read Messages:"), "{theirs}");
+            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; draft emails in Mail; read Messages; read Apple Calendar; add events to Apple Calendar; read Reminders; or add reminders:"), "{theirs}");
         } else {
             assert!(theirs.contains("; or post on X:") && !theirs.contains("notes:"), "{theirs}");
         }

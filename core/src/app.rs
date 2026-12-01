@@ -100,6 +100,8 @@ pub struct App {
     /// Pictures of the screen asked of the app (Electron takes them), by request id.
     captures: Mutex<HashMap<String, oneshot::Sender<Result<Value, String>>>>,
     locations: Mutex<HashMap<String, oneshot::Sender<Value>>>,
+    /// Apple Calendar and Reminders requests the app is answering (macapps/calendar.rs).
+    calendars: Mutex<HashMap<String, oneshot::Sender<Value>>>,
     /// Clicks asked of the app (it holds macOS's Accessibility permission), by request id.
     inputs: Mutex<HashMap<String, oneshot::Sender<Result<String, String>>>>,
     /// Each chat's latest picture of the screen: where it lies on the screen, so a click can be given
@@ -145,6 +147,7 @@ impl App {
             fixes_sent: Mutex::new(HashMap::new()),
             captures: Mutex::new(HashMap::new()),
             locations: Mutex::new(HashMap::new()),
+            calendars: Mutex::new(HashMap::new()),
             inputs: Mutex::new(HashMap::new()),
             shots: Mutex::new(HashMap::new()),
             connectors: Default::default(),
@@ -183,6 +186,32 @@ impl App {
     pub fn location_result(&self, p: &Value) -> anyhow::Result<Value> {
         let id = p.get("requestId").and_then(Value::as_str).unwrap_or("");
         let tx = self.locations.lock().unwrap().remove(id).ok_or_else(|| anyhow!("no such location request"))?;
+        let _ = tx.send(p.clone());
+        Ok(json!({ "ok": true }))
+    }
+
+    /// Asks the app to fetch from or save to Apple Calendar or Reminders (EventKit, in the app, which
+    /// holds macOS's permission). `req` has `op` and its fields. The app may first wait for macOS's
+    /// own "allow access?" box (up to 60 s), so this waits longer. The answer has `status`: "ok",
+    /// "denied", "restricted", "write-only", "asking", "unsupported" or "error".
+    pub async fn calendar(&self, mut req: Value) -> Result<Value, String> {
+        let id = new_id();
+        let (tx, rx) = oneshot::channel();
+        self.calendars.lock().unwrap().insert(id.clone(), tx);
+        req["requestId"] = json!(id);
+        self.out.event("calendar.request", req);
+        let answer = tokio::time::timeout(std::time::Duration::from_secs(90), rx).await;
+        self.calendars.lock().unwrap().remove(&id);
+        match answer {
+            Ok(Ok(v)) => Ok(v),
+            _ => Err("The app didn't answer for Calendar in 90 s.".into()),
+        }
+    }
+
+    /// The app's answer to `calendar.request`. Single use; an unknown id is refused.
+    pub fn calendar_result(&self, p: &Value) -> anyhow::Result<Value> {
+        let id = p.get("requestId").and_then(Value::as_str).unwrap_or("");
+        let tx = self.calendars.lock().unwrap().remove(id).ok_or_else(|| anyhow!("no such calendar request"))?;
         let _ = tx.send(p.clone());
         Ok(json!({ "ok": true }))
     }

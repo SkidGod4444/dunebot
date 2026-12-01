@@ -21,6 +21,9 @@
 //!   Each is one step, so the app checks what's under the pointer between them.
 //! - `keyText` / `keyCode` / `frontmostPid`: the core's typing and shortcuts, one key event at a
 //!   time (the app paces them and checks which app has the keyboard before each).
+//! - `calendarStatus` / `calendarRequest` / `calendarAnswer` / `calendarList` / `calendarEvents` / `calendarReminders`
+//!   / `calendarCreateEvent` / `calendarCreateReminder`: Apple Calendar and Reminders through EventKit,
+//!   for the core's calendar tools (see `mod calendar`).
 //! - `frontWindowOwner`: which process owns the frontmost window at a point (so a click never lands
 //!   on Dune Bot itself, while one of its windows behind another app's doesn't count).
 
@@ -2105,4 +2108,136 @@ pub extern "C" fn dunebot_native_pad() -> usize {
         fn getppid() -> i32;
     }
     getppid as *const () as usize
+}
+
+// ---------- Apple Calendar and Reminders (EventKit), for the core's calendar tools ----------
+
+#[cfg(target_os = "macos")]
+mod calendar;
+
+#[cfg(not(target_os = "macos"))]
+fn not_here() -> String {
+    "{\"error\":\"Apple Calendar is only on macOS\"}".into()
+}
+
+/// "not-determined" | "restricted" | "denied" | "full" | "write-only" for "events" or "reminders";
+/// "unsupported" off macOS.
+#[napi]
+pub fn calendar_status(kind: String) -> napi::Result<String> {
+    #[cfg(target_os = "macos")]
+    {
+        calendar::status(&kind).map_err(napi::Error::from_reason)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = kind;
+        Ok("unsupported".into())
+    }
+}
+
+/// Shows macOS's "allow access?" box (only the first time); `calendarAnswer` gives the result.
+#[napi]
+pub fn calendar_request(kind: String) -> napi::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        calendar::request(&kind).map_err(napi::Error::from_reason)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = kind;
+        Ok(())
+    }
+}
+
+/// The access request's answer ("granted", "declined", "error: …"), once.
+#[napi]
+pub fn calendar_answer(kind: String) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        calendar::answer(&kind)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = kind;
+        None
+    }
+}
+
+/// One EventKit job, run on a worker thread; resolves JSON text.
+pub enum CalendarJob {
+    List { reminders: bool },
+    Events { from: f64, to: f64, cap: u32 },
+    Reminders { done: bool, cap: u32 },
+    CreateEvent { title: String, start: f64, end: f64, all_day: bool, calendar: String, location: String, notes: String },
+    CreateReminder { title: String, list: String, due: Vec<i64>, notes: String },
+}
+
+pub struct CalendarTask(Option<CalendarJob>);
+
+impl napi::Task for CalendarTask {
+    type Output = String;
+    type JsValue = String;
+
+    fn compute(&mut self) -> napi::Result<String> {
+        let Some(job) = self.0.take() else { return Ok("{\"error\":\"already run\"}".into()) };
+        #[cfg(target_os = "macos")]
+        {
+            Ok(match job {
+                CalendarJob::List { reminders } => calendar::list(reminders),
+                CalendarJob::Events { from, to, cap } => calendar::events(from, to, cap),
+                CalendarJob::Reminders { done, cap } => calendar::reminders(done, cap),
+                CalendarJob::CreateEvent { title, start, end, all_day, calendar: cal, location, notes } => {
+                    calendar::create_event(&title, start, end, all_day, &cal, &location, &notes)
+                }
+                CalendarJob::CreateReminder { title, list, due, notes } => calendar::create_reminder(&title, &list, &due, &notes),
+            })
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = job;
+            Ok(not_here())
+        }
+    }
+
+    fn resolve(&mut self, _env: napi::Env, output: String) -> napi::Result<String> {
+        Ok(output)
+    }
+}
+
+/// The calendars (or, `reminders`, the reminder lists), the default one marked.
+#[napi]
+pub fn calendar_list(reminders: bool) -> napi::bindgen_prelude::AsyncTask<CalendarTask> {
+    napi::bindgen_prelude::AsyncTask::new(CalendarTask(Some(CalendarJob::List { reminders })))
+}
+
+/// Events from `fromMs` to `toMs`, soonest first, at most `cap`, and the calendars there are.
+#[napi]
+pub fn calendar_events(from_ms: f64, to_ms: f64, cap: u32) -> napi::bindgen_prelude::AsyncTask<CalendarTask> {
+    napi::bindgen_prelude::AsyncTask::new(CalendarTask(Some(CalendarJob::Events { from: from_ms, to: to_ms, cap })))
+}
+
+/// Reminders not done (or, `done`, finished in the last 30 days), at most `cap`, and the lists.
+#[napi]
+pub fn calendar_reminders(done: bool, cap: u32) -> napi::bindgen_prelude::AsyncTask<CalendarTask> {
+    napi::bindgen_prelude::AsyncTask::new(CalendarTask(Some(CalendarJob::Reminders { done, cap })))
+}
+
+/// Saves a new event (no invitations). `calendar`: a calendar's exact title, or "" for the default.
+#[napi]
+pub fn calendar_create_event(
+    title: String,
+    start_ms: f64,
+    end_ms: f64,
+    all_day: bool,
+    calendar: String,
+    location: String,
+    notes: String,
+) -> napi::bindgen_prelude::AsyncTask<CalendarTask> {
+    napi::bindgen_prelude::AsyncTask::new(CalendarTask(Some(CalendarJob::CreateEvent { title, start: start_ms, end: end_ms, all_day, calendar, location, notes })))
+}
+
+/// Saves a new reminder. `due`: [] or [y, m, d] or [y, m, d, hour, minute] (local).
+#[napi]
+pub fn calendar_create_reminder(title: String, list: String, due: Vec<i64>, notes: String) -> napi::bindgen_prelude::AsyncTask<CalendarTask> {
+    napi::bindgen_prelude::AsyncTask::new(CalendarTask(Some(CalendarJob::CreateReminder { title, list, due, notes })))
 }

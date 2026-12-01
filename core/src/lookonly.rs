@@ -1181,12 +1181,15 @@ mod tests {
             assert_eq!(run(c).err().map(|a| a.category), Some("private"), "{c}");
         }
         crate::policy::pretend_full_disk(Some(false));
-        for c in ["cat ~/Library/Containers/com.example.Writer/Data/Documents/draft.txt", "ls ~/Library/Calendars", "cat ~/Library/Safari/History.db"] {
+        for c in ["cat ~/Library/Containers/com.example.Writer/Data/Documents/draft.txt", "cat ~/Library/Safari/History.db"] {
             assert!(run(c).is_ok(), "without the grant, as before: {c}");
         }
-        // Always, grant or not: Messages, Mail, Notes' store, iPhone backups, the privacy database.
+        // Always, grant or not: Messages, Mail, Notes', Calendar's and Reminders' stores, iPhone backups,
+        // the privacy database.
         for c in [
             "cat ~/Library/Messages/chat.db",
+            "ls ~/Library/Calendars",
+            "ls ~/Library/Group\\ Containers/group.com.apple.reminders",
             "ls ~/Library/Mail",
             "ls ~/Library/Containers/com.apple.Notes",
             "ls ~/Library/Application\\ Support/MobileSync/Backup",

@@ -114,11 +114,13 @@ const wanted = process.env.DUNEBOT_SIGN_IDENTITY ?? gitSetting("dunebot.signIden
 const identity = isMac && wanted && wanted !== "-" ? wanted : undefined;
 const notaryProfile = process.env.DUNEBOT_NOTARY_PROFILE;
 if (notaryProfile && !identity) throw new Error("package: DUNEBOT_NOTARY_PROFILE needs DUNEBOT_SIGN_IDENTITY (a Developer ID certificate)");
+const CALENDARS_WHY = "Dunebot reads your calendar only when you ask about it in a chat, and adds an event only after you allow it on its card.";
+const REMINDERS_WHY = "Dunebot reads your reminders only when you ask about them in a chat, and adds one only after you allow it on its card.";
 const allow = (...keys) => keys.map((k) => `com.apple.security.${k}`);
 const ENTITLEMENTS = {
   // The app: V8 needs JIT; it asks for the microphone and, for find_location, the location. macOS
   // asks it, as the responsible app, whether Dune Bot may control Notes (core/src/macapps).
-  app: allow("cs.allow-jit", "device.audio-input", "personal-information.location", "automation.apple-events"),
+  app: allow("cs.allow-jit", "device.audio-input", "personal-information.location", "personal-information.calendars", "automation.apple-events"),
   // The core records from the microphone itself, and runs osascript for the Notes tools.
   core: allow("device.audio-input", "automation.apple-events"),
   // codemax is a Bun build: its runtime needs these to start under the hardened runtime.
@@ -153,6 +155,12 @@ const [appDir] = await packager({
     NSLocationUsageDescription: "Dunebot finds where you are only when you ask something that depends on it, like the weather.",
     // The reason in macOS's "Dunebot wants to control …" box, one for every app (core/src/macapps:
     // Notes); without it the request fails.
+    // Apple Calendar and Reminders (EventKit, through the addon): macOS 14 asks with the full-access
+    // keys, macOS 13 with the older ones.
+    NSCalendarsFullAccessUsageDescription: CALENDARS_WHY,
+    NSCalendarsUsageDescription: CALENDARS_WHY,
+    NSRemindersFullAccessUsageDescription: REMINDERS_WHY,
+    NSRemindersUsageDescription: REMINDERS_WHY,
     NSAppleEventsUsageDescription: "Dunebot reads from an app like Notes only when you ask about it in a chat, and adds anything to it only after you allow it on its card.",
   },
   ...(identity

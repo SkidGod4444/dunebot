@@ -1,6 +1,6 @@
 // The Permissions page: commands on Auto (the default), with what Auto means under them. Apple
-// Notes', Mail's and Messages' rows only on a Mac (core/src/macapps); Messages' explains itself and
-// its Full Disk Access while off.
+// Notes', Mail's, Messages', Calendar's and Reminders' rows only on a Mac (core/src/macapps);
+// Messages' explains itself and its Full Disk Access while off.
 (async () => {
   const dm = window.__dm;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -17,5 +17,9 @@
     mailDraft: rows.includes("Draft emails in Mail"),
     messagesRead: rows.includes("Read your Messages"),
     messagesExplained: [...document.querySelectorAll("button")].some((b) => b.textContent === "Open Full Disk Access"),
+    calendarRead: rows.includes("Read your Apple Calendar"),
+    calendarWrite: rows.includes("Add events to Apple Calendar"),
+    remindersRead: rows.includes("Read your Reminders"),
+    remindersWrite: rows.includes("Add reminders"),
   };
 })();

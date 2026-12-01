@@ -37,6 +37,10 @@ function ensureDevApp() {
   set("NSMicrophoneUsageDescription", "string", "Dunebot listens only while you hold ⌥⌘ or its mic button.");
   set("NSLocationWhenInUseUsageDescription", "string", "Dunebot finds where you are only when you ask something that depends on it, like the weather.");
   set("NSLocationUsageDescription", "string", "Dunebot finds where you are only when you ask something that depends on it, like the weather.");
+  set("NSCalendarsFullAccessUsageDescription", "string", "Dunebot reads your calendar only when you ask about it in a chat, and adds an event only after you allow it on its card.");
+  set("NSCalendarsUsageDescription", "string", "Dunebot reads your calendar only when you ask about it in a chat, and adds an event only after you allow it on its card.");
+  set("NSRemindersFullAccessUsageDescription", "string", "Dunebot reads your reminders only when you ask about them in a chat, and adds one only after you allow it on its card.");
+  set("NSRemindersUsageDescription", "string", "Dunebot reads your reminders only when you ask about them in a chat, and adds one only after you allow it on its card.");
   execFileSync("codesign", ["--force", "--deep", "--sign", "-", DEV_APP], { stdio: "ignore" });
   // Register the new bundle id with Launch Services.
   const lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";

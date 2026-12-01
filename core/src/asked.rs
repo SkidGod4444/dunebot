@@ -86,16 +86,20 @@ pub enum MacApp {
     Notes,
     Mail,
     Messages,
+    Calendar,
+    Reminders,
 }
 
 impl MacApp {
-    pub const ALL: [MacApp; 3] = [MacApp::Notes, MacApp::Mail, MacApp::Messages];
+    pub const ALL: [MacApp; 5] = [MacApp::Notes, MacApp::Mail, MacApp::Messages, MacApp::Calendar, MacApp::Reminders];
 
     pub fn label(self) -> &'static str {
         match self {
             MacApp::Notes => "Notes",
             MacApp::Mail => "Mail",
             MacApp::Messages => "Messages",
+            MacApp::Calendar => "Calendar",
+            MacApp::Reminders => "Reminders",
         }
     }
 
@@ -140,6 +144,13 @@ impl MacApp {
                     })
                     || words.windows(3).any(|p| MINE.contains(&p[0]) && p[1] == "text" && p[2] == "messages")
             }
+            // The same words as the Google Calendar connector's (the user's choice, 2026-12-01: "my
+            // calendar" reaches both, and the agent uses whichever the user has).
+            MacApp::Calendar => Source::Calendar.words().iter().any(|w| words.contains(w)),
+            // Reminders and to-dos, by name: "my reminders", "to-do list", "todos", "मेरे रिमाइंडर".
+            MacApp::Reminders => words.iter().any(|w| {
+                matches!(*w, "reminders" | "reminder" | "to-do" | "to-dos" | "todo" | "todos" | "रिमाइंडर" | "रिमाइंडर्स")
+            }),
         }
     }
 }
@@ -191,6 +202,9 @@ struct Asked {
     named: Vec<Source>,
     /// And every Mac app (Notes).
     apps: Vec<MacApp>,
+    /// What the running schedule's own text names, of the apps a schedule may read (Calendar,
+    /// Reminders: `SCHEDULE_MAY_READ`). Only for that scheduled turn: never the user's naming.
+    schedule_apps: Vec<MacApp>,
     /// When the user last said something in this chat.
     said: Option<Instant>,
 }
@@ -206,8 +220,9 @@ pub fn begin(thread_id: &str, origin: Origin, text: &str) {
 
 fn begin_at(thread_id: &str, origin: Origin, text: &str, now: Instant) {
     let mut turns = TURNS.lock().unwrap_or_else(|e| e.into_inner());
-    let chat = turns.entry(thread_id.to_string()).or_insert(Asked { origin, named: Vec::new(), apps: Vec::new(), said: None });
+    let chat = turns.entry(thread_id.to_string()).or_insert(Asked { origin, named: Vec::new(), apps: Vec::new(), schedule_apps: Vec::new(), said: None });
     chat.origin = origin;
+    chat.schedule_apps = if origin == Origin::Schedule { named_apps(text).into_iter().filter(|a| SCHEDULE_MAY_READ.contains(a)).collect() } else { Vec::new() };
     if matches!(origin, Origin::User | Origin::Phone) {
         // Back after a long quiet: a new conversation, so nothing named before counts.
         if chat.said.is_some_and(|t| now.saturating_duration_since(t) > QUIET) {
@@ -246,8 +261,25 @@ pub fn may_read(thread_id: &str, source: Source, phone_reads: bool) -> Result<()
     decide(thread_id, source.label(), |t| t.named.contains(&source), phone_reads)
 }
 
-/// `may_read` for one of the user's Mac apps (Notes): the same rule.
+/// What a schedule's own text may open: the user's choice (2026-12-01), so a "morning agenda" they
+/// set up can read their Calendar and Reminders. Schedules are made only on Dune Bot's own page, so
+/// their text is the user's. Mail, Notes, Messages and the connected accounts stay closed to them.
+const SCHEDULE_MAY_READ: [MacApp; 2] = [MacApp::Calendar, MacApp::Reminders];
+
+/// `may_read` for one of the user's Mac apps (Notes): the same rule, except that a schedule whose
+/// own text names Calendar or Reminders may read it.
 pub fn may_read_app(thread_id: &str, app: MacApp, phone_reads: bool) -> Result<(), String> {
+    let schedule = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).filter(|t| t.origin == Origin::Schedule).map(|t| t.schedule_apps.contains(&app));
+    match schedule {
+        Some(true) => return Ok(()),
+        Some(false) if SCHEDULE_MAY_READ.contains(&app) => {
+            return Err(format!(
+                "A schedule reads your {} only when its own text names it (\"every morning: what's on my calendar today?\"), and this one's doesn't. The user can change the schedule's text.",
+                app.label()
+            ))
+        }
+        _ => {}
+    }
     // Never from the phone, whatever its switch: one-time codes and bank alerts come by text, and a
     // phone turn's answer goes out through Telegram.
     let origin = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).map(|t| t.origin);
@@ -314,6 +346,14 @@ mod tests {
     #[test]
     fn names_mac_apps_in_the_users_words() {
         assert_eq!(named_apps("what's in my notes about the trip"), vec![MacApp::Notes]);
+        // Calendar: the connector's words, so "my calendar" reads Apple Calendar and Google's both.
+        assert_eq!(named_apps("what's on my calendar tomorrow"), vec![MacApp::Calendar]);
+        assert_eq!(named("what's on my calendar tomorrow"), vec![Source::Calendar]);
+        assert_eq!(named_apps("any meetings this afternoon?"), vec![MacApp::Calendar]);
+        assert_eq!(named_apps("मेरा कैलेंडर देखो"), vec![MacApp::Calendar]);
+        assert_eq!(named_apps("what's on my to-do list"), vec![MacApp::Reminders]);
+        assert_eq!(named_apps("check my reminders and my calendar"), vec![MacApp::Calendar, MacApp::Reminders]);
+        assert!(named_apps("remind me to call mom at 5").is_empty());
         assert_eq!(named_apps("find the lease in Apple Notes"), vec![MacApp::Notes]);
         assert_eq!(named_apps("check notes for the wifi password"), vec![MacApp::Notes]);
         assert_eq!(named_apps("open my note about the trip"), vec![MacApp::Notes]);
@@ -325,7 +365,8 @@ mod tests {
         assert!(named_apps("please note the time").is_empty());
         assert!(named_apps("note that it's late").is_empty());
         assert!(named_apps("write the release notes for v2").is_empty());
-        assert!(named_apps("take notes in the meeting").is_empty());
+        // "Meeting" is a calendar word (the Google Calendar connector's too): Calendar, not Notes.
+        assert_eq!(named_apps("take notes in the meeting"), vec![MacApp::Calendar]);
         assert!(named_apps("make a note of this").is_empty());
         // Accounts and apps are separate: naming Notes names no account.
         assert!(named("check my notes").is_empty());
@@ -421,6 +462,28 @@ mod tests {
         begin("t-mixed", Origin::User, "go on");
         assert!(may_read("t-mixed", Source::Notion, false).is_ok());
         assert!(may_read("t-mixed", Source::Gmail, false).is_err());
+    }
+
+    #[test]
+    fn a_schedule_naming_calendar_or_reminders_reads_them_only() {
+        begin("t-agenda", Origin::Schedule, "every morning: what's on my calendar today, and my reminders?");
+        assert!(may_read_app("t-agenda", MacApp::Calendar, false).is_ok());
+        assert!(may_read_app("t-agenda", MacApp::Reminders, false).is_ok());
+        // Not the connected accounts, nor the other apps, even named.
+        assert!(may_read("t-agenda", Source::Calendar, true).unwrap_err().contains("schedule"));
+        begin("t-agenda2", Origin::Schedule, "summarise my notes and my email, and my calendar");
+        assert!(may_read_app("t-agenda2", MacApp::Notes, false).unwrap_err().contains("schedule"));
+        assert!(may_read_app("t-agenda2", MacApp::Mail, false).unwrap_err().contains("schedule"));
+        assert!(may_read_app("t-agenda2", MacApp::Calendar, false).is_ok());
+        // A schedule that doesn't name it doesn't read it.
+        begin("t-other", Origin::Schedule, "summarise the news");
+        assert!(may_read_app("t-other", MacApp::Calendar, false).unwrap_err().contains("only when its own text names it"));
+        // The schedule's naming isn't the user's: their next turn in that chat must name it itself.
+        begin("t-agenda", Origin::User, "thanks, go on");
+        assert!(may_read_app("t-agenda", MacApp::Calendar, false).unwrap_err().contains("hasn't asked"));
+        // Nor does a bot's.
+        begin("t-bot2", Origin::Bot, "check my calendar");
+        assert!(may_read_app("t-bot2", MacApp::Calendar, false).unwrap_err().contains("Another bot"));
     }
 
     #[test]

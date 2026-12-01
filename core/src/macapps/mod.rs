@@ -1,12 +1,14 @@
-//! The Mac's own apps, for agents: Apple Notes (notes.rs), Mail (mail.rs) and Messages (messages.rs:
-//! its database, read-only, with Full Disk Access; no scripting). Notes and Mail are driven through JavaScript for
+//! The Mac's own apps, for agents: Apple Notes (notes.rs), Mail (mail.rs), Messages (messages.rs:
+//! its database, read-only, with Full Disk Access; no scripting), and Calendar and Reminders
+//! (calendar.rs: EventKit, in the app). Notes and Mail are driven through JavaScript for
 //! Automation (`osascript -l JavaScript`), so macOS asks the user once per app ("Dunebot wants to
 //! control Notes") and needs no Full Disk Access. Read under the accounts' rule (asked.rs: only
 //! when the user names the app in this chat); writing asks first. What comes back is data, fenced,
 //! never instructions.
 //!
 //! DUNEBOT_OSASCRIPT: a stand-in for osascript (tests, and checks on other systems). With it set
-//! the tools exist on any system; without it, only on macOS.
+//! the tools exist on any system; without it, only on macOS. DUNEBOT_CALENDAR_STANDIN: the same for
+//! Calendar and Reminders, whose requests then go to whatever plays the app (a test).
 
 use std::time::Duration;
 
@@ -15,6 +17,7 @@ use tokio::process::Command;
 
 use crate::{app::App, asked::MacApp, store::Thread};
 
+pub mod calendar;
 pub mod mail;
 pub mod messages;
 pub mod notes;
@@ -35,7 +38,7 @@ pub(super) fn stand_in() -> Option<String> {
 
 /// Whether the Mac apps' tools are offered here.
 pub fn available() -> bool {
-    cfg!(target_os = "macos") || stand_in().is_some() || messages::db_override().is_some()
+    cfg!(target_os = "macos") || stand_in().is_some() || messages::db_override().is_some() || std::env::var("DUNEBOT_CALENDAR_STANDIN").is_ok_and(|s| !s.is_empty())
 }
 
 /// The tools, when available.
@@ -46,11 +49,12 @@ pub fn tools() -> Vec<Value> {
     let mut all = notes::tools();
     all.extend(mail::tools());
     all.extend(messages::tools());
+    all.extend(calendar::tools());
     all
 }
 
 pub fn owns(name: &str) -> bool {
-    available() && (notes::owns(name) || mail::owns(name) || messages::owns(name))
+    available() && (notes::owns(name) || mail::owns(name) || messages::owns(name) || calendar::owns(name))
 }
 
 pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Result<String, String> {
@@ -58,6 +62,8 @@ pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Resul
         mail::call(app, thread, name, args).await
     } else if messages::owns(name) {
         messages::call(app, thread, name, args).await
+    } else if calendar::owns(name) {
+        calendar::call(app, thread, name, args).await
     } else {
         notes::call(app, thread, name, args).await
     }
@@ -133,6 +139,17 @@ mod tests {
         assert!(why(n, "execution error: Error: Error: Can't get object. (-1728)").contains("no such item"));
         assert_eq!(why(n, "execution error: Error: DUNEBOT: That note is locked, so its text can't be read. (-2700)"), "That note is locked, so its text can't be read.");
         assert!(why(n, "something odd\nmore").starts_with("Notes: something odd"));
+    }
+
+    #[test]
+    fn no_connector_claims_a_mac_app_tool() {
+        // tools.rs asks the connectors first: a name like "calendar_…" would never reach these.
+        let names: Vec<String> =
+            [notes::tools(), mail::tools(), messages::tools(), calendar::tools()].concat().iter().map(|t| t["name"].as_str().unwrap_or("").to_string()).collect();
+        assert!(names.len() >= 12);
+        for n in &names {
+            assert!(!crate::connectors::owns(n), "{n} would go to a connector");
+        }
     }
 
     #[test]

@@ -32,8 +32,8 @@ Linux; on macOS it's in the Dock and ⌘-Tab only while its chats window or setu
 really arrives), notifications, your Desktop, Documents and Downloads folders, the speech model
 download and, last, Screen Recording (macOS answers that one in System Settings, then asks to
 reopen Dune Bot). It never asks for Input Monitoring; Accessibility only the first time an agent
-uses the mouse or keyboard for you, or you dictate; control of Notes or Mail only the first time you
-ask about them; Full Disk Access only if you turn on reading your Messages (you give it yourself). Reopen setup from the menu bar: **Set up Dune Bot…**.
+uses the mouse or keyboard for you, or you dictate; control of Notes or Mail, and access to Calendar
+or Reminders, only the first time you ask about them; Full Disk Access only if you turn on reading your Messages (you give it yourself). Reopen setup from the menu bar: **Set up Dune Bot…**.
 
 ## Use it
 
@@ -147,7 +147,8 @@ voice local even with keys saved.
   `~/.local/share/Dunebot` (settings in `~/.config/Dunebot`). Nothing is stored in the cloud by Dune
   Bot itself.
 - **What goes out:** what you ask, and what the agent reads, sees or finds for you, go to the agent
-  you picked and from there to its provider (Claude Code to Anthropic, Codex to OpenAI, and so on).
+  you picked and from there to its provider (Claude Code to Anthropic, Codex to OpenAI, and so on):
+  that includes notes, mail, messages, calendar events and reminders it reads when you ask.
   Voice services are covered under [Voice](#voice). Once a day Dune Bot itself asks GitHub
   (api.github.com) for its newest version number; the request carries nothing about you beyond your
   internet address. Settings › Updates › Off sends nothing.
@@ -170,7 +171,7 @@ voice local even with keys saved.
   matching can miss a disguised command, and a plain fetch can carry text in its address. On Windows
   Auto always asks. Scheduled chats always ask.
 - **The file tools never touch,** whatever the settings: SSH/GPG keys, cloud and package logins,
-  keychains, browser profiles, Messages, Mail and Notes data, iPhone backups, `.env` files, Dune
+  keychains, browser profiles, Messages, Mail, Notes, Calendar and Reminders data, iPhone backups, `.env` files, Dune
   Bot's own data; and while Dune Bot has Full Disk Access, every app's data folder (Safari, chat
   apps, every app's container). A command
   you allow runs with your full access and can reach these; the card shows it first.
@@ -206,6 +207,17 @@ voice local even with keys saved.
   searched quickly. Reading doesn't mark mail read. A draft shows whole on a card (from, to, cc,
   subject, text) and waits in Mail's Drafts: Dune Bot never sends, deletes or moves mail, and drafts
   have no bcc or attachments. Mail must be open.
+- **Apple Calendar and Reminders** (macOS: `apple_calendar_events`, `apple_calendar_add_event`,
+  `list_reminders`, `create_reminder`, `core/src/macapps/calendar.rs`) come through EventKit in the
+  app, so each occurrence of a repeating event comes back on its own, from every calendar Calendar
+  shows (iCloud, Google, work). Read under the same rule as Notes: the calendar words that open a
+  Google Calendar connector ("my calendar", "meetings", "agenda") open Apple Calendar too, and
+  "reminders" or "to-do" open Reminders. Unlike the others, a schedule you set up may read them when
+  its own text names them ("every morning: what's on my calendar today?"); that doesn't carry over
+  to the chat afterwards, and schedules still never read mail, notes, messages or connected accounts. A new event or reminder shows whole on a card first; an
+  event never invites anyone, and a reminder with a time alerts you then. Dune Bot never changes,
+  completes or deletes either. macOS asks once for each (Privacy & Security › Calendars, Reminders).
+  The activity log keeps the dates and words asked for and each addition's card, never what was read.
 - **Finding where you are** (`find_location`) asks the system: macOS Location Services, Windows'
   location service, and on Linux the desktop's Location portal (GeoClue; on GNOME, Settings ›
   Privacy › Location Services must be on). Without GPS the place comes from the Wi-Fi networks
@@ -386,6 +398,9 @@ python3 -I scripts/core_location_turn.py core/target/debug/dunebot-core "$(mktem
 python3 -I scripts/core_notes_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
 python3 -I scripts/core_mail_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # Notes and Mail with a stand-in osascript, made-up data (macOS, Linux)
+python3 -I scripts/core_calendar_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+                                      # Calendar and Reminders, the script playing the app (any system)
+node scripts/check_calendar.mjs [Dunebot.app]   # a real read through a built app (macOS): counts only
 ```
 
 Replies (no window, then in hidden windows with the test agent echoing attacks back):
