@@ -31,7 +31,7 @@ Every release is approved by hand in SignPath before anything is signed.
 ## Privacy
 
 Dune Bot sends data only where the README's "What goes out" section says
-([README](../README.md)). For example:
+([Your data](../README.md#your-data)). For example:
 
 - What you ask goes to the agent you picked, and from there to its provider.
 - Speech goes to a voice service only after you save a key for one.

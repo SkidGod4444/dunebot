@@ -19,7 +19,8 @@ and is read aloud. Every action goes through one gate that asks you first when i
 | Windows, x64 | `Dunebot-<version>-windows-x64.zip` | Unzip anywhere, run `Dunebot.exe`. It isn't code-signed yet: if SmartScreen warns, click **More info**, then **Run anyway**. |
 | Linux, x64 | `Dunebot-<version>-linux-x64.tar.gz` | `tar -xzf` it, then run `Dunebot-linux-x64/dunebot`. |
 
-Each download has a `.sha256` checksum next to it. Once a day Dune Bot asks GitHub whether a newer
+Each download has a `.sha256` checksum next to it. How each one is signed, and by whom:
+[Code signing policy](docs/code-signing.md). Once a day Dune Bot asks GitHub whether a newer
 version is out, and says so in the menu bar (the tray) and once as a notification. It never
 downloads or installs one by itself: get new versions from the
 [releases page](https://github.com/SkidGod4444/dunebot/releases). Settings › Updates turns the check off.
