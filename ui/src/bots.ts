@@ -67,7 +67,7 @@ export const MAY: [string, string][] = [
         ["notes-read", "Read notes"],
         ["mail-read", "Read Mail"],
         ["messages-read", "Read Messages"],
-        ["apple-calendar-read", "Read Calendar"],
+        ["apple-calendar-read", "Read Apple Calendar"],
         ["reminders-read", "Read Reminders"],
       ] as [string, string][])
     : []),
@@ -82,7 +82,7 @@ export const MAY_ACCOUNTS: [string, string][] = [
     ? ([
         ["notes-write", "Create notes"],
         ["mail-draft", "Draft emails in Mail"],
-        ["apple-calendar-write", "Add events to Calendar"],
+        ["apple-calendar-write", "Add events to Apple Calendar"],
         ["reminders-write", "Add reminders"],
       ] as [string, string][])
     : []),

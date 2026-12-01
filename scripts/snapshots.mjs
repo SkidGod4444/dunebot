@@ -352,15 +352,15 @@ for (const theme of ["light", "dark"])
       else note += ` dictation key: ${res.buttons.join(" / ")}; picked ${res.picked}${mac ? "; Apple Dictation warning shown" : ""}`;
     }
     if (name === "permissions") {
-      // Apple Notes', Mail's and Messages' rows on a Mac only (a Mac drawing Windows' page has none).
+      // The Mac's own apps' rows on a Mac only (a Mac drawing Windows' page has none).
       let res = null;
       try {
         res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
       } catch {}
       const mac = res?.platform === "darwin";
-      const rows = ["notesRead", "notesWrite", "mailRead", "mailDraft", "messagesRead", "messagesExplained"];
-      if (!res || rows.some((k) => res[k] !== mac)) problems.push(`${name} ${theme}: Notes', Mail's and Messages' rows should be ${mac ? "shown" : "hidden"} (${JSON.stringify(res)})`);
-      else note += mac ? " Notes, Mail and Messages rows shown" : " no Notes, Mail or Messages rows";
+      const rows = ["notesRead", "notesWrite", "mailRead", "mailDraft", "messagesRead", "messagesExplained", "calendarRead", "calendarWrite", "remindersRead", "remindersWrite"];
+      if (!res || rows.some((k) => res[k] !== mac)) problems.push(`${name} ${theme}: the Mac apps' rows (Notes, Mail, Messages, Calendar, Reminders) should be ${mac ? "shown" : "hidden"} (${JSON.stringify(res)})`);
+      else note += mac ? " Notes, Mail, Messages, Calendar and Reminders rows shown" : " no Mac app rows";
     }
     if (name === "settings-updates") {
       // The switch saves "off" and "on"; a newer version shows with a link to the releases page; and

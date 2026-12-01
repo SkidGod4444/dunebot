@@ -215,7 +215,7 @@ voice local even with keys saved.
   "reminders" or "to-do" open Reminders. A new event or reminder shows whole on a card first; an
   event never invites anyone, and a reminder with a time alerts you then. Dune Bot never changes,
   completes or deletes either. macOS asks once for each (Privacy & Security › Calendars, Reminders).
-  The activity log keeps the dates and words asked for, never an event's or reminder's text.
+  The activity log keeps the dates and words asked for and each addition's card, never what was read.
 - **Finding where you are** (`find_location`) asks the system: macOS Location Services, Windows'
   location service, and on Linux the desktop's Location portal (GeoClue; on GNOME, Settings ›
   Privacy › Location Services must be on). Without GPS the place comes from the Wi-Fi networks

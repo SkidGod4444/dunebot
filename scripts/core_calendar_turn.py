@@ -6,9 +6,10 @@ test agent:
  - once named, events come for the right days (local midnights), fenced as data, starting with the
    date now; words narrow them; a range too long or a date that isn't one is refused first;
  - macOS refusing (denied, write-only) becomes where to allow it;
- - a new event or reminder asks first with the whole of it on the card; declined, nothing reaches
-   the app; allowed, it's saved with the right times, never with anyone invited; the app's refusal
-   (a read-only calendar) reads as it is;
+ - a new event or reminder asks first with the whole of it on the card, naming the calendar or list
+   it goes to (the default when none is named); a name that isn't there, is shared, or is read-only
+   is refused before the card; declined, nothing is saved; allowed, it's saved with the right
+   times, never with anyone invited; the app's refusal reads as it is;
  - "Never" in Permissions turns reading off; the four permissions are listed, Mac-only;
  - the activity log and the core's log hold nothing an event or reminder says.
 Any system. Usage: python3 -I core_calendar_turn.py <core> <data-dir>"""
@@ -22,9 +23,11 @@ def ms(y, mo, d, h=0, mi=0):
     return int(time.mktime((y, mo, d, h, mi, 0, 0, 0, -1)) * 1000)
 
 CALENDARS = [
-    {"title": "Work", "account": "iCloud", "writable": True},
-    {"title": "Home", "account": "iCloud", "writable": True},
-    {"title": "Holidays", "account": "Subscribed Calendars", "writable": False},
+    {"title": "Work", "account": "iCloud", "writable": True, "default": True},
+    {"title": "Home", "account": "iCloud", "writable": True, "default": False},
+    {"title": "Holidays", "account": "Subscribed Calendars", "writable": False, "default": False},
+    {"title": "Shared", "account": "iCloud", "writable": True, "default": False},
+    {"title": "Shared", "account": "Exchange", "writable": True, "default": False},
 ]
 EVENTS = [
     {"title": "Team standup", "start": ms(2026, 12, 3, 10), "end": ms(2026, 12, 3, 10, 30), "allDay": False, "calendar": "Work", "account": "iCloud",
@@ -34,7 +37,7 @@ EVENTS = [
     {"title": "Founders Day", "start": ms(2026, 12, 4), "end": ms(2026, 12, 4, 23, 59) + 59_000, "allDay": True, "calendar": "Holidays",
      "account": "Subscribed Calendars", "location": "", "notes": "", "url": "", "repeats": False, "invited": 0, "canceled": False},
 ]
-LISTS = [{"title": "Groceries", "account": "iCloud", "writable": True}, {"title": "Family", "account": "iCloud", "writable": True}]
+LISTS = [{"title": "Groceries", "account": "iCloud", "writable": True, "default": False}, {"title": "Family", "account": "iCloud", "writable": True, "default": True}]
 REMINDERS = [
     {"title": "Buy oat milk", "list": "Groceries", "account": "iCloud", "due": ms(2026, 12, 2), "dueTimed": False, "priority": "", "notes": "", "done": False, "doneAt": None},
     {"title": "Call the plumber", "list": "Family", "account": "iCloud", "due": ms(2026, 12, 2, 17, 30), "dueTimed": True, "priority": "high",
@@ -60,6 +63,10 @@ class Core:
         if self.error:
             return {"status": "error", "error": self.error}
         op = req.get("op")
+        if op == "calendars":
+            return {"status": "ok", "calendars": CALENDARS}
+        if op == "lists":
+            return {"status": "ok", "calendars": LISTS}
         if op == "events":
             return {"status": "ok", "events": EVENTS, "total": len(EVENTS), "calendars": CALENDARS}
         if op == "reminders":
@@ -109,6 +116,10 @@ def check(name, cond, extra=""):
 def cmd(word, **args):
     return f"{word} {json.dumps(args)}"
 
+def saved():
+    """The save the app was asked for in the last turn, if any."""
+    return next((r for r in c.requests if str(r.get("op", "")).startswith("create-")), None)
+
 c = Core()
 chat = c.chat()
 
@@ -126,7 +137,7 @@ check("fenced as data, starting with the date now", out.startswith("[From the us
       and "\nNow: " in out and "(UTC" in out, f"{out[:200]!r}")
 check("each event with its time, calendar and repeats", "Thu 3 Dec, 10:00–10:30: Team standup (calendar: Work; repeats; 4 invited)" in out and "At: Room 4" in out
       and "Fri 4 Dec (all day): Founders Day" in out, f"{out[:600]!r}")
-check("the calendars there are, read-only marked", "Calendars: Work (iCloud), Home (iCloud), Holidays (Subscribed Calendars; read-only)" in out, f"{out[-200:]!r}")
+check("the calendars there are, read-only marked", "Calendars: Work (iCloud), Home (iCloud), Holidays (Subscribed Calendars; read-only), Shared (iCloud)" in out, f"{out[-200:]!r}")
 check("no card for reading (Always)", not c.cards, f"cards={len(c.cards)}")
 
 tool, status, out = c.send(chat, cmd("evts", **{"from": "2026-12-03", "query": "dentist"}))
@@ -165,32 +176,41 @@ tool, status, out = c.send(chat, cmd("newevt", title="Lunch with Asha", start="2
 shown = c.shown[0] if c.shown else ""
 check("a new event asks first, showing all of it", len(c.cards) == 1 and shown.startswith("Lunch with Asha\nThursday 3 December 2026, 13:00–14:00 (UTC")
       and "\nAt: Cafe Mondegar" in shown and shown.endswith("No one is invited."), f"cards={len(c.cards)} {shown!r}")
-check("declined: nothing reaches the app", status == "failed" and "declined" in out and not c.requests, f"{status} {out[:100]!r}")
+check("the card names the calendar: the default, with its account", c.cards and c.cards[0].get("target") == 'Calendar: new event in "Work" (iCloud)', f"{[m.get('target') for m in c.cards]}")
+check("declined: nothing saved", status == "failed" and "declined" in out and not saved(), f"{status} {out[:100]!r} {c.requests}")
 
 c.decision = "once"
 tool, status, out = c.send(chat, cmd("newevt", title="Lunch with Asha", start="2026-12-03T13:00", location="Cafe Mondegar", attendees=["asha@example.com"]))
-req = c.requests[0] if c.requests else {}
+req = saved() or {}
 check("allowed: saved for an hour, nobody invited", status == "done" and req.get("op") == "create-event" and req.get("startMs") == ms(2026, 12, 3, 13)
       and req.get("endMs") == ms(2026, 12, 3, 14) and req.get("allDay") is False and "attendees" not in json.dumps(req) and "asha@example.com" not in json.dumps(req)
       and "Added \"Lunch with Asha\" to the calendar Work (iCloud)" in out and "No one was invited" in out, f"{status} {req} {out[:160]!r}")
-tool, status, out = c.send(chat, cmd("newevt", title="Offsite", start="2026-12-07", end="2026-12-08", calendar="Work"))
-req = c.requests[0] if c.requests else {}
+tool, status, out = c.send(chat, cmd("newevt", title="Offsite", start="2026-12-07", end="2026-12-08", calendar="work"))
+req = saved() or {}
 check("an all-day event: its first and last days", status == "done" and req.get("allDay") is True and req.get("startMs") == ms(2026, 12, 7) and req.get("endMs") == ms(2026, 12, 8)
       and req.get("calendar") == "Work" and c.shown and "Monday 7 December 2026 to Tuesday 8 December 2026, all day" in c.shown[0], f"{req} {c.shown}")
-c.error = "The calendar \"Holidays\" is read-only: nothing can be added to it."
-tool, status, out = c.send(chat, cmd("newevt", title="Party", start="2026-12-24T19:00", calendar="Holidays"))
-check("the app's refusal reads as it is", status == "failed" and "is read-only" in out, f"{out[:120]!r}")
+for name, says in [("Holidays", "is read-only"), ("Gym", "no calendar named \"Gym\""), ("shared", "More than one calendar is named \"shared\" (in iCloud, Exchange)")]:
+    tool, status, out = c.send(chat, cmd("newevt", title="Party", start="2026-12-24T19:00", calendar=name))
+    check(f"calendar {name!r}: refused before the card", status == "failed" and says in out and not c.cards and not saved()
+          and (name == "shared" or "add to: Work (iCloud), Home (iCloud), Shared (iCloud), Shared (Exchange)" in out), f"{out[:200]!r}")
+c.error = "macOS couldn't open the calendar store"
+tool, status, out = c.send(chat, cmd("newevt", title="Party", start="2026-12-24T19:00"))
+check("the app's refusal reads as it is", status == "failed" and "couldn't open the calendar store" in out and not c.cards, f"{out[:120]!r}")
 c.error = None
 tool, status, out = c.send(chat, cmd("newevt", title="Party", start="2026-12-24T19:00", end="2026-12-24T18:00"))
 check("an end before the start: refused before the card", status == "failed" and "after the start" in out and not c.cards and not c.requests, f"{out[:120]!r}")
 
 tool, status, out = c.send(chat, cmd("newrem", title="Call mom", due="2026-12-02T17:30", list="Family"))
-req = c.requests[0] if c.requests else {}
-check("a new reminder: on the card, due with an alert", len(c.cards) == 1 and c.shown and c.shown[0].startswith("Call mom\nDue Wednesday 2 December 2026 at 17:30 (UTC")
+req = saved() or {}
+check("a new reminder: on the card with its list, due with an alert", len(c.cards) == 1 and c.cards[0].get("target") == 'Reminders: new reminder in "Family" (iCloud)'
+      and c.shown and c.shown[0].startswith("Call mom\nDue Wednesday 2 December 2026 at 17:30 (UTC")
       and c.shown[0].endswith("with an alert then.") and status == "done" and req.get("due") == [2026, 12, 2, 17, 30] and req.get("list") == "Family", f"{c.shown} {req}")
 tool, status, out = c.send(chat, cmd("newrem", title="Water the plants"))
-req = c.requests[0] if c.requests else {}
-check("no due date: none sent", status == "done" and req.get("due") == [] and c.shown and c.shown[0] == "Water the plants\nNo due date.", f"{req} {c.shown}")
+req = saved() or {}
+check("no due date, no list: none sent, the default list on the card", status == "done" and req.get("due") == [] and req.get("list") == ""
+      and c.shown and c.shown[0] == "Water the plants\nNo due date." and c.cards[0].get("target") == 'Reminders: new reminder in "Family" (iCloud)', f"{req} {c.shown}")
+tool, status, out = c.send(chat, cmd("newrem", title="Pay rent", list="Errands"))
+check("a list that isn't there: refused before the card", status == "failed" and "no reminder list named \"Errands\"" in out and not c.cards, f"{out[:160]!r}")
 
 # ---------- Permissions ----------
 c.call("settings.set", action="apple-calendar-read", mode="never")

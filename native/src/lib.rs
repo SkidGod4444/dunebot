@@ -21,7 +21,7 @@
 //!   Each is one step, so the app checks what's under the pointer between them.
 //! - `keyText` / `keyCode` / `frontmostPid`: the core's typing and shortcuts, one key event at a
 //!   time (the app paces them and checks which app has the keyboard before each).
-//! - `calendarStatus` / `calendarRequest` / `calendarAnswer` / `calendarEvents` / `calendarReminders`
+//! - `calendarStatus` / `calendarRequest` / `calendarAnswer` / `calendarList` / `calendarEvents` / `calendarReminders`
 //!   / `calendarCreateEvent` / `calendarCreateReminder`: Apple Calendar and Reminders through EventKit,
 //!   for the core's calendar tools (see `mod calendar`).
 //! - `frontWindowOwner`: which process owns the frontmost window at a point (so a click never lands
@@ -2165,6 +2165,7 @@ pub fn calendar_answer(kind: String) -> Option<String> {
 
 /// One EventKit job, run on a worker thread; resolves JSON text.
 pub enum CalendarJob {
+    List { reminders: bool },
     Events { from: f64, to: f64, cap: u32 },
     Reminders { done: bool, cap: u32 },
     CreateEvent { title: String, start: f64, end: f64, all_day: bool, calendar: String, location: String, notes: String },
@@ -2182,6 +2183,7 @@ impl napi::Task for CalendarTask {
         #[cfg(target_os = "macos")]
         {
             Ok(match job {
+                CalendarJob::List { reminders } => calendar::list(reminders),
                 CalendarJob::Events { from, to, cap } => calendar::events(from, to, cap),
                 CalendarJob::Reminders { done, cap } => calendar::reminders(done, cap),
                 CalendarJob::CreateEvent { title, start, end, all_day, calendar: cal, location, notes } => {
@@ -2200,6 +2202,12 @@ impl napi::Task for CalendarTask {
     fn resolve(&mut self, _env: napi::Env, output: String) -> napi::Result<String> {
         Ok(output)
     }
+}
+
+/// The calendars (or, `reminders`, the reminder lists), the default one marked.
+#[napi]
+pub fn calendar_list(reminders: bool) -> napi::bindgen_prelude::AsyncTask<CalendarTask> {
+    napi::bindgen_prelude::AsyncTask::new(CalendarTask(Some(CalendarJob::List { reminders })))
 }
 
 /// Events from `fromMs` to `toMs`, soonest first, at most `cap`, and the calendars there are.

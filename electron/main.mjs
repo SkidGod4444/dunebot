@@ -1464,8 +1464,10 @@ async function locationForCore(requestId) {
 // many, never what an event or reminder says.
 async function calendarJob(m) {
   if (!isMac || !addon?.calendarStatus) return { status: "unsupported" };
-  const kind = m.op === "reminders" || m.op === "create-reminder" ? "reminders" : "events";
-  const writing = m.op.startsWith("create-");
+  const kind = ["reminders", "lists", "create-reminder"].includes(m.op) ? "reminders" : "events";
+  // Adding (and finding where an addition goes) needs only "write-only" access (macOS 14 can grant
+  // just that); reading needs full access.
+  const writing = m.op.startsWith("create-") || m.op === "calendars" || m.op === "lists";
   let s = addon.calendarStatus(kind);
   if (s === "not-determined") {
     addon.calendarRequest(kind);
@@ -1479,11 +1481,14 @@ async function calendarJob(m) {
     log(`calendar: ${kind} access ${answer.startsWith("error") ? "failed" : answer}`);
     s = addon.calendarStatus(kind);
   }
-  // Adding needs only "write-only" (macOS 14 can grant just that); reading needs full access.
   if (!(s === "full" || (writing && s === "write-only"))) return { status: s };
   const text = (v) => (typeof v === "string" ? v : "");
   let out;
   switch (m.op) {
+    case "calendars":
+    case "lists":
+      out = await addon.calendarList(m.op === "lists");
+      break;
     case "events":
       out = await addon.calendarEvents(Number(m.fromMs), Number(m.toMs), Number(m.cap) || 500);
       break;

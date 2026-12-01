@@ -117,8 +117,8 @@ fn doing(a: Action) -> &'static str {
         Action::MailRead => "read Mail",
         Action::MailDraft => "draft emails in Mail",
         Action::MessagesRead => "read Messages",
-        Action::AppleCalendarRead => "read Calendar",
-        Action::AppleCalendarWrite => "add events to Calendar",
+        Action::AppleCalendarRead => "read Apple Calendar",
+        Action::AppleCalendarWrite => "add events to Apple Calendar",
         Action::RemindersRead => "read Reminders",
         Action::RemindersWrite => "add reminders",
     }
@@ -1031,7 +1031,7 @@ mod tests {
         assert!(theirs.contains("doesn't let you create or change files; look inside folders;") && theirs.contains("; find where the computer is;"), "{theirs}");
         // Notes only where its tools exist (macOS).
         if crate::macapps::available() {
-            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; draft emails in Mail; read Messages; read Calendar; add events to Calendar; read Reminders; or add reminders:"), "{theirs}");
+            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; draft emails in Mail; read Messages; read Apple Calendar; add events to Apple Calendar; read Reminders; or add reminders:"), "{theirs}");
         } else {
             assert!(theirs.contains("; or post on X:") && !theirs.contains("notes:"), "{theirs}");
         }

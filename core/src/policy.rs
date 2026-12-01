@@ -125,8 +125,8 @@ impl Action {
             Action::MailRead => "Read your Mail",
             Action::MailDraft => "Draft emails in Mail",
             Action::MessagesRead => "Read your Messages",
-            Action::AppleCalendarRead => "Read your Calendar",
-            Action::AppleCalendarWrite => "Add events to Calendar",
+            Action::AppleCalendarRead => "Read your Apple Calendar",
+            Action::AppleCalendarWrite => "Add events to Apple Calendar",
             Action::RemindersRead => "Read your Reminders",
             Action::RemindersWrite => "Add reminders",
         }

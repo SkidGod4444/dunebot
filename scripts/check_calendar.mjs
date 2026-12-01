@@ -5,6 +5,9 @@
 // boxes (click Allow). Its picture, page text and chat data are deleted unread.
 //
 //   node scripts/check_calendar.mjs [path/to/Dunebot.app]     (default: this Mac's out/ build)
+//   node scripts/check_calendar.mjs --add [app]   also ADDS to the user's real calendar and reminders:
+//     one all-day event over two days and one reminder due in 3 minutes, titled "Dune Bot test (delete
+//     me)", then reads them back. Only with the user's yes; they delete both afterwards.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -16,7 +19,9 @@ if (process.platform !== "darwin") {
   process.exit(0);
 }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const app = path.resolve(process.argv[2] ?? path.join(root, "out", `Dunebot-darwin-${process.arch}`, "Dunebot.app"));
+const add = process.argv.includes("--add");
+const given = process.argv.slice(2).find((a) => !a.startsWith("--"));
+const app = path.resolve(given ?? path.join(root, "out", `Dunebot-darwin-${process.arch}`, "Dunebot.app"));
 if (!fs.existsSync(app)) throw new Error(`no app at ${app} (bun run package first)`);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-calendar-check-"));
 const shot = path.join(dir, "shot.png");
@@ -24,7 +29,7 @@ const env = {
   DUNEBOT_DATA_DIR: path.join(dir, "data"),
   DUNEBOT_SNAPSHOT: shot,
   DUNEBOT_SNAPSHOT_VIEW: "main",
-  DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "calendar-check.js"),
+  DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", add ? "calendar-add.js" : "calendar-check.js"),
   DUNEBOT_SNAPSHOT_ADDON: "1",
   DUNEBOT_SNAPSHOT_MATERIAL: "none",
   DUNEBOT_CODEMAX: path.join(dir, "no-codemax"),
@@ -40,6 +45,21 @@ fs.rmSync(dir, { recursive: true, force: true });
 if (!res) {
   console.log(`check_calendar: no answer from the app (open exit ${r.status ?? r.signal})`);
   process.exit(1);
+}
+if (add) {
+  // Dune Bot's own answers about the two test items (email addresses masked).
+  for (const c of res.cards) console.log(`card: ${c}`);
+  for (const s of res.steps.filter((s) => s.result)) console.log(`${s.result === "done" ? "ok  " : "FAIL"} ${s.step}:\n  ${s.lines.join("\n  ")}`);
+  const back = (n) => res.steps.find((s) => s.step === n)?.lines ?? [];
+  const [d1, d2] = res.days.map((d) => new Date(`${d}T12:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", ""));
+  const problems = [];
+  if (res.steps.some((s) => s.result && s.result !== "done")) problems.push("a step failed");
+  if (res.cards.length !== 2) problems.push(`${res.cards.length} cards, not 2`);
+  if (back("event back").length !== 1 || !back("event back")[0].includes(`${d1} – ${d2} (all day)`)) problems.push(`the event doesn't read back as ${d1} – ${d2}, all day`);
+  if (back("reminder back").length !== 1 || !back("reminder back")[0].includes(`due ${new Date(res.due).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "")} ${res.due.slice(11)}`))
+    problems.push(`the reminder doesn't read back as due ${res.due}`);
+  console.log(problems.length ? `check_calendar --add: ${problems.join("; ")}` : `check_calendar --add: ok. Expect the reminder's alert at ${res.due.slice(11)}; then delete both test items.`);
+  process.exit(problems.length ? 1 : 0);
 }
 const problems = [];
 for (const s of res.steps.filter((s) => s.tool)) {

@@ -207,6 +207,43 @@ fn calendar_names(list: &[Value]) -> String {
         .join(", ")
 }
 
+/// Where an addition goes, found before the card so the card names it: the calendar (or reminder
+/// list) named, or the user's default. A name that isn't there, is shared by two, or is read-only is
+/// refused before the user is asked. Returns the card's words ("\"Work\" (iCloud)") and the name to
+/// send ("" for the default). With add-only access macOS may list none: then the card says what the
+/// agent asked for, and the app finds it when saving.
+async fn target(app: &App, mac_app: MacApp, name: &str) -> Result<(String, String), String> {
+    let reminders = mac_app == MacApp::Reminders;
+    let what = if reminders { "reminder list" } else { "calendar" };
+    let got = ask_app(app, mac_app, json!({ "op": if reminders { "lists" } else { "calendars" } })).await?;
+    let all = got.get("calendars").and_then(Value::as_array).cloned().unwrap_or_default();
+    let open: Vec<Value> = all.iter().filter(|c| c.get("writable").and_then(Value::as_bool) != Some(false)).cloned().collect();
+    let shown = |c: &Value| format!("\"{}\" ({})", one_line(s(c, "title"), 60), one_line(s(c, "account"), 60));
+    if all.is_empty() {
+        return Ok(if name.is_empty() { (format!("your default {what}"), String::new()) } else { (format!("\"{name}\""), name.to_string()) });
+    }
+    if name.is_empty() {
+        return match all.iter().find(|c| c.get("default").and_then(Value::as_bool) == Some(true)) {
+            Some(c) => Ok((shown(c), String::new())),
+            None => Err(format!("There's no default {what}: name one. The ones Dune Bot can add to: {}.", calendar_names(&open))),
+        };
+    }
+    let lower = name.to_lowercase();
+    let found: Vec<&Value> = all.iter().filter(|c| s(c, "title").to_lowercase() == lower).collect();
+    let pick = match found.len() {
+        0 => return Err(format!("There's no {what} named \"{name}\". The ones Dune Bot can add to: {}.", calendar_names(&open))),
+        1 => found[0],
+        _ => {
+            let accounts: Vec<String> = found.iter().map(|c| one_line(s(c, "account"), 60)).collect();
+            return Err(format!("More than one {what} is named \"{name}\" (in {}), so Dune Bot can't tell which is meant. Ask the user, or leave it out for their default.", accounts.join(", ")));
+        }
+    };
+    if pick.get("writable").and_then(Value::as_bool) == Some(false) {
+        return Err(format!("The {what} \"{}\" is read-only: nothing can be added to it. The ones Dune Bot can add to: {}.", one_line(s(pick, "title"), 60), calendar_names(&open)));
+    }
+    Ok((shown(pick), s(pick, "title").to_string()))
+}
+
 // ---------- calendar_events ----------
 
 async fn events(app: &App, thread: &Thread, args: &Value) -> Result<String, String> {
@@ -391,8 +428,8 @@ async fn create_event(app: &App, thread: &Thread, args: &Value) -> Result<String
     let location = field(args, "location", "place", MAX_PLACE, false)?;
     let notes = notes_of(args)?;
     let ev = new_event(args.get("start").and_then(Value::as_str).unwrap_or(""), args.get("end").and_then(Value::as_str).unwrap_or(""))?;
-    // The card shows the whole event, as it will be saved.
-    let place = if calendar.is_empty() { "your default calendar".to_string() } else { format!("the calendar \"{calendar}\"") };
+    let (place, calendar) = target(app, MacApp::Calendar, &calendar).await?;
+    // The card shows the whole event, as it will be saved, and where.
     let mut shown = format!("{title}\n{}", ev.when);
     if !location.is_empty() {
         shown.push_str(&format!("\nAt: {location}"));
@@ -512,7 +549,7 @@ async fn create_reminder(app: &App, thread: &Thread, args: &Value) -> Result<Str
     let list = field(args, "list", "list's exact name", 100, false)?;
     let notes = notes_of(args)?;
     let (due, due_words) = due_of(args.get("due").and_then(Value::as_str).unwrap_or(""))?;
-    let place = if list.is_empty() { "your default list".to_string() } else { format!("the list \"{list}\"") };
+    let (place, list) = target(app, MacApp::Reminders, &list).await?;
     let mut shown = format!("{title}\n{due_words}");
     if !notes.is_empty() {
         shown.push_str(&format!("\n\n{notes}"));

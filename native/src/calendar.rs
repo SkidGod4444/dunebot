@@ -225,6 +225,25 @@ fn save_error(err: *mut AnyObject) -> String {
 
 // ---------- the core's requests ----------
 
+/// The calendars (`e` 0) or reminder lists (1), the default one marked: so the core can name the
+/// one a new event or reminder goes to on the card before the user allows it.
+pub fn list(reminders: bool) -> String {
+    with_store(|st| {
+        let e = if reminders { 1 } else { 0 };
+        let default: *mut AnyObject = if e == 0 { unsafe { msg_send![st, defaultCalendarForNewEvents] } } else { unsafe { msg_send![st, defaultCalendarForNewReminders] } };
+        let default_id = string_of(default, c"calendarIdentifier");
+        let all: Vec<Value> = calendars(st, e)
+            .into_iter()
+            .map(|c| {
+                let mut v = calendar_info(c);
+                v["default"] = json!(!default_id.is_empty() && string_of(c, c"calendarIdentifier") == default_id);
+                v
+            })
+            .collect();
+        Ok(json!({ "calendars": all }))
+    })
+}
+
 /// Events from `from_ms` to `to_ms` (each occurrence of a repeating event on its own), soonest
 /// first, at most `cap`; and the calendars there are.
 pub fn events(from_ms: f64, to_ms: f64, cap: u32) -> String {
