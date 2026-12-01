@@ -62,8 +62,9 @@ if (add) {
   if (res.steps.some((s) => s.result && s.result !== "done")) problems.push("a step failed");
   const want = only ? 1 : 2;
   if (res.cards.length !== want) problems.push(`${res.cards.length} cards, not ${want}`);
-  if (only !== "reminder" && (back("event back").length !== 1 || !back("event back")[0].includes(`${d1} – ${d2} (all day)`))) problems.push(`the event doesn't read back as ${d1} – ${d2}, all day`);
-  if (only !== "event" && (back("reminder back").length !== 1 || !back("reminder back")[0].includes(`due ${new Date(res.due).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "")} ${res.due.slice(11)}`))
+  // Test items left from an earlier run read back too: one of them must be this one.
+  if (only !== "reminder" && !back("event back").some((l) => l.includes(`${d1} – ${d2} (all day)`))) problems.push(`the event doesn't read back as ${d1} – ${d2}, all day`);
+  if (only !== "event" && (!back("reminder back").some((l) => l.includes(`due ${new Date(res.due).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "")} ${res.due.slice(11)}`)))
     ) problems.push(`the reminder doesn't read back as due ${res.due}`);
   console.log(problems.length ? `check_calendar --add: ${problems.join("; ")}` : `check_calendar --add: ok. Expect the reminder's alert at ${res.due.slice(11)}; then delete both test items.`);
   process.exit(problems.length ? 1 : 0);
