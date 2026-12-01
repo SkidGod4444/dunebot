@@ -269,9 +269,16 @@ const SCHEDULE_MAY_READ: [MacApp; 2] = [MacApp::Calendar, MacApp::Reminders];
 /// `may_read` for one of the user's Mac apps (Notes): the same rule, except that a schedule whose
 /// own text names Calendar or Reminders may read it.
 pub fn may_read_app(thread_id: &str, app: MacApp, phone_reads: bool) -> Result<(), String> {
-    let scheduled = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).is_some_and(|t| t.origin == Origin::Schedule && t.schedule_apps.contains(&app));
-    if scheduled {
-        return Ok(());
+    let schedule = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).filter(|t| t.origin == Origin::Schedule).map(|t| t.schedule_apps.contains(&app));
+    match schedule {
+        Some(true) => return Ok(()),
+        Some(false) if SCHEDULE_MAY_READ.contains(&app) => {
+            return Err(format!(
+                "A schedule reads your {} only when its own text names it (\"every morning: what's on my calendar today?\"), and this one's doesn't. The user can change the schedule's text.",
+                app.label()
+            ))
+        }
+        _ => {}
     }
     // Never from the phone, whatever its switch: one-time codes and bank alerts come by text, and a
     // phone turn's answer goes out through Telegram.
@@ -470,7 +477,7 @@ mod tests {
         assert!(may_read_app("t-agenda2", MacApp::Calendar, false).is_ok());
         // A schedule that doesn't name it doesn't read it.
         begin("t-other", Origin::Schedule, "summarise the news");
-        assert!(may_read_app("t-other", MacApp::Calendar, false).is_err());
+        assert!(may_read_app("t-other", MacApp::Calendar, false).unwrap_err().contains("only when its own text names it"));
         // The schedule's naming isn't the user's: their next turn in that chat must name it itself.
         begin("t-agenda", Origin::User, "thanks, go on");
         assert!(may_read_app("t-agenda", MacApp::Calendar, false).unwrap_err().contains("hasn't asked"));

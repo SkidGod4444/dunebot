@@ -207,17 +207,36 @@ fn calendar_names(list: &[Value]) -> String {
         .join(", ")
 }
 
+/// What the gate would refuse at once ("Never", or the phone's switch off), checked before anything
+/// reaches the app: finding where an addition goes (`target`) comes before the card.
+fn refused_at_once(app: &App, thread: &Thread, action: Action, card: &str) -> Result<(), String> {
+    if app.mode(action) == crate::policy::Mode::Never {
+        app.ledger(&thread.id, action, card, "blocked by settings", "");
+        return Err(format!("\"{}\" is turned off in Dune Bot's settings, so this was not done.", action.label()));
+    }
+    let from_phone = crate::telegram::switch_for(action).filter(|_| crate::team::works_for(app, &thread.id) == crate::asked::Origin::Phone);
+    if let Some(key) = from_phone {
+        if !crate::telegram::switch_on(app, key) {
+            app.ledger(&thread.id, action, card, "blocked (from your phone)", "");
+            return Err(crate::telegram::refused(key).into());
+        }
+    }
+    Ok(())
+}
+
 /// Where an addition goes, found before the card so the card names it: the calendar (or reminder
 /// list) named, or the user's default. A name that isn't there, is shared by two, or is read-only is
-/// refused before the user is asked. Returns the card's words ("\"Work\" (iCloud)") and the name to
-/// send ("" for the default). With add-only access macOS may list none: then the card says what the
-/// agent asked for, and the app finds it when saving.
+/// refused before the user is asked, naming no other calendar: this runs before the read rule and
+/// the card, so the agent learns the calendars only by reading them (apple_calendar_events,
+/// list_reminders). Returns the card's words ("\"Work\" (iCloud)") and the name to send ("" for the
+/// default). With add-only access macOS may list none: then the card says what the agent asked
+/// for, and the app finds it when saving.
 async fn target(app: &App, mac_app: MacApp, name: &str) -> Result<(String, String), String> {
     let reminders = mac_app == MacApp::Reminders;
     let what = if reminders { "reminder list" } else { "calendar" };
+    let lists = if reminders { "list_reminders lists them" } else { "apple_calendar_events lists them" };
     let got = ask_app(app, mac_app, json!({ "op": if reminders { "lists" } else { "calendars" } })).await?;
     let all = got.get("calendars").and_then(Value::as_array).cloned().unwrap_or_default();
-    let open: Vec<Value> = all.iter().filter(|c| c.get("writable").and_then(Value::as_bool) != Some(false)).cloned().collect();
     let shown = |c: &Value| format!("\"{}\" ({})", one_line(s(c, "title"), 60), one_line(s(c, "account"), 60));
     if all.is_empty() {
         return Ok(if name.is_empty() { (format!("your default {what}"), String::new()) } else { (format!("\"{name}\""), name.to_string()) });
@@ -225,21 +244,18 @@ async fn target(app: &App, mac_app: MacApp, name: &str) -> Result<(String, Strin
     if name.is_empty() {
         return match all.iter().find(|c| c.get("default").and_then(Value::as_bool) == Some(true)) {
             Some(c) => Ok((shown(c), String::new())),
-            None => Err(format!("There's no default {what}: name one. The ones Dune Bot can add to: {}.", calendar_names(&open))),
+            None => Err(format!("There's no default {what}: name one ({lists}, when the user has asked about theirs).")),
         };
     }
     let lower = name.to_lowercase();
     let found: Vec<&Value> = all.iter().filter(|c| s(c, "title").to_lowercase() == lower).collect();
     let pick = match found.len() {
-        0 => return Err(format!("There's no {what} named \"{name}\". The ones Dune Bot can add to: {}.", calendar_names(&open))),
+        0 => return Err(format!("There's no {what} named \"{name}\" ({lists}, when the user has asked about theirs). Or leave it out for their default.")),
         1 => found[0],
-        _ => {
-            let accounts: Vec<String> = found.iter().map(|c| one_line(s(c, "account"), 60)).collect();
-            return Err(format!("More than one {what} is named \"{name}\" (in {}), so Dune Bot can't tell which is meant. Ask the user, or leave it out for their default.", accounts.join(", ")));
-        }
+        _ => return Err(format!("More than one {what} is named \"{name}\", so Dune Bot can't tell which is meant. Ask the user, or leave it out for their default.")),
     };
     if pick.get("writable").and_then(Value::as_bool) == Some(false) {
-        return Err(format!("The {what} \"{}\" is read-only: nothing can be added to it. The ones Dune Bot can add to: {}.", one_line(s(pick, "title"), 60), calendar_names(&open)));
+        return Err(format!("The {what} \"{name}\" is read-only: nothing can be added to it. Leave it out for the user's default, or ask them which."));
     }
     Ok((shown(pick), s(pick, "title").to_string()))
 }
@@ -431,6 +447,7 @@ async fn create_event(app: &App, thread: &Thread, args: &Value) -> Result<String
     let location = field(args, "location", "place", MAX_PLACE, false)?;
     let notes = notes_of(args)?;
     let ev = new_event(args.get("start").and_then(Value::as_str).unwrap_or(""), args.get("end").and_then(Value::as_str).unwrap_or(""))?;
+    refused_at_once(app, thread, Action::AppleCalendarWrite, "Calendar: new event")?;
     let (place, calendar) = target(app, MacApp::Calendar, &calendar).await?;
     // The card shows the whole event, as it will be saved, and where.
     let mut shown = format!("{title}\n{}", ev.when);
@@ -552,6 +569,7 @@ async fn create_reminder(app: &App, thread: &Thread, args: &Value) -> Result<Str
     let list = field(args, "list", "list's exact name", 100, false)?;
     let notes = notes_of(args)?;
     let (due, due_words) = due_of(args.get("due").and_then(Value::as_str).unwrap_or(""))?;
+    refused_at_once(app, thread, Action::RemindersWrite, "Reminders: new reminder")?;
     let (place, list) = target(app, MacApp::Reminders, &list).await?;
     let mut shown = format!("{title}\n{due_words}");
     if !notes.is_empty() {

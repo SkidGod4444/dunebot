@@ -189,10 +189,11 @@ tool, status, out = c.send(chat, cmd("newevt", title="Offsite", start="2026-12-0
 req = saved() or {}
 check("an all-day event: its first day, and the last second of its last day", status == "done" and req.get("allDay") is True and req.get("startMs") == ms(2026, 12, 7) and req.get("endMs") == ms(2026, 12, 9) - 1000
       and req.get("calendar") == "Work" and c.shown and "Monday 7 December 2026 to Tuesday 8 December 2026, all day" in c.shown[0], f"{req} {c.shown}")
-for name, says in [("Holidays", "is read-only"), ("Gym", "no calendar named \"Gym\""), ("shared", "More than one calendar is named \"shared\" (in iCloud, Exchange)")]:
+for name, says in [("Holidays", "is read-only"), ("Gym", "no calendar named \"Gym\""), ("shared", "More than one calendar is named \"shared\"")]:
     tool, status, out = c.send(chat, cmd("newevt", title="Party", start="2026-12-24T19:00", calendar=name))
-    check(f"calendar {name!r}: refused before the card", status == "failed" and says in out and not c.cards and not saved()
-          and (name == "shared" or "add to: Work (iCloud), Home (iCloud), Shared (iCloud), Shared (Exchange)" in out), f"{out[:200]!r}")
+    # Before the card and the read rule: it names no calendar or account the agent hasn't read.
+    check(f"calendar {name!r}: refused before the card, naming nothing", status == "failed" and says in out and not c.cards and not saved()
+          and not [w for w in ["Work", "Home", "iCloud", "Exchange", "Subscribed"] if w in out], f"{out[:200]!r}")
 c.error = "macOS couldn't open the calendar store"
 tool, status, out = c.send(chat, cmd("newevt", title="Party", start="2026-12-24T19:00"))
 check("the app's refusal reads as it is", status == "failed" and "couldn't open the calendar store" in out and not c.cards, f"{out[:120]!r}")
@@ -210,7 +211,18 @@ req = saved() or {}
 check("no due date, no list: none sent, the default list on the card", status == "done" and req.get("due") == [] and req.get("list") == ""
       and c.shown and c.shown[0] == "Water the plants\nNo due date." and c.cards[0].get("target") == 'Reminders: new reminder in "Family" (iCloud)', f"{req} {c.shown}")
 tool, status, out = c.send(chat, cmd("newrem", title="Pay rent", list="Errands"))
-check("a list that isn't there: refused before the card", status == "failed" and "no reminder list named \"Errands\"" in out and not c.cards, f"{out[:160]!r}")
+check("a list that isn't there: refused before the card, naming none", status == "failed" and "no reminder list named \"Errands\"" in out and not c.cards
+      and "Groceries" not in out and "Family" not in out, f"{out[:160]!r}")
+
+# A chat that never named the calendar: adding still works (a card), and a wrong name tells nothing.
+other = c.chat()
+tool, status, out = c.send(other, cmd("newevt", title="Party", start="2026-12-24T19:00", calendar="Gym"))
+check("another chat, a wrong name: no calendar named in the refusal", status == "failed" and "no calendar named \"Gym\"" in out
+      and not [w for w in ["Work", "Home", "iCloud", "Exchange"] if w in out], f"{out[:200]!r}")
+c.call("settings.set", action="apple-calendar-write", mode="never")
+tool, status, out = c.send(chat, cmd("newevt", title="Party", start="2026-12-24T19:00"))
+check("adding set to Never: refused before anything reaches the app", status == "failed" and "turned off" in out and not c.requests and not c.cards, f"{out[:120]!r} {c.requests}")
+c.call("settings.set", action="apple-calendar-write", mode="ask")
 
 # ---------- Permissions ----------
 c.call("settings.set", action="apple-calendar-read", mode="never")
