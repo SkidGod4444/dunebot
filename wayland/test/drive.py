@@ -505,6 +505,19 @@ def main():
         digits = "".join(c for c in out.split(",")[-1] if c.isdigit())
         return int(digits) if digits else -1
 
+    # Mostly a box goes at once when the app ends it. Sometimes GNOME 46's portal backend quits
+    # instead (mutter: "D-Bus client with active sessions vanished"; the portal: "Message recipient
+    # disconnected") and the box goes with it, 1.1-1.7 s after the helper ended (CI 2026-11-20 on a
+    # cancel; 2026-11-30 three times when the app went away, 0.1-0.2 s after a fixed 1.5 s look).
+    # It must still go by itself, within 4 s. Returns the windows left and how long it took.
+    def box_gone():
+        start = time.time()
+        left = portal_windows()
+        while left != 0 and time.time() - start < 4:
+            time.sleep(0.25)
+            left = portal_windows()
+        return left, round(time.time() - start, 2)
+
     h = Helper(f"{OUT}/helper-cancel.err")
     n = h.send("open")
     h.event("asking", timeout=20)
@@ -518,16 +531,7 @@ def main():
         ended = True
     except subprocess.TimeoutExpired:
         ended = False
-    # Mostly the box goes at once. Sometimes GNOME 46's portal backend quits over the cancel instead
-    # (mutter: "D-Bus client with active sessions vanished") and the box goes with it, 1.1-1.6 s after
-    # the helper ended (CI 2026-11-20, two runs of six; once 55 ms after a fixed 1.5 s look). It must
-    # still go by itself, within 4 s.
-    gone = time.time()
-    after = portal_windows()
-    while after != 0 and time.time() - gone < 4:
-        time.sleep(0.25)
-        after = portal_windows()
-    took = round(time.time() - gone, 2)
+    after, took = box_gone()
     shot("cancelled")
     check("an unanswered box is cancelled by close (the helper ends)", r.get("ok") and a.get("error") == "cancelled" and ended, f"{round(time.time() - t, 2)} s, open said {a}")
     check("the box goes away", before >= 1 and after == 0, f"portal windows {before} -> {after}, {took} s after the helper ended")
@@ -539,9 +543,10 @@ def main():
     n = h.send("open")
     h.event("asking", timeout=20)
     time.sleep(3)
+    before = portal_windows()
     h.quit()  # the app went away mid-box
-    time.sleep(1.5)
-    check("an unanswered box goes when the app goes away", portal_windows() == 0, portal_windows())
+    after, took = box_gone()
+    check("an unanswered box goes when the app goes away", before >= 1 and after == 0, f"portal windows {before} -> {after}, {took} s after the app ended")
 
     # 8. Share pressed without the control switch: screen only, no hand.
     h = Helper(f"{OUT}/helper3.err")

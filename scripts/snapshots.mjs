@@ -288,7 +288,14 @@ for (const theme of ["light", "dark"])
             res.summary?.some((s) => /No account changes( or Messages)?; the rest Permissions allows$/.test(s))
           : name === "schedules-delete"
             ? res?.dialog === "Delete this schedule?" && /won't run again/.test(res.text ?? "") && res.focused === "Cancel" && res.faded === 0 && res.rows === 5 && res.left === 5 && res.inView === true
-            : res?.chats === true && res.inOther === "" && res.back === "Half a thought for the first chat";
+            : res?.started === true &&
+              res.answered === true &&
+              res.chats === true &&
+              res.inOther === "" &&
+              res.back === "Half a thought for the first chat" &&
+              /First chat/.test(res.open ?? "") &&
+              !/Second chat/.test(res.open ?? "") &&
+              res.rows?.join() === "Second chat,First chat"; // newest on top, the order every run draws
       if (!good) problems.push(`${name} ${theme}: ${JSON.stringify(res)}`);
       else
         note +=
@@ -530,6 +537,7 @@ for (const theme of ["light", "dark"])
         res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
       } catch {}
       if (!res?.shown) why.push(`the card never showed the agent's last words, "About to crash." (${JSON.stringify(res)})`);
+      else if (!res.held) why.push(`the card didn't stay under the pointer, so the picture depends on when it's taken (${JSON.stringify(res)})`);
       if (missing.length) why.push(`${missing.length} of ${printed.length} printed lines not in the file, first: ${missing[0]}`);
       if (why.length) problems.push(`${name} ${theme}: ${why.join("; ")}`);
       else note += ` log file holds all ${printed.length} lines, the core's too`;
