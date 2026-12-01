@@ -288,7 +288,7 @@ for (const theme of ["light", "dark"])
             res.summary?.some((s) => /No account changes( or Messages)?; the rest Permissions allows$/.test(s))
           : name === "schedules-delete"
             ? res?.dialog === "Delete this schedule?" && /won't run again/.test(res.text ?? "") && res.focused === "Cancel" && res.faded === 0 && res.rows === 5 && res.left === 5 && res.inView === true
-            : res?.chats === true && res.inOther === "" && res.back === "Half a thought for the first chat";
+            : res?.started === true && res.chats === true && res.inOther === "" && res.back === "Half a thought for the first chat" && /First chat/.test(res.open ?? "") && !/Second chat/.test(res.open ?? "");
       if (!good) problems.push(`${name} ${theme}: ${JSON.stringify(res)}`);
       else
         note +=

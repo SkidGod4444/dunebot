@@ -4,6 +4,9 @@
   const dm = window.__dm;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const waitFor = async (pred, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { if (pred()) return true; await sleep(100); } return false; };
+  // Once the page has started (store.ts boot): a start still going opens the newest chat when it
+  // ends, and on a slow run that came after this script, so the picture had the second chat open.
+  const started = await waitFor(() => dm.get().ready, 15000);
   await dm.startChat("echo", null, "First chat");
   const a = dm.get().activeId;
   await waitFor(() => !dm.get().busy[a]);
@@ -22,5 +25,6 @@
   const inOther = box()?.value ?? null;
   await dm.openThread(a);
   await sleep(300);
-  return { inOther, back: box()?.value ?? null, chats: a !== b };
+  const open = [...document.querySelectorAll("[aria-current='page']")].map((e) => e.textContent).join(" | ");
+  return { started, inOther, back: box()?.value ?? null, chats: a !== b, open };
 })();
