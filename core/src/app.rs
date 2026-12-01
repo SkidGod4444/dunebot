@@ -399,6 +399,7 @@ impl App {
             .ok()
             .flatten()
             .and_then(|v| Mode::from_key(&v))
+            .filter(|m| !(a.once_only() && *m == Mode::Always))
             .unwrap_or_else(|| a.default_mode())
     }
 
@@ -407,6 +408,9 @@ impl App {
         let m = Mode::from_key(mode).ok_or_else(|| anyhow!("unknown mode \"{mode}\""))?;
         if m == Mode::Auto && a != Action::RunCommand {
             bail!("Auto is only for commands");
+        }
+        if m == Mode::Always && a.once_only() {
+            bail!("\"{}\" asks every time", a.label());
         }
         self.db(|d| d.set_setting(&format!("mode.{}", a.key()), m.key()))?;
         self.db(|d| d.ledger_add(None, "settings", a.key(), m.key(), "changed in Settings"))?;
@@ -417,7 +421,13 @@ impl App {
         let modes: Vec<Value> = Action::ALL
             .iter()
             .map(|a| {
-                let choices: &[&str] = if *a == Action::RunCommand { &["auto", "ask", "always", "never"] } else { &["ask", "always", "never"] };
+                let choices: &[&str] = if *a == Action::RunCommand {
+                    &["auto", "ask", "always", "never"]
+                } else if a.once_only() {
+                    &["ask", "never"]
+                } else {
+                    &["ask", "always", "never"]
+                };
                 json!({ "action": a.key(), "label": a.label(), "mode": self.mode(*a).key(), "choices": choices, "mac": a.mac_only() })
             })
             .collect();
@@ -567,7 +577,7 @@ impl App {
                 } else {
                     match self.ask(thread_id, action, target, detail, why.as_deref()).await {
                         Some(Decision::Once) => "approved once",
-                        Some(Decision::Chat) if from_phone => "approved once",
+                        Some(Decision::Chat) if from_phone || action.once_only() => "approved once",
                         Some(Decision::Chat) => {
                             self.grants.lock().unwrap().insert((thread_id.to_string(), action));
                             "approved for this chat"
@@ -597,7 +607,7 @@ impl App {
         let shown = why.and_then(|w| detail.strip_suffix(&format!("; asked because {w}"))).unwrap_or(detail);
         let meta = json!({
             "approvalId": id, "action": action.key(), "label": action.label(),
-            "target": target, "detail": shown, "why": why, "status": "pending",
+            "target": target, "detail": shown, "why": why, "status": "pending", "onceOnly": action.once_only(),
         });
         let msg = self.add_message(thread_id, "approval", action.label(), meta.clone()).ok()?;
         self.pending.lock().unwrap().insert(id.clone(), Pending { tx, thread_id: thread_id.to_string(), shown: std::time::Instant::now() });

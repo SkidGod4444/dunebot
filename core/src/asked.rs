@@ -88,10 +88,11 @@ pub enum MacApp {
     Messages,
     Calendar,
     Reminders,
+    Shortcuts,
 }
 
 impl MacApp {
-    pub const ALL: [MacApp; 5] = [MacApp::Notes, MacApp::Mail, MacApp::Messages, MacApp::Calendar, MacApp::Reminders];
+    pub const ALL: [MacApp; 6] = [MacApp::Notes, MacApp::Mail, MacApp::Messages, MacApp::Calendar, MacApp::Reminders, MacApp::Shortcuts];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -100,6 +101,7 @@ impl MacApp {
             MacApp::Messages => "Messages",
             MacApp::Calendar => "Calendar",
             MacApp::Reminders => "Reminders",
+            MacApp::Shortcuts => "Shortcuts",
         }
     }
 
@@ -151,6 +153,13 @@ impl MacApp {
             MacApp::Reminders => words.iter().any(|w| {
                 matches!(*w, "reminders" | "reminder" | "to-do" | "to-dos" | "todo" | "todos" | "रिमाइंडर" | "रिमाइंडर्स")
             }),
+            // Apple Shortcuts: "run my Focus shortcut", "my shortcuts", "शॉर्टकट". Not a keyboard
+            // shortcut ("what's the keyboard shortcut for undo?"). Only names are listed, and every
+            // run asks.
+            MacApp::Shortcuts => {
+                const SHORTCUT: &[&str] = &["shortcut", "shortcuts", "शॉर्टकट", "शॉर्टकट्स"];
+                words.iter().enumerate().any(|(i, w)| SHORTCUT.contains(w) && !(i > 0 && matches!(words[i - 1], "keyboard" | "key")))
+            }
         }
     }
 }
@@ -353,6 +362,9 @@ mod tests {
         assert_eq!(named_apps("मेरा कैलेंडर देखो"), vec![MacApp::Calendar]);
         assert_eq!(named_apps("what's on my to-do list"), vec![MacApp::Reminders]);
         assert_eq!(named_apps("check my reminders and my calendar"), vec![MacApp::Calendar, MacApp::Reminders]);
+        assert_eq!(named_apps("run my Lights off shortcut"), vec![MacApp::Shortcuts]);
+        assert_eq!(named_apps("मेरा फोकस शॉर्टकट चलाओ"), vec![MacApp::Shortcuts]);
+        assert!(named_apps("what's the keyboard shortcut for undo?").is_empty());
         assert!(named_apps("remind me to call mom at 5").is_empty());
         assert_eq!(named_apps("find the lease in Apple Notes"), vec![MacApp::Notes]);
         assert_eq!(named_apps("check notes for the wifi password"), vec![MacApp::Notes]);
@@ -475,6 +487,9 @@ mod tests {
         assert!(may_read_app("t-agenda2", MacApp::Notes, false).unwrap_err().contains("schedule"));
         assert!(may_read_app("t-agenda2", MacApp::Mail, false).unwrap_err().contains("schedule"));
         assert!(may_read_app("t-agenda2", MacApp::Calendar, false).is_ok());
+        // Shortcuts aren't among them: a schedule naming one is refused.
+        begin("t-lights", Origin::Schedule, "every night at 11: run my Lights off shortcut");
+        assert!(may_read_app("t-lights", MacApp::Shortcuts, false).unwrap_err().contains("schedule"));
         // A schedule that doesn't name it doesn't read it.
         begin("t-other", Origin::Schedule, "summarise the news");
         assert!(may_read_app("t-other", MacApp::Calendar, false).unwrap_err().contains("only when its own text names it"));

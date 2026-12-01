@@ -171,7 +171,7 @@ voice local even with keys saved.
   matching can miss a disguised command, and a plain fetch can carry text in its address. On Windows
   Auto always asks. Scheduled chats always ask.
 - **The file tools never touch,** whatever the settings: SSH/GPG keys, cloud and package logins,
-  keychains, browser profiles, Messages, Mail, Notes, Calendar and Reminders data, iPhone backups, `.env` files, Dune
+  keychains, browser profiles, Messages, Mail, Notes, Calendar, Reminders and Shortcuts data, iPhone backups, `.env` files, Dune
   Bot's own data; and while Dune Bot has Full Disk Access, every app's data folder (Safari, chat
   apps, every app's container). A command
   you allow runs with your full access and can reach these; the card shows it first.
@@ -218,6 +218,14 @@ voice local even with keys saved.
   event never invites anyone, and a reminder with a time alerts you then. Dune Bot never changes,
   completes or deletes either. macOS asks once for each (Privacy & Security › Calendars, Reminders).
   The activity log keeps the dates and words asked for and each addition's card, never what was read.
+- **Apple Shortcuts** (macOS: `list_shortcuts`, `run_shortcut`, `core/src/macapps/shortcuts.rs`)
+  go through macOS's own `shortcuts` command. Only once you've said "shortcut" in the chat (not a
+  "keyboard shortcut"): an agent sees your shortcuts' names and folders, and runs one by its exact
+  name after you allow it on a card, **every time**. A shortcut does whatever it was built to do and
+  Dune Bot can't see inside it, so Permissions offers no "Always" for running one and the card no
+  "for this chat"; schedules and new bots can't run one. The card names the shortcut and its folder
+  and shows its whole input; what it gives back is fenced as data, and a run is stopped after
+  2 minutes. The card guards Dune Bot's own tool: clicks and commands can still open Shortcuts.
 - **Finding where you are** (`find_location`) asks the system: macOS Location Services, Windows'
   location service, and on Linux the desktop's Location portal (GeoClue; on GNOME, Settings ›
   Privacy › Location Services must be on). Without GPS the place comes from the Wi-Fi networks
@@ -400,6 +408,8 @@ python3 -I scripts/core_mail_turn.py core/target/debug/dunebot-core "$(mktemp -d
                                       # Notes and Mail with a stand-in osascript, made-up data (macOS, Linux)
 python3 -I scripts/core_calendar_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # Calendar and Reminders, the script playing the app (any system)
+python3 -I scripts/core_shortcuts_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+                                      # Shortcuts with a stand-in shortcuts command (macOS, Linux)
 node scripts/check_calendar.mjs [Dunebot.app]   # a real read through a built app (macOS): counts only
 ```
 

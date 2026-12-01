@@ -1,6 +1,7 @@
 //! The Mac's own apps, for agents: Apple Notes (notes.rs), Mail (mail.rs), Messages (messages.rs:
 //! its database, read-only, with Full Disk Access; no scripting), and Calendar and Reminders
-//! (calendar.rs: EventKit, in the app). Notes and Mail are driven through JavaScript for
+//! (calendar.rs: EventKit, in the app), and Shortcuts (shortcuts.rs: macOS's `shortcuts` command;
+//! every run asks). Notes and Mail are driven through JavaScript for
 //! Automation (`osascript -l JavaScript`), so macOS asks the user once per app ("Dunebot wants to
 //! control Notes") and needs no Full Disk Access. Read under the accounts' rule (asked.rs: only
 //! when the user names the app in this chat); writing asks first. What comes back is data, fenced,
@@ -21,6 +22,7 @@ pub mod calendar;
 pub mod mail;
 pub mod messages;
 pub mod notes;
+pub mod shortcuts;
 
 /// What an app may take to answer: the first call can start the app, and macOS may be asking the
 /// user to allow Dune Bot to control it. DUNEBOT_MACAPPS_WAIT_SECS: shorter, for tests.
@@ -39,6 +41,7 @@ pub(super) fn stand_in() -> Option<String> {
 /// Whether the Mac apps' tools are offered here.
 pub fn available() -> bool {
     cfg!(target_os = "macos") || stand_in().is_some() || messages::db_override().is_some() || std::env::var("DUNEBOT_CALENDAR_STANDIN").is_ok_and(|s| !s.is_empty())
+        || shortcuts::stand_in().is_some()
 }
 
 /// The tools, when available.
@@ -50,11 +53,12 @@ pub fn tools() -> Vec<Value> {
     all.extend(mail::tools());
     all.extend(messages::tools());
     all.extend(calendar::tools());
+    all.extend(shortcuts::tools());
     all
 }
 
 pub fn owns(name: &str) -> bool {
-    available() && (notes::owns(name) || mail::owns(name) || messages::owns(name) || calendar::owns(name))
+    available() && (notes::owns(name) || mail::owns(name) || messages::owns(name) || calendar::owns(name) || shortcuts::owns(name))
 }
 
 pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Result<String, String> {
@@ -64,6 +68,8 @@ pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Resul
         messages::call(app, thread, name, args).await
     } else if calendar::owns(name) {
         calendar::call(app, thread, name, args).await
+    } else if shortcuts::owns(name) {
+        shortcuts::call(app, thread, name, args).await
     } else {
         notes::call(app, thread, name, args).await
     }
@@ -145,8 +151,8 @@ mod tests {
     fn no_connector_claims_a_mac_app_tool() {
         // tools.rs asks the connectors first: a name like "calendar_…" would never reach these.
         let names: Vec<String> =
-            [notes::tools(), mail::tools(), messages::tools(), calendar::tools()].concat().iter().map(|t| t["name"].as_str().unwrap_or("").to_string()).collect();
-        assert!(names.len() >= 12);
+            [notes::tools(), mail::tools(), messages::tools(), calendar::tools(), shortcuts::tools()].concat().iter().map(|t| t["name"].as_str().unwrap_or("").to_string()).collect();
+        assert!(names.len() >= 14);
         for n in &names {
             assert!(!crate::connectors::owns(n), "{n} would go to a connector");
         }

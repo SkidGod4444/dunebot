@@ -69,6 +69,8 @@ export const MAY: [string, string][] = [
         ["messages-read", "Read Messages"],
         ["apple-calendar-read", "Read Apple Calendar"],
         ["reminders-read", "Read Reminders"],
+        ["shortcuts-read", "See Shortcuts"],
+        ["shortcuts-run", "Run Shortcuts"],
       ] as [string, string][])
     : []),
 ];
@@ -87,10 +89,11 @@ export const MAY_ACCOUNTS: [string, string][] = [
       ] as [string, string][])
     : []),
 ];
-/** What a new bot starts with: everything on this computer but your Messages, and no changes in
- * your accounts (sending, posting, editing), so a bot never sends or posts until you switch that on
- * for it. */
-export const MAY_NEW = MAY.map(([k]) => k).filter((k) => k !== "messages-read");
+/** What a new bot starts with: everything on this computer but your Messages and running your
+ * Shortcuts, and no changes in your accounts (sending, posting, editing), so a bot never sends or
+ * posts until you switch that on for it (policy.rs new_bots_lack). */
+const NEW_LACKS = ["messages-read", "shortcuts-run"];
+export const MAY_NEW = MAY.map(([k]) => k).filter((k) => !NEW_LACKS.includes(k));
 /** Every action a bot may be given (the core checks the same list: team.rs, policy.rs). */
 export const MAY_ALL: [string, string][] = [...MAY, ...MAY_ACCOUNTS];
 
@@ -105,9 +108,10 @@ export function mayText(may: string[]) {
   const no = MAY_ALL.filter(([k]) => !may.includes(k)).map(([k]) => k);
   if (!no.length) return "May do what Permissions allows";
   if (no.length === MAY_ACCOUNTS.length && MAY_ACCOUNTS.every(([k]) => no.includes(k))) return "No account changes; the rest Permissions allows";
-  // A new bot on a Mac: no account changes, and not your Messages either (team.rs, policy.rs).
-  if (no.length === MAY_ACCOUNTS.length + 1 && no.includes("messages-read") && MAY_ACCOUNTS.every(([k]) => no.includes(k)))
-    return "No account changes or Messages; the rest Permissions allows";
+  // A new bot on a Mac: no account changes, and not your Messages or running Shortcuts either (team.rs, policy.rs).
+  const lacks = NEW_LACKS.filter((k) => MAY.some(([x]) => x === k));
+  if (no.length === MAY_ACCOUNTS.length + lacks.length && lacks.every((k) => no.includes(k)) && MAY_ACCOUNTS.every(([k]) => no.includes(k)))
+    return "No account changes, Messages or running Shortcuts; the rest Permissions allows";
   if (!yes.length) return "Only answers and hands over";
   return no.length < yes.length ? `May do all but: ${no.map(label).join(", ")}` : `May: ${yes.map(label).join(", ")}`;
 }

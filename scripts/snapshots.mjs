@@ -89,6 +89,13 @@ const SHOTS = [
   // Activity in plain words (a file change you allowed, a schedule and a bot added).
   ["activity", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "activity.js") }],
   ["permissions", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions.js") }],
+  // A Shortcuts run's card: its two-line input whole in the box, and no "for this chat" (a stand-in
+  // shortcuts command, a script with #!, so not on Windows).
+  ...(process.platform === "win32" ? [] : [["approval-shortcut", "main", {
+    DUNEBOT_SHORTCUTS: path.join(root, "scripts", "shortcuts_standin.py"),
+    DUNEBOT_SHORTCUTS_LOG: path.join(os.tmpdir(), "dunebot-snap-shortcuts.jsonl"),
+    DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "approval-shortcut.js"),
+  }]]),
   // Settings (bottom of the sidebar, or ⌘,): the look, keys, voice and updates; Permissions keeps every safety control.
   ["settings", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "settings.js") }],
   ["permissions-voice", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-voice.js") }],
@@ -114,8 +121,8 @@ const SHOTS = [
 const problems = [];
 // The New bot editor's chips, a Mac's page (the Mac's own apps: reading in the first group, changes
 // with the accounts); other systems' pages have 10 and 5.
-const BOT_PILLS_MAC = "15,9";
-const MAC_ONLY = ["notes-read", "notes-write", "mail-read", "mail-draft", "messages-read", "apple-calendar-read", "apple-calendar-write", "reminders-read", "reminders-write"];
+const BOT_PILLS_MAC = "17,9";
+const MAC_ONLY = ["notes-read", "notes-write", "mail-read", "mail-draft", "messages-read", "apple-calendar-read", "apple-calendar-write", "reminders-read", "reminders-write", "shortcuts-read", "shortcuts-run"];
 // The core's default for a new bot, as the page sees it: a Mac drawing another system's page has a
 // core that offers the Mac's apps, which that page doesn't show.
 const botCore = (res) => (res.coreDefault ?? []).filter((k) => res.platform === "darwin" || !MAC_ONLY.includes(k));
@@ -285,7 +292,7 @@ for (const theme of ["light", "dark"])
             res.on?.[0]?.length === botCore(res).length &&
             res.on?.[1]?.length === 0 &&
             !res.coreDefault.some((k) => accounts.includes(k)) &&
-            res.summary?.some((s) => /No account changes( or Messages)?; the rest Permissions allows$/.test(s))
+            res.summary?.some((s) => /No account changes(, Messages or running Shortcuts)?; the rest Permissions allows$/.test(s))
           : name === "schedules-delete"
             ? res?.dialog === "Delete this schedule?" && /won't run again/.test(res.text ?? "") && res.focused === "Cancel" && res.faded === 0 && res.rows === 5 && res.left === 5 && res.inView === true
             : res?.started === true &&
@@ -351,6 +358,17 @@ for (const theme of ["light", "dark"])
       if (!ok) problems.push(`${name} ${theme}: the dictation key picker didn't pick Ctrl twice (${JSON.stringify(res)})`);
       else note += ` dictation key: ${res.buttons.join(" / ")}; picked ${res.picked}${mac ? "; Apple Dictation warning shown" : ""}`;
     }
+    if (name === "approval-shortcut") {
+      let res = null;
+      try {
+        res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
+      } catch {}
+      const ok = res?.found && res.box.startsWith('Shortcuts: run "Echo back" (folder "Tools")\n\nIts input:\nfirst line\nsecond line\n\n')
+        && res.box.includes("can't see what this shortcut does") && res.buttons.includes("Allow once") && res.buttons.includes("Don't allow")
+        && !res.buttons.some((b) => /chat/i.test(b)) && res.oneLine === 0;
+      if (!ok) problems.push(`${name} ${theme}: the card should show the whole input in its box and offer no "for this chat" (${JSON.stringify(res)})`);
+      else note += " the input whole in the box; Allow once and Don't allow only";
+    }
     if (name === "permissions") {
       // The Mac's own apps' rows on a Mac only (a Mac drawing Windows' page has none).
       let res = null;
@@ -358,9 +376,9 @@ for (const theme of ["light", "dark"])
         res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
       } catch {}
       const mac = res?.platform === "darwin";
-      const rows = ["notesRead", "notesWrite", "mailRead", "mailDraft", "messagesRead", "messagesExplained", "calendarRead", "calendarWrite", "remindersRead", "remindersWrite"];
-      if (!res || rows.some((k) => res[k] !== mac)) problems.push(`${name} ${theme}: the Mac apps' rows (Notes, Mail, Messages, Calendar, Reminders) should be ${mac ? "shown" : "hidden"} (${JSON.stringify(res)})`);
-      else note += mac ? " Notes, Mail, Messages, Calendar and Reminders rows shown" : " no Mac app rows";
+      const rows = ["notesRead", "notesWrite", "mailRead", "mailDraft", "messagesRead", "messagesExplained", "calendarRead", "calendarWrite", "remindersRead", "remindersWrite", "shortcutsRead", "shortcutsRun"];
+      if (!res || rows.some((k) => res[k] !== mac)) problems.push(`${name} ${theme}: the Mac apps' rows (Notes, Mail, Messages, Calendar, Reminders, Shortcuts) should be ${mac ? "shown" : "hidden"} (${JSON.stringify(res)})`);
+      else note += mac ? " Notes, Mail, Messages, Calendar, Reminders and Shortcuts rows shown" : " no Mac app rows";
     }
     if (name === "settings-updates") {
       // The switch saves "off" and "on"; a newer version shows with a link to the releases page; and
