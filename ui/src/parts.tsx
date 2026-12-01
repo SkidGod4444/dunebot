@@ -309,6 +309,11 @@ function useOnScreenSince() {
 
 export function ApprovalCard({ m, agent, bar }: { m: Message; agent: string; bar?: boolean }) {
   const { approvalId, action, target, detail, status, why, label: coreLabel } = m.meta;
+  // A detail of more than one line (a new note, a Mail draft), or a long one (a Slack message, an X
+  // post), goes in the box under what's asked, whole, so Allow waits until it's all been seen, as
+  // for a long command. A folder ("in ~/…") stays on its own line.
+  const long = typeof detail === "string" && (detail.includes("\n") || (detail.length > 100 && !/^in (\/|~|[A-Za-z]:\\)/.test(detail)));
+  const boxed = long ? `${target}\n\n${detail}` : target;
   const readLongEnough = useOnScreenSince();
   // A long command doesn't all fit in its box. How many lines are out of sight, and whether you've
   // seen them (Show all, or scrolled the box to its end): until then the card says so under the box
@@ -325,7 +330,7 @@ export function ApprovalCard({ m, agent, bar }: { m: Message; agent: string; bar
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [target, status, whole]);
+  }, [boxed, status, whole]);
   const allow = (decision: "once" | "chat") => {
     if (hidden > 0 && !seen) return toast("The command goes on below the box: read all of it first (Show all).");
     if (!readLongEnough()) return toast("Take a second to read the card first.");
@@ -370,9 +375,9 @@ export function ApprovalCard({ m, agent, bar }: { m: Message; agent: string; bar
             const el = e.currentTarget;
             if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) setSeen(true);
           }}
-          className={`${whole ? "" : bar ? "max-h-32" : "max-h-60"} overflow-auto whitespace-pre-wrap break-all rounded-xl border border-line bg-white px-3 py-2.5 font-mono text-[12.5px] leading-[1.5] select-text`}
+          className={`${whole ? "" : bar ? "max-h-32" : "max-h-60"} overflow-auto whitespace-pre-wrap ${long ? "break-words" : "break-all"} rounded-xl border border-line bg-white px-3 py-2.5 font-mono text-[12.5px] leading-[1.5] select-text`}
         >
-          {target}
+          {boxed}
         </pre>
         {hidden > 0 && !whole && !seen && (
           <div className="pointer-events-none absolute inset-x-px bottom-px flex justify-center rounded-b-xl bg-linear-to-t from-white from-45% to-transparent pt-7 pb-1.5">
@@ -388,7 +393,7 @@ export function ApprovalCard({ m, agent, bar }: { m: Message; agent: string; bar
           </div>
         )}
       </div>
-      {detail && <p className="mt-2 truncate text-[13px] text-muted" title={detail}>{tidyDetail(detail)}</p>}
+      {detail && !long && <p className="mt-2 truncate text-[13px] text-muted" title={detail}>{tidyDetail(detail)}</p>}
       {why && <p className="mt-1 text-[13px] text-ink">Asking because {why}.</p>}
       <div className="mt-3.5 flex flex-wrap items-center gap-2">
         <button onClick={() => allow("once")} className="h-9 rounded-full bg-ink px-4 text-[14px] font-semibold text-white hover:bg-black">
