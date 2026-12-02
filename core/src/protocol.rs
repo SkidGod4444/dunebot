@@ -130,6 +130,8 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
         "calendar.result" => app.calendar_result(p)?,
         // The app only: whether the click asked for by an `input.click` event was made.
         "input.result" => app.input_result(p)?,
+        // The app only: the user's selection, asked for by a `selection.request` event.
+        "selection.result" => app.selection_result(p)?,
         "settings.get" => app.settings_json(),
         // The user's accounts (connectors/). Pages see states and names, never a sign-in.
         "connectors.list" => crate::connectors::list(app),

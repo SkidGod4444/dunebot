@@ -50,10 +50,12 @@ pub enum Action {
     ShortcutsRun,
     /// The address and title of the front tab in the user's browser (macapps/browser.rs).
     BrowserRead,
+    /// The text the user has selected in the app they're in (tools/selection.rs): every system.
+    SelectionRead,
 }
 
 impl Action {
-    pub const ALL: [Action; 27] = [
+    pub const ALL: [Action; 28] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -81,6 +83,7 @@ impl Action {
         Action::ShortcutsRead,
         Action::ShortcutsRun,
         Action::BrowserRead,
+        Action::SelectionRead,
     ];
 
     pub fn key(self) -> &'static str {
@@ -112,6 +115,7 @@ impl Action {
             Action::ShortcutsRead => "shortcuts-read",
             Action::ShortcutsRun => "shortcuts-run",
             Action::BrowserRead => "browser-read",
+            Action::SelectionRead => "selection-read",
         }
     }
 
@@ -144,6 +148,7 @@ impl Action {
             Action::ShortcutsRead => "See your Shortcuts",
             Action::ShortcutsRun => "Run your Shortcuts",
             Action::BrowserRead => "Read your browser's front tab",
+            Action::SelectionRead => "Read what you've selected",
         }
     }
 
@@ -167,6 +172,8 @@ impl Action {
             Action::SlackWrite | Action::GmailWrite | Action::NotionWrite | Action::CalendarWrite | Action::XPost => Mode::Ask,
             // Notes are read like an account: only when the user names them in the chat (asked.rs).
             Action::NotesRead | Action::MailRead | Action::AppleCalendarRead | Action::RemindersRead | Action::ShortcutsRead | Action::BrowserRead => Mode::Always,
+            // The text the user highlighted, read only once they point at it (asked.rs): no card.
+            Action::SelectionRead => Mode::Always,
             // Every run asks (once_only): the user's choice, 2026-12-01.
             Action::ShortcutsRun => Mode::Ask,
             Action::NotesWrite | Action::MailDraft | Action::AppleCalendarWrite | Action::RemindersWrite => Mode::Ask,

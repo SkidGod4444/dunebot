@@ -124,6 +124,7 @@ fn doing(a: Action) -> &'static str {
         Action::ShortcutsRead => "see Shortcuts",
         Action::ShortcutsRun => "run Shortcuts",
         Action::BrowserRead => "read the browser's front tab",
+        Action::SelectionRead => "read the text the user selected",
     }
 }
 
@@ -153,6 +154,7 @@ fn action_of(tool: &str) -> Option<Action> {
         "list_shortcuts" => Action::ShortcutsRead,
         "run_shortcut" => Action::ShortcutsRun,
         "read_browser_tab" => Action::BrowserRead,
+        "read_selection" => Action::SelectionRead,
         _ => return None,
     })
 }
@@ -1037,9 +1039,9 @@ mod tests {
         assert!(theirs.contains("doesn't let you create or change files; look inside folders;") && theirs.contains("; find where the computer is;"), "{theirs}");
         // Notes only where its tools exist (macOS).
         if crate::macapps::available() {
-            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; draft emails in Mail; read Messages; read Apple Calendar; add events to Apple Calendar; read Reminders; add reminders; see Shortcuts; run Shortcuts; or read the browser's front tab:"), "{theirs}");
+            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; draft emails in Mail; read Messages; read Apple Calendar; add events to Apple Calendar; read Reminders; add reminders; see Shortcuts; run Shortcuts; read the browser's front tab; or read the text the user selected:"), "{theirs}");
         } else {
-            assert!(theirs.contains("; or post on X:") && !theirs.contains("notes:"), "{theirs}");
+            assert!(theirs.contains("; post on X; or read the text the user selected:") && !theirs.contains("read notes"), "{theirs}");
         }
         let plain = instructions(&r.app, &r.chat("claude"));
         assert!(plain.contains("The user has made bots") && plain.contains("- Researcher:") && !plain.contains("You are"), "{plain}");

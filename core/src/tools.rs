@@ -189,11 +189,14 @@ pub fn list() -> Value {
         }));
     }
     tools.as_array_mut().expect("a list").extend(teach::list());
+    tools.as_array_mut().expect("a list").extend(selection::list());
     tools
 }
 
 /// Teaching: point_at and clear_pointer (tools/teach.rs).
 mod teach;
+/// The text the user has selected in the app they're in (tools/selection.rs).
+mod selection;
 
 /// The text for the agent, whether it failed, and a picture (an MCP image block) when there is one.
 pub async fn call(app: &Arc<App>, thread: &Thread, name: &str, args: &Value) -> (String, bool, Option<Value>) {
@@ -228,6 +231,7 @@ pub async fn call(app: &Arc<App>, thread: &Thread, name: &str, args: &Value) -> 
         "drag" => drag(app, thread, args).await,
         "type_text" => type_text(app, thread, args).await,
         "press_keys" => press_keys(app, thread, args).await,
+        _ if selection::owns(name) => selection::read(app, thread).await,
         // The user's accounts (connectors/): each read only when the user asked for it in this chat.
         _ if crate::connectors::owns(name) => crate::connectors::call(app, thread, name, args).await,
         // Apple Notes (macapps/): read only when the user asked for their notes in this chat.
