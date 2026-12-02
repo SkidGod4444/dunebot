@@ -173,7 +173,7 @@ impl MacApp {
                 const BROWSERS: &[&str] = &["safari", "chrome", "brave"];
                 words.windows(2).any(|p| {
                     (THIS.contains(&p[0]) && PAGE.contains(&p[1]))
-                        || (matches!(p[0], "in" | "my" | "from" | "on") && BROWSERS.contains(&p[1]))
+                        || (matches!(p[0], "in" | "my" | "from") && BROWSERS.contains(&p[1]))
                         || (BROWSERS.contains(&p[0]) && matches!(p[1], "tab" | "tabs" | "page" | "window"))
                         || (matches!(p[0], "my" | "this") && p[1] == "browser")
                 }) || words.windows(3).any(|p| THIS.contains(&p[0]) && p[1] == "web" && matches!(p[2], "page" | "site"))
@@ -426,7 +426,7 @@ mod tests {
         for said in ["summarise this page", "what's this site?", "my current tab", "what's open in Safari?", "this web page", "इस पेज का सार बताओ"] {
             assert_eq!(named_apps(said), vec![MacApp::Browser], "{said}");
         }
-        for said in ["page 3 of the PDF", "send me a link", "be brave", "open the browser settings"] {
+        for said in ["page 3 of the PDF", "send me a link", "be brave", "open the browser settings", "we're going on safari next year"] {
             assert!(!named_apps(said).contains(&MacApp::Browser), "{said}");
         }
         assert!(named_apps("remind me to call mom at 5").is_empty());

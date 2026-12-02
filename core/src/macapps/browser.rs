@@ -36,7 +36,7 @@ pub fn owns(name: &str) -> bool {
 pub fn tools() -> Vec<Value> {
     vec![json!({
         "name": TAB,
-        "description": "The address and title of the front tab in the user's web browser on this Mac (Safari, Chrome or Brave), never the page's text. Only when the user asked about \"this page\", \"this tab\", \"this site\" or named the browser in this conversation; otherwise it's refused and you say how to ask. Without `browser`: the browser in front, else the only one open; if two are open, ask the user which. Never reads a private or incognito window, and never opens a browser. To know what the page says, ask the user to paste it, or fetch the address yourself if it's a public page.",
+        "description": "The address and title of the front tab in the user's web browser on this Mac (Safari, Chrome or Brave), never the page's text. Only when the user asked about \"this page\", \"this tab\", \"this site\" or named the browser in this conversation; otherwise it's refused and you say how to ask. Without `browser`: the browser in front, else the only one open; if two are open, ask the user which. Never reads an incognito window in Chrome or Brave. Safari doesn't say whether a window is private, so a private Safari window's tab can be read: don't tell the user otherwise. Never opens a browser. To know what the page says, ask the user to paste it, or fetch the address yourself if it's a public page.",
         "inputSchema": {
             "type": "object",
             "properties": {
