@@ -18,7 +18,7 @@
   const real = dm.get().modes;
   dm.set({ modes: real.map((r) => (r.action === "read-file" ? { ...r, beta: true } : r)) });
   await sleep(200);
-  beta.forced = pilled();
+  beta.forced = pilled().sort();
   beta.note = [...document.querySelectorAll("p")].some((p) => p.textContent === "Beta: new, and so far tried only on test machines.");
   dm.set({ modes: real });
   await sleep(200);
