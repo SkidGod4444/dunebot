@@ -135,6 +135,11 @@ export function Permissions() {
               A notification at the time you asked for ("remind me in 20 minutes to stretch", "at 5 pm tell me to call Mum"), titled "Reminder you set", with a copy on your phone when it's paired. Both go out only while this computer is awake and Dune Bot is running; if it's asleep or closed then, you'll see it late, marked missed. Set from your phone too, with no switch needed. Only in your own chats: never for a schedule or another bot, so nothing an agent reads can put one on your screen. Not Apple Reminders: say "Reminders" or a list's name for those.
             </p>
           )}
+          {r.action === "documents-read" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">
+              The words in a PDF, Word, PowerPoint or OpenDocument file, which go to the agent. Never pictures: a scanned PDF has no words to read. On Ask, a card names the file first; "for this chat" lets the rest of that chat read documents without asking again. Never the off-limits places below, and never while "Read a file" is off. From your phone only with "Read my files from my phone" on, and only an OK here lets it read. Other text files go by "Read a file".
+            </p>
+          )}
           {r.action === "mail-draft" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">Drafts only, shown whole on a card first, then left in Mail's Drafts for you to send. Dune Bot never sends, deletes or moves mail.</p>
           )}

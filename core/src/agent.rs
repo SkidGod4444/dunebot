@@ -606,6 +606,8 @@ async fn echo_turn(app: &Arc<App>, thread: &Thread, text: &str, turn: &mut Turn)
         "run" if !rest.is_empty() => Some(("run_command", json!({ "command": rest }))),
         "ls" | "list" => Some(("list_folder", json!({ "path": if rest.is_empty() { "." } else { rest } }))),
         "read" if !rest.is_empty() => Some(("read_file", json!({ "path": rest }))),
+        // read_file with its arguments as JSON (a document's pages, start): `fdoc {"path": …, "pages": "2-3"}`.
+        "fdoc" => Some(("read_file", serde_json::from_str(rest).unwrap_or_else(|_| json!({})))),
         "look" => Some(("look_at_screen", json!({}))),
         "where" => Some(("find_location", json!({}))),
         // The user's selection (tools/selection.rs): `rsel` (a word that doesn't point at it).

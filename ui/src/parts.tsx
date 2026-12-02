@@ -264,6 +264,7 @@ const ASK: Record<string, string> = {
   "clipboard-read": "read your clipboard",
   "clipboard-write": "copy this to your clipboard",
   "quick-reminders": "set reminders for you",
+  "documents-read": "read this document",
   "selection-read": "read the text you've selected",
 };
 
@@ -286,6 +287,7 @@ const ALL_IN_CHAT: Record<string, string> = {
   "clipboard-read": "Allow clipboard reads in this chat",
   "clipboard-write": "Allow copies in this chat",
   "quick-reminders": "Allow reminders in this chat",
+  "documents-read": "Allow document reads in this chat",
   "selection-read": "Allow reading your selection in this chat",
 };
 
