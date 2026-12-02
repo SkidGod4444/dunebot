@@ -58,6 +58,10 @@ pub enum Action {
     /// A one-off reminder the user asked for, shown as a notification at its time (remind.rs): set,
     /// list and cancel. Any system; only in the user's own chats.
     QuickReminders,
+    /// The text of a PDF, Word, PowerPoint or OpenDocument file (read_file, tools/documents.rs; every
+    /// system). Its own permission, Ask by default (the user's choice, 2026-12-02: a tax return or a
+    /// bank statement isn't read without a card); "Read a file" still decides text files.
+    DocumentsRead,
     /// Saving or changing a draft in the user's Outlook (connectors/microsoft.rs). Never sending.
     OutlookMailWrite,
     /// Adding or changing an event in the user's Outlook calendar, with nobody invited.
@@ -65,7 +69,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 32] = [
+    pub const ALL: [Action; 33] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -96,6 +100,7 @@ impl Action {
         Action::ClipboardRead,
         Action::ClipboardWrite,
         Action::QuickReminders,
+        Action::DocumentsRead,
         Action::OutlookMailWrite,
         Action::OutlookCalendarWrite,
     ];
@@ -132,6 +137,7 @@ impl Action {
             Action::ClipboardRead => "clipboard-read",
             Action::ClipboardWrite => "clipboard-write",
             Action::QuickReminders => "quick-reminders",
+            Action::DocumentsRead => "documents-read",
             Action::OutlookMailWrite => "outlook-mail-write",
             Action::OutlookCalendarWrite => "outlook-calendar-write",
         }
@@ -169,6 +175,7 @@ impl Action {
             Action::ClipboardRead => "Read your clipboard",
             Action::ClipboardWrite => "Copy to your clipboard",
             Action::QuickReminders => "Set reminders for you",
+            Action::DocumentsRead => "Read PDFs and Word files",
             Action::OutlookMailWrite => "Draft or change email in Outlook",
             Action::OutlookCalendarWrite => "Add or change Outlook calendar events",
         }
@@ -205,6 +212,8 @@ impl Action {
             Action::ClipboardRead | Action::ClipboardWrite => Mode::Always,
             // A notification at a time the user asked for, in their own chats only (remind.rs).
             Action::QuickReminders => Mode::Always,
+            // A card names the file first; "for this chat" covers the rest of that chat (2026-12-02).
+            Action::DocumentsRead => Mode::Ask,
             // Like Gmail's and Google Calendar's.
             Action::OutlookMailWrite | Action::OutlookCalendarWrite => Mode::Ask,
         }
@@ -232,7 +241,7 @@ impl Action {
     /// Beta (the user's choice, 2026-12-02): new, and so far tried only on test machines (CI's),
     /// not on a real computer. Permissions marks these rows "Beta". Each new feature adds its
     /// actions here; one comes off when it has been tried for real.
-    pub const BETA: &'static [Action] = &[Action::ClipboardRead, Action::ClipboardWrite, Action::QuickReminders, Action::OutlookMailWrite, Action::OutlookCalendarWrite];
+    pub const BETA: &'static [Action] = &[Action::ClipboardRead, Action::ClipboardWrite, Action::QuickReminders, Action::DocumentsRead, Action::OutlookMailWrite, Action::OutlookCalendarWrite];
 
     pub fn beta(self) -> bool {
         Self::BETA.contains(&self)
@@ -257,10 +266,10 @@ impl Action {
         )
     }
 
-    /// What a new bot starts without: changes in the user's accounts, their Messages, and running
-    /// their Shortcuts (which may do either).
+    /// What a new bot starts without: changes in the user's accounts, their Messages, running
+    /// their Shortcuts (which may do either), and their PDFs and Word files.
     pub fn new_bots_lack(self) -> bool {
-        self.is_account_change() || matches!(self, Action::MessagesRead | Action::ShortcutsRun)
+        self.is_account_change() || matches!(self, Action::MessagesRead | Action::ShortcutsRun | Action::DocumentsRead)
     }
 
     /// Asks every time: no "Always" in Permissions and no "for this chat" on the card (the user's

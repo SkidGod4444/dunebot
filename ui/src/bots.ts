@@ -77,6 +77,7 @@ export const MAY: [string, string][] = [
   ["clipboard-read", "Read clipboard"],
   ["clipboard-write", "Copy to clipboard"],
   ["quick-reminders", "Set reminders"],
+  ["documents-read", "Read PDFs and Word"],
 ];
 export const MAY_ACCOUNTS: [string, string][] = [
   ["slack-write", "Slack"],
@@ -95,10 +96,11 @@ export const MAY_ACCOUNTS: [string, string][] = [
       ] as [string, string][])
     : []),
 ];
-/** What a new bot starts with: everything on this computer but your Messages and running your
- * Shortcuts, and no changes in your accounts (sending, posting, editing), so a bot never sends or
- * posts until you switch that on for it (policy.rs new_bots_lack). */
-const NEW_LACKS = ["messages-read", "shortcuts-run"];
+/** What a new bot starts with: everything on this computer but your Messages, running your
+ * Shortcuts and your PDFs and Word files, and no changes in your accounts (sending, posting,
+ * editing), so a bot never sends or posts until you switch that on for it (policy.rs
+ * new_bots_lack). */
+const NEW_LACKS = ["messages-read", "shortcuts-run", "documents-read"];
 export const MAY_NEW = MAY.map(([k]) => k).filter((k) => !NEW_LACKS.includes(k));
 /** Every action a bot may be given (the core checks the same list: team.rs, policy.rs). */
 export const MAY_ALL: [string, string][] = [...MAY, ...MAY_ACCOUNTS];

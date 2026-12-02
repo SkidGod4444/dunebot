@@ -263,6 +263,7 @@ const ASK: Record<string, string> = {
   "clipboard-read": "read your clipboard",
   "clipboard-write": "copy this to your clipboard",
   "quick-reminders": "set reminders for you",
+  "documents-read": "read this document",
   "outlook-mail-write": "save this draft in Outlook (not sent)",
   "outlook-calendar-write": "add or change this Outlook event",
 };
@@ -286,6 +287,7 @@ const ALL_IN_CHAT: Record<string, string> = {
   "clipboard-read": "Allow clipboard reads in this chat",
   "clipboard-write": "Allow copies in this chat",
   "quick-reminders": "Allow reminders in this chat",
+  "documents-read": "Allow document reads in this chat",
   "outlook-mail-write": "Allow Outlook drafts in this chat",
   "outlook-calendar-write": "Allow Outlook calendar changes in this chat",
 };
