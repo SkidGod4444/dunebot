@@ -2,7 +2,7 @@
 name = "dunebot-native"
 version = "0.2.0"
 edition = "2024"
-description = "Dunebot's addon. macOS: notification permission, window appearance, location, the mouse and keyboard (the glass comes from electron-liquid-glass). Windows and Linux: the mouse and keyboard, and location."
+description = "Dunebot's addon. macOS: notification permission, window appearance, location, the mouse and keyboard (the glass comes from electron-liquid-glass). Windows and Linux: the mouse and keyboard, and location. Everywhere: the text the user has selected."
 
 [lib]
 crate-type = ["cdylib"]
@@ -10,11 +10,11 @@ crate-type = ["cdylib"]
 [dependencies]
 napi = { version = "3", default-features = false, features = ["napi4"] }
 napi-derive = "3"
+serde_json = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 block2 = "0.6"
-serde_json = "1"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSGeometry", "NSString", "objc2-core-foundation"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -22,9 +22,10 @@ async-io = "2"
 futures-lite = "2"
 libloading = "0.8"
 zbus = { version = "5", default-features = false, features = ["async-io"] }
+serde = "1"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows = { version = "0.62", features = ["Devices_Geolocation", "Foundation", "Win32_Foundation", "Win32_System_WinRT"] }
+windows = { version = "0.62", features = ["Devices_Geolocation", "Foundation", "Win32_Foundation", "Win32_System_WinRT", "Win32_System_Com", "Win32_System_Threading", "Win32_UI_Accessibility"] }
 
 [build-dependencies]
 napi-build = "2"
