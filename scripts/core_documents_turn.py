@@ -24,7 +24,7 @@ for name in os.listdir(fixtures):
 shutil.copy(os.path.join(fixtures, "report.docx"), os.path.join(docs, "CV.docx"))
 os.makedirs(os.path.join(docs, ".ssh"))
 shutil.copy(os.path.join(fixtures, "plain.pdf"), os.path.join(docs, ".ssh", "lease.pdf"))
-with open(os.path.join(docs, "notes.txt"), "w", encoding="utf-8") as f:
+with open(os.path.join(docs, "notes.txt"), "w", encoding="utf-8", newline="\n") as f:
     f.write("plain words in a text file\n")
 # A zip bomb: a .docx whose text unpacks to 70 MB (over the 64 MB limit) from well under 1 MB.
 buf = io.BytesIO()

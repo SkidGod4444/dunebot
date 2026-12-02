@@ -368,9 +368,18 @@ fn reading_stops_starting_pages_after_its_time() {
     assert!(out.contains("Shown: page 1. Dune Bot stopped reading there (after 0 seconds). To read on, call read_file again with pages \"2-6\"."), "{out}");
 }
 
+/// The two places for documents read at once are shared by the whole process, so the tests that
+/// read through them take turns (cargo test runs tests side by side).
+static PLACES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn my_turn() -> std::sync::MutexGuard<'static, ()> {
+    PLACES.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 #[tokio::test]
 async fn a_crash_a_hang_or_a_crowd_gets_a_plain_answer() {
     // All in one test: the count of readers at once is shared.
+    let _turn = my_turn();
     let r = guarded(Duration::from_secs(5), || -> u32 { panic!("a reader crashed, quoting SECRET-DOC-TEXT") }).await;
     assert_eq!(r.unwrap_err(), Fail::Crashed);
     assert!(!QUIET.with(Cell::get), "the quiet panic hook is only for document reading");
@@ -404,6 +413,7 @@ async fn a_crash_a_hang_or_a_crowd_gets_a_plain_answer() {
 /// places, links into them, Never), and the activity log gets the path and the kind, never the text.
 #[tokio::test]
 async fn read_file_reads_documents_under_the_file_rules() {
+    let _turn = my_turn();
     let root = std::env::temp_dir().join(format!("dunebot-docs-{}", crate::app::new_id()));
     let (data, docs) = (root.join("data"), root.join("docs"));
     std::fs::create_dir_all(docs.join(".ssh")).unwrap();
