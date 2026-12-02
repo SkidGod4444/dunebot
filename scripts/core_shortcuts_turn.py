@@ -2,8 +2,8 @@
 `shortcuts` command (shortcuts_standin.py: made-up shortcuts, never the user's). Through the test
 agent:
  - the names are seen in the user's own chat; a run only when the user said "shortcut" or their
-   words hold every word of its name ("turn the lights off" runs "Lights off"), else refused with
-   no card; a "keyboard shortcut" doesn't count;
+   one message holds every word of its name ("turn the lights off" runs "Lights off"; split across
+   two messages it doesn't), else refused with no card; a "keyboard shortcut" doesn't count;
  - once said, the names come with their folders, fenced as data; words narrow them;
  - a run asks first, every time: the card names the shortcut and its folder and shows the whole
    input, says Dune Bot can't see inside it, and offers no "for this chat"; an answer of "for this
@@ -94,12 +94,16 @@ tool, status, out = c.send(chat, cmd("shs", query="lights"))
 check("the names, in the user's own chat, before any naming", tool == "list_shortcuts" and status == "done" and "- Lights off (folder: Home)" in out, f"{status} {out[:120]!r}")
 clear()
 tool, status, out = c.send(chat, 'runsh {"name":"Echo\\u0020back"}')
-check("a run the user's words don't name: refused, no card", status == "failed" and 'don\'t name the shortcut "Echo back" or say "shortcut"' in out
+check("a run the user's words don't name: refused, no card", status == "failed" and 'names the shortcut "Echo back" or says "shortcut"' in out
       and not c.cards and not runs(), f"{status} {out[:160]!r}")
 c.send(chat, "what's the keyboard shortcut for undo?")
 tool, status, out = c.send(chat, 'runsh {"name":"Echo\\u0020back"}')
-check("a keyboard shortcut doesn't count", status == "failed" and "don't name the shortcut" in out and not c.cards, f"{status} {out[:80]!r}")
+check("a keyboard shortcut doesn't count", status == "failed" and "names the shortcut" in out and not c.cards, f"{status} {out[:80]!r}")
 words = c.chat(); c.decision = "deny"
+c.send(words, "the lights are too bright")
+c.send(words, "turn it off")
+tool, status, out = c.send(words, 'runsh {"name":"Lights\\u0020off"}')
+check("a name split across two messages: refused, no card", status == "failed" and "names the shortcut" in out and not c.cards, f"{status} {out[:80]!r}")
 c.send(words, "turn the lights off")
 tool, status, out = c.send(words, 'runsh {"name":"Lights\\u0020off"}')
 check("plain words naming it: the card asks", len(c.cards) == 1 and c.shown and c.shown[0].get("target") == 'Shortcuts: run "Lights off" (folder "Home")', f"{status} {c.shown[:1]}")
