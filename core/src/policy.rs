@@ -207,6 +207,15 @@ impl Action {
         )
     }
 
+    /// Beta (the user's choice, 2026-12-02): new, and so far tried only on test machines (CI's),
+    /// not on a real computer. Permissions marks these rows "Beta". Each new feature adds its
+    /// actions here; one comes off when it has been tried for real.
+    pub const BETA: &'static [Action] = &[];
+
+    pub fn beta(self) -> bool {
+        Self::BETA.contains(&self)
+    }
+
     /// Only on macOS (the Mac's own apps): the Permissions page hides it elsewhere.
     pub fn mac_only(self) -> bool {
         matches!(
