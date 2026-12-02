@@ -18,6 +18,9 @@ const WORDS: Record<string, Words> = {
   list_folder: { now: "Looking through a folder", done: "Looked through a folder", failed: "Couldn't open a folder" },
   search_chats: { now: "Searching your chats", done: "Searched your chats", failed: "Couldn't search past chats" },
   find_location: { now: "Finding where you are", done: "Found where you are", failed: "Couldn't find where you are" },
+  set_quick_reminder: { now: "Setting a reminder", done: "Set a reminder", failed: "Couldn't set the reminder" },
+  list_quick_reminders: { now: "Looking at your reminders", done: "Looked at your reminders", failed: "Couldn't see your reminders" },
+  cancel_quick_reminder: { now: "Cancelling a reminder", done: "Cancelled a reminder", failed: "Couldn't cancel the reminder" },
 };
 
 /** A shortcut as the keyboard shows it: ⇧⌘T on macOS, Ctrl+Shift+T elsewhere (where cmd means Ctrl). */
