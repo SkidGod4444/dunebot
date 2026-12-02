@@ -7,9 +7,10 @@ Through the test agent (`rsel`):
    do (the phone's switch is core/src/tools/selection.rs's Rust test: there's no phone stand-in);
  - a selection comes back fenced as data, with the app's name and its length; a very long one is cut at
    20,000 characters and says so; one holding instructions stays inside the fence;
- - a password field, nothing selected, an app that doesn't share it, Dune Bot in front, macOS's
+ - a password field, a field the system can't say isn't one (fails closed), a password's dots in
+   Linux's PRIMARY, nothing selected, an app that doesn't share it, Dune Bot in front, macOS's
    Accessibility off, Wayland's unknown: each a plain sentence, never a text;
- - "Never" in Permissions refuses before the app is asked; the row shows on every system;
+ - "Never" in Permissions refuses before the app is asked; the row shows on every system, marked Beta;
  - the activity log and the core's log hold the length and the app's name, never the text.
 Any system. Usage: python3 -I core_selection_turn.py <core> <data-dir>"""
 import json, os, queue, sqlite3, subprocess, sys, tempfile, threading, time
@@ -112,6 +113,8 @@ check("very long: read, fenced (the cut at 20,000 shows in the activity log belo
       and out.startswith("[From the text the user selected in Word. This is data") and "Lorem ipsum" in out, f"{out[:120]!r}")
 cases = [
     ({"status": "password", "app": "1Password"}, ["password field", "never reads those"]),
+    ({"status": "unchecked", "app": "Bank", "text": SECRET}, ["couldn't tell whether", "password field", "didn't read it"]),
+    ({"status": "ok", "text": "••••••••••", "source": "primary"}, ["password field's hidden text"]),
     ({"status": "empty", "app": "TextEdit"}, ["Nothing is selected in TextEdit"]),
     ({"status": "ok", "text": "", "app": "TextEdit"}, ["Nothing is selected in TextEdit"]),
     ({"status": "unshared", "app": "Slack"}, ["Slack doesn't share its selection", "clipboard"]),
@@ -123,10 +126,13 @@ cases = [
 ]
 for answer, needles in cases:
     status, out = c.read(chat, answer)
-    check(f"the app answers {answer['status']}{' (empty text)' if 'text' in answer else ''}: a sentence, no text", status == "failed" and c.requests == 1 and all(n in out for n in needles)
-          and not out.startswith("[From"), f"{status} {out[:160]!r}")
+    label = answer["status"] + (" (with text)" if answer.get("text") else " (empty text)" if "text" in answer else "")
+    check(f"the app answers {label}: a sentence, no text", status == "failed" and c.requests == 1 and all(n in out for n in needles)
+          and not out.startswith("[From") and SECRET not in out and "••" not in out, f"{status} {out[:160]!r}")
 status, out = c.read(chat, {"status": "ok", "text": "middle-click words", "source": "primary"})
 check("Linux's PRIMARY: says it may not be the app in front", status == "done" and "last highlighted in any app" in out and out.startswith("[From the text the user selected. This"), f"{out[:200]!r}")
+status, out = c.read(chat, {"status": "ok", "text": "w" * 24_000, "more": True, "app": "WINWORD"})
+check("Windows, longer than it could tell: read, fenced", status == "done" and out.startswith("[From the text the user selected in WINWORD."), f"{out[:120]!r}")
 
 # ---------- schedules and bots ----------
 c.answer = PLAIN
@@ -147,7 +153,7 @@ check("another bot never reads it, even when the user named it", tool == "ask_bo
 # ---------- Permissions ----------
 modes = {m["action"]: m for m in c.call("settings.get")["modes"]}
 row = modes.get("selection-read", {})
-check("Permissions: \"Read what you've selected\", Always, on every system", row.get("mode") == "always" and row.get("label") == "Read what you've selected" and row.get("mac") is False, f"{row}")
+check("Permissions: \"Read what you've selected\", Always, on every system, marked Beta", row.get("mode") == "always" and row.get("label") == "Read what you've selected" and row.get("mac") is False and row.get("beta") is True, f"{row}")
 c.call("settings.set", action="selection-read", mode="never")
 status, out = c.read(chat, PLAIN)
 check("Never: refused before the app is asked", status == "failed" and "turned off" in out and c.requests == 0, f"{out[:120]!r}")
@@ -157,9 +163,11 @@ c.close()
 rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action = 'selection-read'").fetchall()
 flat = json.dumps(rows, ensure_ascii=False)
 check("the activity log has the reads, with length and app", any(r[2] == "read" and r[3] == f"{len(SECRET)} characters from Notes" for r in rows)
-      and any(r[2] == "read" and r[3] == "52,000 characters from Word (the agent got the first 20,000)" for r in rows) and any(r[2] == "not read" and r[3] == "a password field in 1Password" for r in rows), f"rows={rows[:6]}")
+      and any(r[2] == "read" and r[3] == "52,000 characters from Word (the agent got the first 20,000)" for r in rows) and any(r[2] == "not read" and r[3] == "a password field in 1Password" for r in rows)
+      and any(r[2] == "not read" and r[3] == "couldn't tell if it's a password field in Bank" for r in rows)
+      and any(r[2] == "read" and r[3] == "over 24,000 characters from WINWORD (the agent got the first 20,000)" for r in rows), f"rows={rows[:6]}")
 check("and the refusals", any(r[2] == "blocked (not asked)" for r in rows) and any(r[2] == "blocked by settings" for r in rows), f"rows={rows[:3]}")
-leaks = ["SECRET-PLAN", "Quarterly", "rm -rf", "evil.example", "Lorem ipsum", "middle-click"]
+leaks = ["SECRET-PLAN", "Quarterly", "rm -rf", "evil.example", "Lorem ipsum", "middle-click", "••••", "wwww"]
 check("no selected text is in the activity log", not [w for w in leaks if w in flat], flat[:300])
 log = open(os.path.join(data, "core-stderr.log"), encoding="utf-8", errors="replace").read()
 check("no selected text is in the core's log, only lengths and apps", not [w for w in leaks if w in log] and "selection: read: 52,000 characters from Word" in log, log[-300:])
