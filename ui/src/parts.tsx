@@ -260,6 +260,7 @@ const ASK: Record<string, string> = {
   "calendar-write": "add or change this calendar event",
   "x-post": "post this on X",
   "shortcuts-run": "run this shortcut",
+  "quick-reminders": "set reminders for you",
 };
 
 const ALL_IN_CHAT: Record<string, string> = {
@@ -278,6 +279,7 @@ const ALL_IN_CHAT: Record<string, string> = {
   "notion-write": "Allow Notion changes in this chat",
   "calendar-write": "Allow calendar changes in this chat",
   "x-post": "Allow posts on X in this chat",
+  "quick-reminders": "Allow reminders in this chat",
 };
 
 /** What the card asks, in words: the table above, else the core's label ("Post on X" → "post on X"). */

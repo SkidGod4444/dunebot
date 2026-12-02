@@ -2215,6 +2215,17 @@ function onCoreEvent(m) {
       log(`voice heard ${m.text ? `${String(m.text).length} characters` : `nothing (${m.note ?? "no note"})`}`);
       if (!m.text) hideVoiceBarSoon(2500);
       return;
+    // Quick reminders the user set (core/src/remind.rs): the core asks whether notifications can show
+    // before it says the reminder is set, and says when one is due. The log gets lengths, never the text.
+    case "notifications.check":
+      call("notifications.result", { requestId: m.requestId, status: Notification.isSupported() ? notificationStatus() : "unsupported" }).catch(() => {});
+      return;
+    case "reminder.due":
+      log(`reminder shown${m.missed ? " (missed)" : ""}: ${String(m.body ?? "").length} characters`);
+      notify(String(m.title ?? "Reminder you set").slice(0, 60), String(m.body ?? "").slice(0, 400), () =>
+        openMain(/^[0-9a-f]{32}$/.test(m.threadId ?? "") ? `thread:${m.threadId}` : "chat"),
+      );
+      return;
     case "schedule.ran":
       log(`schedule started: ${String(m.title).length} characters of title`);
       if (!someWindowFocused()) notify("Dune Bot started a scheduled task", String(m.title).slice(0, 120), () => openMain(`thread:${m.threadId}`));

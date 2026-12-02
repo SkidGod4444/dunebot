@@ -115,6 +115,11 @@ export function Permissions() {
               The address and title of the front tab in Safari, Chrome or Brave, only when you point at it in a chat ("summarise this page", "what's this site?", "in Safari"). Never the page itself, never an incognito window in Chrome or Brave, and never a browser that isn't open. Safari doesn't say whether a window is private, so a private Safari window's address and title can be read. Never for a schedule or another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Dune Bot control each browser.
             </p>
           )}
+          {r.action === "quick-reminders" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">
+              A notification at the time you asked for ("remind me in 20 minutes to stretch", "at 5 pm tell me to call Mum"), titled "Reminder you set", and on your phone too when it's paired. Only in your own chats: never for a schedule or another bot, so nothing an agent reads can put one on your screen. From your phone only with Phone's actions switch on. One that comes due while Dune Bot is closed shows when it opens, marked missed. Not Apple Reminders: say "Reminders" or a list's name for those.
+            </p>
+          )}
           {r.action === "mail-draft" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">Drafts only, shown whole on a card first, then left in Mail's Drafts for you to send. Dune Bot never sends, deletes or moves mail.</p>
           )}
