@@ -74,6 +74,7 @@ export const MAY: [string, string][] = [
         ["browser-read", "Read browser tab"],
       ] as [string, string][])
     : []),
+  ["selection-read", "Read selected text"],
 ];
 export const MAY_ACCOUNTS: [string, string][] = [
   ["slack-write", "Slack"],

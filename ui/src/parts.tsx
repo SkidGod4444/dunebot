@@ -231,6 +231,7 @@ const FAILED: Record<string, string> = {
   drag: "Couldn't drag",
   type_text: "Couldn't type",
   press_keys: "Couldn't press keys",
+  read_selection: "Couldn't read what you selected",
 };
 
 /** What a failed step was, for "Teach a fix" (kept with the fix; the chat doesn't show steps). */
@@ -260,6 +261,7 @@ const ASK: Record<string, string> = {
   "calendar-write": "add or change this calendar event",
   "x-post": "post this on X",
   "shortcuts-run": "run this shortcut",
+  "selection-read": "read the text you've selected",
 };
 
 const ALL_IN_CHAT: Record<string, string> = {
@@ -278,6 +280,7 @@ const ALL_IN_CHAT: Record<string, string> = {
   "notion-write": "Allow Notion changes in this chat",
   "calendar-write": "Allow calendar changes in this chat",
   "x-post": "Allow posts on X in this chat",
+  "selection-read": "Allow reading your selection in this chat",
 };
 
 /** What the card asks, in words: the table above, else the core's label ("Post on X" → "post on X"). */

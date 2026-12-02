@@ -128,6 +128,11 @@ export function Permissions() {
               A picture of the screen under your pointer, when an agent needs to see it. It goes only to that agent; Dune Bot keeps none. Scheduled chats always ask.
             </p>
           )}
+          {r.action === "selection-read" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">
+              The text you've highlighted in the app you're in, and that app's name, only when you point at it in a chat ("explain the text I selected") or say "this" from the bar or by voice. Never a password field, never the window's title or anything else in the app, and nothing is copied: your clipboard stays as it was. To rewrite it in place, the agent types over it (Type). Never for a schedule or another bot, and from your phone only with Phone's reading switch on. On Linux it can be the text you last highlighted in any app.
+            </p>
+          )}
           </div>
         ))}
       </div>
