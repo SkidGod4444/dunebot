@@ -139,6 +139,20 @@ export async function clipboardAnswer(cb, m) {
   return { status: "error", error: `no such clipboard request: ${String(m?.op).slice(0, 20)}` };
 }
 
+/** The core's request answered, as main.mjs sends it back (`clipboard.result`), and the log's line.
+ *  `unfocusedWayland`: whether this is Wayland with no Dune Bot window in front (it then shows the
+ *  clipboard only to the app in front, and takes a copy only from it). */
+export async function forCore(cb, m, { unfocusedWayland = () => false } = {}) {
+  let answer;
+  try {
+    answer = await clipboardAnswer(cb, m);
+  } catch (err) {
+    answer = { status: "error", error: String(err?.message ?? err).replace(/\s+/g, " ").slice(0, 200) };
+  }
+  if (unfocusedWayland()) answer.note = "wayland-unfocused";
+  return { result: { requestId: m?.requestId, ...answer }, line: logLine(m?.op, answer) };
+}
+
 /** The log's line: kinds, lengths and counts, never what's on the clipboard. */
 export function logLine(op, a) {
   if (a.status !== "ok") return `clipboard: ${op === "write" ? "write" : "read"} ${a.status}`;

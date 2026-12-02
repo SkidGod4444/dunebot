@@ -25,7 +25,7 @@ import { dockFollower } from "./dock.mjs";
 import { appMenuTemplate } from "./app-menu.mjs";
 import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
-import { clipboardAnswer, logLine as clipboardLogLine } from "./clipboard.mjs";
+import { forCore as clipboardForCoreAnswer } from "./clipboard.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
 import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
 import { place as placeCaption, corner as captionCorner, covers, inside, heading, WIN_W as CAPTION_W, WIN_H as CAPTION_H } from "./caption-place.mjs";
@@ -1529,16 +1529,10 @@ async function calendarForCore(m) {
 // decided it may (the user asked, in their own words); electron/clipboard.mjs never reads what a
 // password manager marked hidden. The log gets kinds and lengths, never the text.
 async function clipboardForCore(m) {
-  let answer;
-  try {
-    answer = await clipboardAnswer(clipboard, m);
-  } catch (err) {
-    answer = { status: "error", error: String(err?.message ?? err).slice(0, 200) };
-  }
   // Wayland tells only the app in front what's on the clipboard, and takes a copy only from it.
-  if (wayland && !BrowserWindow.getFocusedWindow()) answer.note = "wayland-unfocused";
-  log(clipboardLogLine(m.op, answer));
-  call("clipboard.result", { requestId: m.requestId, ...answer }).catch((e) => log(`clipboard: answer not taken: ${e.message}`));
+  const { result, line } = await clipboardForCoreAnswer(clipboard, m, { unfocusedWayland: () => wayland && !BrowserWindow.getFocusedWindow() });
+  log(line);
+  call("clipboard.result", result).catch((e) => log(`clipboard: answer not taken: ${e.message}`));
 }
 
 // ---------- the mouse and keyboard, for the core's click, scroll, drag, type_text and press_keys ----------

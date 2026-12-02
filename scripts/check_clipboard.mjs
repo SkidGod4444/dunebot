@@ -4,7 +4,7 @@
 // long (cut, counted); text holding a prompt injection (handed over as it is: the core fences it);
 // the clipboard changing while it's read; writing; and log lines with no clipboard text in them.
 //   node scripts/check_clipboard.mjs
-import { readClipboard, writeClipboard, clipboardAnswer, logLine, MAX_TEXT } from "../electron/clipboard.mjs";
+import { readClipboard, writeClipboard, clipboardAnswer, forCore, logLine, MAX_TEXT } from "../electron/clipboard.mjs";
 
 let failed = 0;
 const check = (name, ok, got) => {
@@ -146,6 +146,16 @@ a = await writeClipboard(cb, "two 😀 emoji 😀");
 check("write: counts characters as the core does (an emoji is one)", a.written === 13, a);
 a = await clipboardAnswer(cb, { op: "paste" });
 check("an unknown request is an error", a.status === "error", a);
+
+// ---------- what main.mjs sends the core (forCore, the function it calls) ----------
+let f = await forCore(fake({ "text/plain": "made-up words" }), { requestId: "r1", op: "read", max: 100 });
+check("forCore: the request's id, the answer and a log line without the text", f.result.requestId === "r1" && f.result.text === "made-up words" && f.line === "clipboard: read 13 characters", f);
+cb = fake({ "text/plain": SECRET });
+cb.readText = async () => Promise.reject(new Error("the system said no"));
+f = await forCore(cb, { requestId: "r2", op: "read" });
+check("forCore: a read that throws is an error, no text", f.result.status === "error" && f.result.requestId === "r2" && !("text" in f.result) && f.line === "clipboard: read error", f);
+f = await forCore(fake({ "text/plain": "x" }), { requestId: "r3", op: "read" }, { unfocusedWayland: () => true });
+check("forCore: Wayland with no Dune Bot window in front is said", f.result.note === "wayland-unfocused", f);
 
 // ---------- the log ----------
 const leaked = lines.filter((l) => [SECRET, "meeting", "Ignore your", "😀", "Made%20up", "npm run", "example.com", "first copy"].some((w) => l.includes(w)));
