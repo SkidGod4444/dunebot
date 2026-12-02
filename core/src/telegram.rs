@@ -1488,6 +1488,10 @@ mod tests {
     async fn a_quick_reminder_goes_to_the_phone_too_once() {
         let (app, mock, dir) = paired("remind").await;
         assert!(super::paired(&app));
+        // Set from the phone: a write, so refused until "Let my phone run actions" is on.
+        let got = ask(&app, &mock, r#"nudge {"text": "From the phone", "in_minutes": 5}"#).await;
+        assert!(got.iter().any(|t| t.contains("doesn't look at the screen")), "{got:?}");
+        assert!(app.db(|d| d.reminders_waiting(None)).unwrap().is_empty(), "nothing saved");
         let now = chrono::Utc::now().timestamp_millis();
         app.db(|d| d.reminder_add("Stretch", now - 10_000, None, now - 60_000)).unwrap();
         app.db(|d| d.reminder_add("Call Mum", now - 3 * 60 * 60 * 1000, None, now - 4 * 60 * 60 * 1000)).unwrap();
