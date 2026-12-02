@@ -25,6 +25,11 @@ tokio-tungstenite = { version = "0.30", default-features = false, features = ["c
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 sha2 = "0.10"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+# read_file's documents (src/tools/documents.rs): PDFs (lopdf) and Word, PowerPoint and OpenDocument
+# files (zip + quick-xml), in Rust on every system. All MIT; only unpacking (deflate) is built in.
+lopdf = { version = "0.47", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+quick-xml = { version = "0.42", default-features = false }
 
 # Dictation on Linux reads the X11 keyboard state (libX11, loaded at run time: a desktop without X11 still runs).
 [target.'cfg(target_os = "linux")'.dependencies]

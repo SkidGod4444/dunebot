@@ -16,6 +16,9 @@ Every one is written here, byte by byte, with the standard library only:
  - notes.odt: an OpenDocument text with a heading, a list and a table;
  - old.doc and locked.docx: what an old .doc and a password-protected .docx start with (OLE);
  - corrupt.pdf and corrupt.docx: damaged files.
+Four more in that folder come from real producers, made once from made-up text (doc.html: a lease;
+notes.txt: meeting notes): made-by-chrome.pdf (headless Chrome, a temporary profile, --print-to-pdf),
+made-by-macos.pdf (cupsfilter, macOS's printing), made-by-macos.docx and .odt (textutil -convert).
 """
 import hashlib, io, os, random, sys, zipfile, zlib
 
