@@ -396,7 +396,7 @@ for (const theme of ["light", "dark"])
       if (!res || rows.some((k) => res[k] !== mac)) problems.push(`${name} ${theme}: the Mac apps' rows (Notes, Mail, Messages, Calendar, Reminders, Shortcuts, browser) should be ${mac ? "shown" : "hidden"} (${JSON.stringify(res)})`);
       else note += mac ? " Notes, Mail, Messages, Calendar, Reminders, Shortcuts and browser rows shown" : " no Mac app rows";
       const b = res?.beta;
-      if (!b || JSON.stringify(b.want) !== JSON.stringify(b.got) || b.forced?.join() !== "Read a file" || !b.note || b.after?.length !== b.got.length)
+      if (!b || JSON.stringify(b.want) !== JSON.stringify(b.got) || JSON.stringify(b.forced) !== JSON.stringify([...new Set([...b.want, "Read a file"])].sort()) || !b.note || b.after?.length !== b.got.length)
         problems.push(`${name} ${theme}: every beta row (and only those) should show "Beta" and its line (${JSON.stringify(b)})`);
       else note += `; Beta on ${b.got.length ? b.got.join(", ") : "no row yet"} (and drawn when marked)`;
       if (!res || res.clipboardRead !== true || res.clipboardWrite !== true) problems.push(`${name} ${theme}: the clipboard's rows should show on every system (${JSON.stringify(res)})`);
