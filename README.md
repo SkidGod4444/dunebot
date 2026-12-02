@@ -192,6 +192,15 @@ voice local even with keys saved.
   document can hold orders for the agent, so its text is fenced as data. Hostile files are capped:
   50 MB, a limit on everything unpacked, 30 seconds. The activity log gets the path, the kind and the
   pages asked for; the core's log counts; neither gets the text.
+  A command that reads one goes by the same permission, whatever "Run a command" says
+  (`core/src/lookonly.rs`): a document named to a program (`cat`, `strings`, `pdftotext`,
+  `textutil`, `pandoc`, `unzip -p`), found by its ending or, when the file is there, by its first
+  bytes (so a renamed one counts); a pattern that picks one (`*.pdf`); one named in a script
+  (`python3 -c "…"`); names handed on (`$(ls)`, `xargs`, `find -exec`); and a search that shows
+  binary files as text (`grep -a -r`, `rg -uuu`) through a folder holding one. When the command's
+  own card shows anyway, that card says which documents it reads, so there's one card. Never and a
+  bot without it refuse; the phone follows `read_file`'s rules. Not caught: a program or script that
+  finds a document by itself, or a copy that no longer looks like one.
 - **Approval cards are single use.** "Allow all … in this chat" covers that one action type, in that
   chat only (history window only; the card beside the pointer offers just "Allow once" and "Don't
   allow", by mouse: it never takes keyboard focus). The core refuses any "allow" that arrives within
@@ -504,6 +513,8 @@ python3 -I scripts/core_documents_turn.py core/target/debug/dunebot-core "$(mkte
                                       # PDF and Word files, made-up ones (scripts/fixtures/documents/)
 python3 -I scripts/core_selection_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # the selected text, the script playing the app (any system)
+python3 -I scripts/core_doccmd_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+                                      # commands that read PDF and Word files, made-up ones (any system)
 node scripts/check_selection.mjs      # the app's side of it, a fake addon and clipboard (any system)
 node scripts/check_shortcuts.mjs [Dunebot.app]  # one real run of your own "Dune Bot test" shortcut (macOS)
 node scripts/check_calendar.mjs [Dunebot.app]   # a real read through a built app (macOS): counts only
