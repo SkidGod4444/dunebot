@@ -105,6 +105,17 @@ jobs:
           # Dictation's key held for real: Right Ctrl pressed from outside the core, as a keyboard would.
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1440x900x24" node scripts/check_dictation_keys_live.mjs
           else node scripts/check_dictation_keys_live.mjs; fi
+      # A made-up quick reminder shown for real through the app's own notify(), on the runner's screen.
+      # Linux: a session bus and a notification service (dunst) on the virtual display. Not on the Mac
+      # runner: notifications there need a person to allow them. Whether a banner appeared can't be
+      # checked; the output says what the system answered.
+      - name: A quick reminder shown for real (a made-up one, through the app's notification)
+        if: runner.os != 'macOS'
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get install -y dunst libnotify4
+            xvfb-run -a -s "-screen 0 1440x900x24" dbus-run-session -- sh -c 'dunst >/dev/null 2>&1 & d=$!; node scripts/check_reminders_live.mjs; s=$?; kill $d 2>/dev/null; exit $s'
+          else node scripts/check_reminders_live.mjs; fi
       # find_location asked of the system for real: a status the app knows, in the time it waits, and
       # no place in the log. macOS under plain node has no Info.plist reason, so it must say so at once;
       # the Windows runner answers whatever its location service says; Linux here has no desktop

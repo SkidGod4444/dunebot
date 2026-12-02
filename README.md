@@ -492,7 +492,10 @@ DUNEBOT_DATA_DIR=$(mktemp -d) DUNEBOT_APPROVAL_MIN_MS=0 DUNEBOT_SNAPSHOT=out.png
 fails if Windows or Linux draw differently from macOS. On the Windows and Linux machines it also
 uses the real mouse and keyboard on a test window of its own (`scripts/check_input_live.mjs`:
 clicks, a double and a right click, typing, Ctrl+A, Backspace, scrolling, a drag); the Mac runner
-can't, since macOS needs a person to switch on Accessibility. The agent's file gate is tested for other
+can't, since macOS needs a person to switch on Accessibility. There too, a made-up quick reminder
+goes through the app's own notification for real (`scripts/check_reminders_live.mjs`, CI only: it
+refuses anywhere else); it checks the call was made without an error and the reminder shown once,
+but not whether a banner appeared. The agent's file gate is tested for other
 letter cases of Dune Bot's folder (macOS and Windows disks ignore case) and, on Windows, for
 `\`-style paths.
 
