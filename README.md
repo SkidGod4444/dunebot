@@ -219,9 +219,10 @@ voice local even with keys saved.
   completes or deletes either. macOS asks once for each (Privacy & Security › Calendars, Reminders).
   The activity log keeps the dates and words asked for and each addition's card, never what was read.
 - **Apple Shortcuts** (macOS: `list_shortcuts`, `run_shortcut`, `core/src/macapps/shortcuts.rs`)
-  go through macOS's own `shortcuts` command. Only once you've said "shortcut" in the chat (not a
-  "keyboard shortcut"): an agent sees your shortcuts' names and folders, and runs one by its exact
-  name after you allow it on a card, **every time**. A shortcut does whatever it was built to do and
+  go through macOS's own `shortcuts` command. In your own chats an agent sees your shortcuts' names
+  and folders, and runs one by its exact name when your messages say "shortcut" (not "keyboard
+  shortcut") or hold every word of its name ("turn on the lights" runs "Lights On"), after you
+  allow it on a card, **every time**. A shortcut does whatever it was built to do and
   Dune Bot can't see inside it, so Permissions offers no "Always" for running one and the card no
   "for this chat"; schedules and new bots can't run one. The card names the shortcut and its folder
   and shows its whole input; what it gives back is fenced as data, and a run is stopped after
