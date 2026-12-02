@@ -5,13 +5,14 @@ if (process.env.CI !== "true") { console.log("check_selection_live: refused: it 
 // electron/selection.mjs answers with the built addon (native/dunebot_native.node). The agent's words
 // must hold exactly the selected part, fenced; a password field must be refused and its text never
 // reach the agent or the core's log.
-// - Windows: a WinForms window (PowerShell): a text box with part of its words selected (the same Edit
-//   control as Notepad), then a password box (UI Automation's IsPassword).
+// - Windows (PowerShell windows): a WinForms text box with part of its words selected (a classic
+//   Edit control: UI Automation shows it without a text pattern, so it's read with EM_GETSEL), and
+//   a WPF text box (UI Automation's text pattern); then each one's password box (IsPassword).
 // - macOS: TextEdit with a made-up file, its first line selected by keys; then a dialog's hidden
 //   answer (a secure text field). Only when CI's Mac has given this check Accessibility; otherwise it
 //   checks Dune Bot says so ("denied"), and says what didn't run.
-// - Linux (under xvfb-run): PRIMARY set by another app (as `xclip -selection primary` would), a
-//   window's selection, and a password field's (GTK, Qt, Chromium and Firefox put only dots there, if
+// - Linux (under xvfb-run): PRIMARY set by another process (as `xclip -selection primary` would; the
+//   exact read), a selection made with the keyboard in a window (noted), and a password field's (GTK, Qt, Chromium and Firefox put only dots there, if
 //   anything). Then again under its own D-Bus session with accessibility on, for AT-SPI's path.
 // Usage, on CI: node scripts/native.mjs && node scripts/check_selection_live.mjs (Linux: under xvfb-run).
 const fs = await import("node:fs");
@@ -72,9 +73,17 @@ async function helperApp() {
   const start = TEXT.indexOf(PART2);
   createInterface({ input: process.stdin }).on("line", async (line) => {
     const [cmd, arg] = [line.split(" ")[0], line.slice(line.indexOf(" ") + 1)];
-    if (cmd === "primary") clipboard.writeText(JSON.parse(arg), "selection");
+    // Electron 45: PRIMARY is clipboard.selection (Linux), written asynchronously.
+    if (cmd === "primary") await clipboard.selection.writeText(JSON.parse(arg));
+    if (cmd === "caret") {
+      // The caret just before the part, for the check to select it with the keyboard (XTest), as a
+      // person would: Chromium publishes a person's selections to PRIMARY, maybe not a script's.
+      win.focus();
+      win.webContents.focus();
+      await js(`t.focus(); t.setSelectionRange(${start}, ${start}); true`);
+    }
     if (cmd === "select" || cmd === "password") {
-      if (cmd === "password") clipboard.writeText(MARKER, "selection");
+      if (cmd === "password") await clipboard.selection.writeText(MARKER);
       win.focus();
       win.webContents.focus();
       await js(cmd === "select" ? `t.focus(); t.setSelectionRange(${start}, ${start + PART2.length}); true` : "p.focus(); p.select(); true");
@@ -241,13 +250,8 @@ function passwordRead(r, where) {
 }
 
 async function windows(core, tid) {
-  const ps1 = path.join(os.tmpdir(), "dunebot-selection-live.ps1");
   const start = TEXT.indexOf(PART);
-  fs.writeFileSync(
-    ps1,
-    `param([string]$Step, [string]$Ready)
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -TypeDefinition @"
+  const fg = `Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 public static class Fg {
@@ -255,6 +259,17 @@ public static class Fg {
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
 }
 "@
+function Front($h) {
+  [Fg]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
+  [Fg]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+  [void][Fg]::SetForegroundWindow($h)
+}`;
+  const words = TEXT.replace(/'/g, "''");
+  // WinForms (.NET Framework): its text box is a classic Edit control that UI Automation sees only
+  // through MSAA (no text pattern), so Dune Bot reads it with EM_GETSEL and WM_GETTEXT.
+  const winforms = `param([string]$Step, [string]$Ready)
+Add-Type -AssemblyName System.Windows.Forms
+${fg}
 $f = New-Object System.Windows.Forms.Form
 $f.Text = 'Made-up words'
 $f.TopMost = $true
@@ -262,7 +277,7 @@ $f.StartPosition = 'CenterScreen'
 $f.Width = 640; $f.Height = 320
 $t = New-Object System.Windows.Forms.TextBox
 $t.Multiline = $true; $t.Left = 16; $t.Top = 16; $t.Width = 590; $t.Height = 120
-$t.Text = '${TEXT.replace(/'/g, "''")}'
+$t.Text = '${words}'
 $p = New-Object System.Windows.Forms.TextBox
 $p.UseSystemPasswordChar = $true; $p.Left = 16; $p.Top = 170; $p.Width = 300
 $p.Text = '${SECRET}'
@@ -271,44 +286,79 @@ $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 500
 $timer.Add_Tick({
   $timer.Stop()
-  [Fg]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
-  [Fg]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
-  [void][Fg]::SetForegroundWindow($f.Handle)
+  Front $f.Handle
   $f.Activate()
   if ($Step -eq 'password') { [void]$p.Focus(); $p.SelectAll() } else { [void]$t.Focus(); $t.Select(${start}, ${PART.length}) }
   Set-Content -LiteralPath $Ready -Value 'ready'
 })
 $f.Add_Shown({ $timer.Start() })
 [System.Windows.Forms.Application]::Run($f)
-`,
-  );
-  const form = async (step) => {
-    const ready = path.join(os.tmpdir(), `dunebot-selection-live-${step}.ready`);
+`;
+  // WPF: UI Automation's own text pattern, and PasswordBox's IsPassword.
+  const wpf = `param([string]$Step, [string]$Ready)
+Add-Type -AssemblyName PresentationFramework
+${fg}
+$w = New-Object System.Windows.Window
+$w.Title = 'Made-up words'
+$w.Width = 640; $w.Height = 320
+$w.Topmost = $true
+$w.WindowStartupLocation = 'CenterScreen'
+$panel = New-Object System.Windows.Controls.StackPanel
+$t = New-Object System.Windows.Controls.TextBox
+$t.Text = '${words}'
+$t.Margin = New-Object System.Windows.Thickness 16
+$p = New-Object System.Windows.Controls.PasswordBox
+$p.Password = '${SECRET}'
+$p.Margin = New-Object System.Windows.Thickness 16
+[void]$panel.Children.Add($t); [void]$panel.Children.Add($p)
+$w.Content = $panel
+$w.Add_ContentRendered({
+  $h = (New-Object System.Windows.Interop.WindowInteropHelper -ArgumentList $w).Handle
+  Front $h
+  [void]$w.Activate()
+  if ($Step -eq 'password') { [void]$p.Focus(); $p.SelectAll() } else { [void]$t.Focus(); $t.Select(${start}, ${PART.length}) }
+  Set-Content -LiteralPath $Ready -Value 'ready'
+})
+[void]$w.ShowDialog()
+`;
+  const scripts = { winforms, wpf };
+  const form = async (kind, step) => {
+    const ps1 = path.join(os.tmpdir(), `dunebot-selection-live-${kind}.ps1`);
+    fs.writeFileSync(ps1, scripts[kind]);
+    const ready = path.join(os.tmpdir(), `dunebot-selection-live-${kind}-${step}.ready`);
     fs.rmSync(ready, { force: true });
     const p = spawn("powershell.exe", ["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", ps1, step, ready], { stdio: "inherit" });
-    const end = Date.now() + 30_000;
+    const end = Date.now() + 40_000;
     while (!fs.existsSync(ready) && Date.now() < end) await wait(250);
-    if (!fs.existsSync(ready)) throw new Error(`the ${step} window didn't open`);
-    await wait(600);
+    if (!fs.existsSync(ready)) throw new Error(`the ${kind} ${step} window didn't open`);
+    await wait(800);
     return p;
   };
-  let p = await form("plain");
-  try {
-    console.log(`the app in front: ${addon.frontmostPid?.()} (the window's: ${p.pid})`);
-    plainRead(await core.say(tid, "rsel"), PART, "Windows, a text box (the Edit control, as in Notepad)");
-    ran.push("Windows: a text box's selection read exactly (UI Automation), through the core");
-  } finally {
-    p.kill();
-  }
-  await wait(800);
-  p = await form("password");
-  try {
-    const r = await core.say(tid, "rsel");
-    passwordRead(r, "Windows, a password box");
-    ok(r.answer?.status === "password", `Windows: UI Automation says it's a password field (${r.answer?.status})`);
-    ran.push("Windows: a password box refused (UI Automation's IsPassword), through the core");
-  } finally {
-    p.kill();
+  const cases = [
+    ["winforms", "Windows, a WinForms text box (a classic Edit control, read through EM_GETSEL)", "Windows: a WinForms text box's selection read exactly (the Edit control), through the core", "Windows, a WinForms password box", "Windows: a WinForms password box refused (UI Automation's IsPassword), through the core"],
+    ["wpf", "Windows, a WPF text box (UI Automation's text pattern)", "Windows: a WPF text box's selection read exactly (UI Automation), through the core", "Windows, a WPF PasswordBox", "Windows: a WPF PasswordBox refused (UI Automation's IsPassword), through the core"],
+  ];
+  for (const [kind, plainWhat, plainRan, pwWhat, pwRan] of cases) {
+    let p = await form(kind, "plain");
+    try {
+      console.log(`the app in front: ${addon.frontmostPid?.()} (the window's: ${p.pid})`);
+      const r = await core.say(tid, "rsel");
+      plainRead(r, PART, plainWhat);
+      if (r.answer?.text === PART) ran.push(plainRan);
+    } finally {
+      p.kill();
+    }
+    await wait(800);
+    p = await form(kind, "password");
+    try {
+      const r = await core.say(tid, "rsel");
+      passwordRead(r, pwWhat);
+      ok(r.answer?.status === "password", `${pwWhat}: Windows says it's a password field (${r.answer?.status})`);
+      if (r.answer?.status === "password") ran.push(pwRan);
+    } finally {
+      p.kill();
+    }
+    await wait(800);
   }
 }
 
@@ -368,8 +418,15 @@ async function onLinux(core, tid) {
       ok(r.answer?.source === "primary" && r.out.includes("last highlighted in any app"), "Linux: said to be the text last highlighted anywhere");
       ran.push("Linux (X11, xvfb): PRIMARY read exactly, through the core");
     }
-    // A selection made in the other window (Chromium may not publish one made by a script).
-    await helper.do("select");
+    // A selection made in the other window: by script for AT-SPI (it reads the field itself); with
+    // the keyboard otherwise (XTest, shift+right), as a person would make one for PRIMARY.
+    if (atspi) await helper.do("select");
+    else {
+      await helper.do("caret");
+      const input = createInput({ addon: () => addon, screen, refuseOwn: () => {}, refuseKeyboard: () => {}, needAccess: () => {}, cancelled: () => false, stub: () => false });
+      await input.pressKeys({ key: "right", mods: ["shift"], times: PART2.length, requestId: "select" }).catch((e) => note(`the keys didn't go: ${e.message}`));
+      await wait(800);
+    }
     let r = await core.say(tid, "rsel");
     if (atspi) {
       if (r.answer?.status === "ok" && !r.answer.source) {
@@ -382,7 +439,7 @@ async function onLinux(core, tid) {
     } else if (r.answer?.text === PART2) {
       plainRead(r, PART2, "Linux, a window's selection (PRIMARY)");
       ran.push("Linux: a selection made in a window reached PRIMARY and was read exactly");
-    } else note(`the window's selection didn't reach PRIMARY (${shown(r.answer)}): Chromium publishes a person's selections, maybe not a script's`);
+    } else note(`the window's selection (made with the keyboard) didn't reach PRIMARY (${shown(r.answer)}): the exact read above used PRIMARY set by another process`);
     // A password field selected: never its text.
     await helper.do("password");
     r = await core.say(tid, "rsel");
