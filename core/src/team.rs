@@ -1056,7 +1056,10 @@ mod tests {
         r.app.set_mode("run-command", "always").unwrap();
         let chat = r.chat(&researcher.id);
         r.say(&chat, "ask Writer team").await;
-        ended(&r.app, &chat.id).await;
+        // This turn streams a bot's whole instructions twice (the teammate's answer, then the asking
+        // chat's), about 460 words, each saved as it arrives. On a busy Windows runner a word has taken
+        // 30 to 90 ms, so the 20 seconds a short turn gets were sometimes too few (main at #33 too).
+        until("the turn to end", 120, || !busy(&r.app, &chat.id)).await;
         let out = r.tool_out(&chat).1;
         assert!(out.contains("You are Writer") && out.contains("handed to you by Researcher") && out.contains("- Ops:") && !out.contains("- Researcher:"), "{out}");
         assert_eq!(instructions(&Rig::new().app, &r.chat("claude")), "", "no bots: nothing added");
