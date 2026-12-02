@@ -58,11 +58,6 @@ export function Permissions() {
               Scheduled chats still ask.
             </p>
           )}
-          {r.action === "read-file" && r.mode !== "never" && (
-            <p className="mt-1.5 text-[13px] text-muted">
-              Text files, and the words in PDF, Word, PowerPoint and OpenDocument files (never pictures: a scanned PDF has no words to read). Never the off-limits places below. PDF and Word files: beta, tried only on test machines so far.
-            </p>
-          )}
           {r.action === "click" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
               A click, scroll or drag where an agent saw something on your screen (a tab, a button, a list): the pointer glides there like a hand. Move the mouse to stop it. Never on Dune Bot itself. {window.dunebot.platform === "darwin" ? "macOS asks once to let Dune Bot control the computer. " : window.dunebot.platform === "linux" ? "Linux: X11 desktops only (Wayland doesn't allow it). " : ""}Scheduled chats always ask.
@@ -133,6 +128,11 @@ export function Permissions() {
           {r.action === "clipboard-write" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
               Puts text on your clipboard, replacing what's there, only when you ask in a chat ("copy that", "put the command on my clipboard"), so a web page or a file can't plant something there. Never for a schedule or another bot, and from your phone only with "Let my phone run actions" on. On Ask, the card shows the whole text first.
+            </p>
+          )}
+          {r.action === "documents-read" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">
+              The words in a PDF, Word, PowerPoint or OpenDocument file, which go to the agent. Never pictures: a scanned PDF has no words to read. On Ask, a card names the file first; "for this chat" lets the rest of that chat read documents without asking again. Never the off-limits places below, and never while "Read a file" is off. From your phone only with "Read my files from my phone" on, and only an OK here lets it read. Other text files go by "Read a file".
             </p>
           )}
           {r.action === "mail-draft" && r.mode !== "never" && (
