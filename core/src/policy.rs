@@ -50,10 +50,15 @@ pub enum Action {
     ShortcutsRun,
     /// The address and title of the front tab in the user's browser (macapps/browser.rs).
     BrowserRead,
+    /// The text on the user's clipboard (tools/clipboard.rs; every system): only when the user's own
+    /// words name it (asked.rs). Never text a password manager marked hidden.
+    ClipboardRead,
+    /// Putting text on the clipboard: only when the user asked to copy something (asked.rs).
+    ClipboardWrite,
 }
 
 impl Action {
-    pub const ALL: [Action; 27] = [
+    pub const ALL: [Action; 29] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -81,6 +86,8 @@ impl Action {
         Action::ShortcutsRead,
         Action::ShortcutsRun,
         Action::BrowserRead,
+        Action::ClipboardRead,
+        Action::ClipboardWrite,
     ];
 
     pub fn key(self) -> &'static str {
@@ -112,6 +119,8 @@ impl Action {
             Action::ShortcutsRead => "shortcuts-read",
             Action::ShortcutsRun => "shortcuts-run",
             Action::BrowserRead => "browser-read",
+            Action::ClipboardRead => "clipboard-read",
+            Action::ClipboardWrite => "clipboard-write",
         }
     }
 
@@ -144,6 +153,8 @@ impl Action {
             Action::ShortcutsRead => "See your Shortcuts",
             Action::ShortcutsRun => "Run your Shortcuts",
             Action::BrowserRead => "Read your browser's front tab",
+            Action::ClipboardRead => "Read your clipboard",
+            Action::ClipboardWrite => "Copy to your clipboard",
         }
     }
 
@@ -173,6 +184,9 @@ impl Action {
             // The user chose opt-in (2026-11-30, "users may decide to enable or disable"): texts hold
             // one-time codes and bank alerts, and reading them needs Full Disk Access.
             Action::MessagesRead => Mode::Never,
+            // Read like an account (only when the user names it, asked.rs), and a copy only when the
+            // user asked for one: neither asks by default (2026-12-02); a copy can be set to Ask.
+            Action::ClipboardRead | Action::ClipboardWrite => Mode::Always,
         }
     }
 
