@@ -22,7 +22,7 @@ export type Message = {
 
 export type Agent = { id: string; name: string; installed: boolean; version?: string; problem?: string };
 /** `mac`: only on macOS (Apple Notes); the Permissions page hides it elsewhere. */
-export type ModeRow = { action: string; label: string; mode: "auto" | "always" | "ask" | "never"; choices?: string[]; mac?: boolean };
+export type ModeRow = { action: string; label: string; mode: "auto" | "always" | "ask" | "never"; choices?: string[]; mac?: boolean; beta?: boolean };
 export type LedgerRow = { id: number; threadId?: string; action: string; target: string; decision: string; detail: string; at: number };
 export type View = "chat" | "new" | "permissions" | "settings" | "activity" | "fixes" | "schedules";
 export type Schedule = {
