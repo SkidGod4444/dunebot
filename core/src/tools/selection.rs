@@ -49,7 +49,7 @@ pub async fn read(app: &App, thread: &Thread) -> Result<String, String> {
         app.ledger(&thread.id, Action::SelectionRead, TARGET, "blocked (not asked)", &why);
         return Err(why);
     }
-    app.gate(&thread.id, Action::SelectionRead, TARGET, "").await?;
+    app.gate(&thread.id, Action::SelectionRead, TARGET, "the text you've selected and the app's name, never a password field").await?;
     let answer = app.selection().await?;
     let said = said(&answer, copy_keys());
     // How much and from which app: never the text.
