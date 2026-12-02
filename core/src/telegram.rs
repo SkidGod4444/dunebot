@@ -274,10 +274,12 @@ pub fn switch_for(action: crate::policy::Action) -> Option<&'static str> {
         | A::MailDraft
         | A::AppleCalendarWrite
         | A::RemindersWrite
-        | A::ShortcutsRun => Some(ACTIONS),
+        | A::ShortcutsRun
+        | A::ClipboardWrite => Some(ACTIONS),
         // Reading Notes or Mail from the phone follows the accounts' switch (phone.reads, asked.rs), like Gmail.
-        // Messages are never read from the phone (asked.rs).
-        A::Point | A::NotesRead | A::MailRead | A::MessagesRead | A::AppleCalendarRead | A::RemindersRead | A::ShortcutsRead | A::BrowserRead => None,
+        // Messages are never read from the phone (asked.rs). The clipboard: the same reading switch.
+        A::Point | A::NotesRead | A::MailRead | A::MessagesRead | A::AppleCalendarRead | A::RemindersRead | A::ShortcutsRead | A::BrowserRead
+        | A::ClipboardRead => None,
         // A quick reminder from the phone needs no switch, like the teaching ring: it only shows the
         // user's own words back to them (remind.rs; never from a schedule's or another bot's chat).
         A::QuickReminders => None,
@@ -1525,6 +1527,28 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(400)).await;
         assert!(!mock.texts_to(ME).iter().any(|t| t.contains("Unpaired")));
         assert!(app.db(|d| d.reminders_waiting(None)).unwrap().iter().all(|r| r.text == "Not yet" || r.text == "From the phone"));
+        done(&app, &dir);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn the_clipboard_from_the_phone_follows_its_switches() {
+        use crate::asked::MacApp;
+        let (app, mock, dir) = paired("clipboard").await;
+        // Named from the phone, with Phone's reading switch off: refused before the app is asked.
+        ask(&app, &mock, "what's on my clipboard?").await;
+        let got = ask(&app, &mock, "cbread").await;
+        assert!(got.iter().any(|t| t.contains("Reading your clipboard from your phone is off")), "{got:?}");
+        let t = setting(&app, THREAD).unwrap();
+        app.phone.set_switch(&app, "reads", true).unwrap();
+        assert!(crate::asked::check_app(&app, &t, MacApp::Clipboard).is_ok());
+        // A copy asked for from the phone: refused while "Let my phone run actions" is off, even with
+        // Permissions on Always and the reading switch on.
+        let got = ask(&app, &mock, r#"cbwrite {"text": "copy this line"}"#).await;
+        assert!(got.iter().any(|t| t.contains("doesn't look at the screen, click, type")), "{got:?}");
+        let ledger = app.db(|d| d.ledger_list(30)).unwrap();
+        assert!(ledger.iter().any(|r| r.action == "clipboard-read" && r.decision == "blocked (not asked)"));
+        assert!(ledger.iter().any(|r| r.action == "clipboard-write" && r.decision == "blocked (from your phone)" && r.detail == "14 characters"));
+        assert!(!ledger.iter().any(|r| r.detail.contains("copy this line")));
         done(&app, &dir);
     }
 }
