@@ -160,6 +160,9 @@ voice local even with keys saved.
 
 ## Safety
 
+- **Beta:** a row marked "Beta" in Permissions (or Settings) is new, and so far tried only on test
+  machines (CI's Windows, macOS and Linux), not on a real computer. The mark comes off once it has
+  been (`Action::BETA` in `core/src/policy.rs`; `ui/src/Beta.tsx`).
 - **Auto / Ask / Always / Never** per action, set in Permissions. **Auto** (commands only) runs a
   command without asking unless something in it is risky (`core/src/lookonly.rs`, parsed, never a
   guess): deleting, moving or saving files, admin, shells and interpreters, other apps, the screen,

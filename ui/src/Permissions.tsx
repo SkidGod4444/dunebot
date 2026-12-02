@@ -2,6 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import { setMode, useStore } from "./store";
 import { Segmented, PageShell } from "./ui";
 import { Connectors, isConnectorAction } from "./Connectors";
+import { BETA_NOTE, BetaPill } from "./Beta";
 import { BotsSettings } from "./BotsSettings";
 import { PhoneSettings } from "./Phone";
 
@@ -28,11 +29,14 @@ export function Permissions() {
   const modes = useStore((s) => s.modes);
   return (
     <PageShell title="Permissions" intro="What agents may do on this computer, with your accounts and from your phone. These apply to every chat. The look, keys and voice are in Settings.">
-      <div className="mt-6 divide-y divide-line rounded-2xl border border-line">
+      <div data-permission-rows className="mt-6 divide-y divide-line rounded-2xl border border-line">
         {modes.filter((r) => !isConnectorAction(r.action) && (!r.mac || window.dunebot.platform === "darwin")).map((r) => (
           <div key={r.action} className="px-4 py-3.5">
           <div className="flex items-center gap-4">
-            <span className="flex-1 text-[15px] font-medium">{r.label}</span>
+            <span className="flex flex-1 items-center gap-2 text-[15px] font-medium">
+              <span>{r.label}</span>
+              {r.beta && <BetaPill />}
+            </span>
             <Segmented
               label={r.label}
               value={r.mode}
@@ -40,6 +44,7 @@ export function Permissions() {
               onChange={(k) => setMode(r.action, k)}
             />
           </div>
+          {r.beta && <p className="mt-1 text-[12px] text-muted">{BETA_NOTE}</p>}
           {r.mode === "auto" && (
             <p className="mt-1.5 text-[13px] text-muted">
               Commands run without asking unless they're risky: deleting or saving files, running code, admin, other apps or the screen, sending data online, changing git, installing. Those ask, and the card says why. Scheduled chats always ask. Always: no cards at all.
