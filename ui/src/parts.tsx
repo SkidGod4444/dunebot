@@ -263,6 +263,7 @@ const ASK: Record<string, string> = {
   "clipboard-read": "read your clipboard",
   "clipboard-write": "copy this to your clipboard",
   "quick-reminders": "set reminders for you",
+  "documents-read": "read this document",
 };
 
 const ALL_IN_CHAT: Record<string, string> = {
@@ -284,6 +285,7 @@ const ALL_IN_CHAT: Record<string, string> = {
   "clipboard-read": "Allow clipboard reads in this chat",
   "clipboard-write": "Allow copies in this chat",
   "quick-reminders": "Allow reminders in this chat",
+  "documents-read": "Allow document reads in this chat",
 };
 
 /** What the card asks, in words: the table above, else the core's label ("Post on X" → "post on X"). */

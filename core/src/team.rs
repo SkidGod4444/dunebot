@@ -127,6 +127,7 @@ fn doing(a: Action) -> &'static str {
         Action::ClipboardRead => "read the clipboard",
         Action::ClipboardWrite => "copy to the clipboard",
         Action::QuickReminders => "set quick reminders",
+        Action::DocumentsRead => "read PDF and Word files",
     }
 }
 
@@ -273,6 +274,22 @@ pub fn may_use(app: &App, thread: &Thread, tool: &str) -> Result<(), String> {
     // An account's change (Slack, Gmail...) is the bot's to make only if it may; its reads follow
     // asked.rs as for any chat.
     let Some(action) = action_of(tool).or_else(|| crate::connectors::change_action(app, tool)) else { return Ok(()) };
+    may_do(app, thread, &bot, action, tool)
+}
+
+/// `may_use` for an action a tool takes only sometimes: read_file on a PDF or Word file
+/// (documents-read; action_of gives read_file's own, "Read a file").
+pub fn may_also(app: &App, thread: &Thread, action: Action, tool: &str) -> Result<(), String> {
+    if !is_bot(&thread.agent) {
+        return Ok(());
+    }
+    let Some(bot) = get(app, &thread.agent) else {
+        return Err("This chat's bot was deleted, so Dune Bot does nothing more for it.".into());
+    };
+    may_do(app, thread, &bot, action, tool)
+}
+
+fn may_do(app: &App, thread: &Thread, bot: &Bot, action: Action, tool: &str) -> Result<(), String> {
     if bot.may(action) {
         return Ok(());
     }
@@ -1043,9 +1060,9 @@ mod tests {
         assert!(theirs.contains("doesn't let you create or change files; look inside folders;") && theirs.contains("; find where the computer is;"), "{theirs}");
         // Notes only where its tools exist (macOS).
         if crate::macapps::available() {
-            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; draft emails in Mail; read Messages; read Apple Calendar; add events to Apple Calendar; read Reminders; add reminders; see Shortcuts; run Shortcuts; read the browser's front tab; read the clipboard; copy to the clipboard; or set quick reminders:"), "{theirs}");
+            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; draft emails in Mail; read Messages; read Apple Calendar; add events to Apple Calendar; read Reminders; add reminders; see Shortcuts; run Shortcuts; read the browser's front tab; read the clipboard; copy to the clipboard; set quick reminders; or read PDF and Word files:"), "{theirs}");
         } else {
-            assert!(theirs.contains("; post on X; read the clipboard; copy to the clipboard; or set quick reminders:") && !theirs.contains("notes:"), "{theirs}");
+            assert!(theirs.contains("; post on X; read the clipboard; copy to the clipboard; set quick reminders; or read PDF and Word files:") && !theirs.contains("notes:"), "{theirs}");
         }
         let plain = instructions(&r.app, &r.chat("claude"));
         assert!(plain.contains("The user has made bots") && plain.contains("- Researcher:") && !plain.contains("You are"), "{plain}");
