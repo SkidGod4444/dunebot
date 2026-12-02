@@ -20,7 +20,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * @param {object} h
  * @param {any} h.addon the native addon (selectedText), or null (snapshots, or it didn't load)
- * @param {{ readText: (type?: string) => string }} [h.clipboard] Electron's clipboard (Linux's PRIMARY)
+ * @param {{ selection?: { readText: () => Promise<string> } }} [h.clipboard] Electron's clipboard: on Linux
+ *   (Electron 45) `clipboard.selection` is PRIMARY, read asynchronously like the W3C clipboard
  * @param {string} [h.platform]
  * @param {boolean} [h.wayland]
  */
@@ -51,7 +52,8 @@ export function createSelection(h) {
     if (a && a.status !== "none") return a;
     let text = "";
     try {
-      text = h.clipboard?.readText("selection") ?? "";
+      const got = await h.clipboard?.selection?.readText();
+      text = typeof got === "string" ? got : "";
     } catch {
       text = "";
     }

@@ -81,6 +81,8 @@ jobs:
         run: node scripts/check_input.mjs
       - name: The clipboard's app side (a fake clipboard; made-up text, each system's hidden marks, images, files)
         run: node scripts/check_clipboard.mjs
+      - name: The selected text's app side (a fake addon, and a fake clipboard shaped like Electron 45's)
+        run: node scripts/check_selection.mjs
       - name: The teaching highlight (fake windows)
         run: node scripts/check_pointer.mjs
       # Dictation (Right ⌥ on macOS, Right Ctrl on Windows and Linux): words as if just said, a stand-in keyboard.
