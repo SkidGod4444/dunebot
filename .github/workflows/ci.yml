@@ -58,6 +58,7 @@ jobs:
           "$PY" -I scripts/core_smoke.py core/target/debug/dunebot-core "$(mktemp -d)"
           "$PY" -I scripts/core_location_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           "$PY" -I scripts/core_point_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+          "$PY" -I scripts/core_selection_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
       - name: Apple Notes, Mail, Messages, Calendar, Reminders, Shortcuts and the browser tab through the core (stand-ins for osascript, the app and shortcuts; made-up notes, mail, texts, events, shortcuts and tabs)
         # The stand-in is a script with #!, which Windows can't start as a program; both are macOS's.
         if: runner.os != 'Windows'
@@ -112,6 +113,15 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = macOS ]; then node scripts/native.mjs && node scripts/check_location.mjs --status nokey
           else node scripts/check_location.mjs; fi
+      # The selected text for real, through the core and the built addon: made-up words in a window of
+      # the check's own, part selected, read back exactly; a password field refused (fails closed).
+      # Only here (it refuses unless CI=true). The Mac runner may not give it Accessibility: it then
+      # checks Dune Bot says so, and prints what didn't run.
+      - name: The selected text for real (made-up words, a password field refused)
+        run: |
+          cargo test --manifest-path native/Cargo.toml --lib selection
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1440x900x24" node scripts/check_selection_live.mjs
+          else node scripts/check_selection_live.mjs; fi
       - name: Replies render safely (every partial state, the reply tags, attacks in the real windows) and are spoken as plain words
         run: |
           bun scripts/check_reply.tsx

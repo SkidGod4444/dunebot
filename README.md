@@ -240,6 +240,18 @@ voice local even with keys saved.
   on), never an incognito window in Chrome or Brave, never a browser that isn't open. Safari
   doesn't say whether a window is private, so a private Safari window's address and title can be
   read. An address can hold a sign-in token, so it goes only to the agent: never the activity log.
+- **The text you've selected** (Beta; `read_selection`, `core/src/tools/selection.rs`, macOS,
+  Windows and Linux): select text in any app and say "explain the text I selected", "translate the
+  highlighted text", or "explain this" from the bar or by voice ("this" typed in a chat window, or
+  "this page", doesn't count). It reads the focused field's selection and the app's name, never
+  the window's title or anything else: macOS through Accessibility (the switch clicks use), Windows
+  through UI Automation, Linux through AT-SPI, else the PRIMARY selection (the text last
+  highlighted anywhere). Nothing is copied: no ⌘C or Ctrl+C, so the clipboard stays as it was; an
+  app that doesn't share its selection is said plainly. Never a password field, and nothing when
+  the system can't say whether the field is one; a password's dots in PRIMARY are refused too.
+  The text goes to the agent fenced as data, cut at 20,000 characters (it says so); the activity
+  log and the logs get its length and the app's name. To rewrite it in place the agent types over
+  it with `type_text`. Marked Beta: tried so far only on CI's machines.
 - **Finding where you are** (`find_location`) asks the system: macOS Location Services, Windows'
   location service, and on Linux the desktop's Location portal (GeoClue; on GNOME, Settings ›
   Privacy › Location Services must be on). Without GPS the place comes from the Wi-Fi networks
@@ -426,6 +438,8 @@ python3 -I scripts/core_shortcuts_turn.py core/target/debug/dunebot-core "$(mkte
 python3 -I scripts/core_browser_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # the browser tab, the stand-in osascript playing three browsers
                                       # Shortcuts with a stand-in shortcuts command (macOS, Linux)
+python3 -I scripts/core_selection_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+                                      # the selected text, the script playing the app (any system)
 node scripts/check_shortcuts.mjs [Dunebot.app]  # one real run of your own "Dune Bot test" shortcut (macOS)
 node scripts/check_calendar.mjs [Dunebot.app]   # a real read through a built app (macOS): counts only
 ```
@@ -473,7 +487,9 @@ DUNEBOT_DATA_DIR=$(mktemp -d) DUNEBOT_APPROVAL_MIN_MS=0 DUNEBOT_SNAPSHOT=out.png
 fails if Windows or Linux draw differently from macOS. On the Windows and Linux machines it also
 uses the real mouse and keyboard on a test window of its own (`scripts/check_input_live.mjs`:
 clicks, a double and a right click, typing, Ctrl+A, Backspace, scrolling, a drag); the Mac runner
-can't, since macOS needs a person to switch on Accessibility. The agent's file gate is tested for other
+can't, since macOS needs a person to switch on Accessibility. `scripts/check_selection_live.mjs`
+(CI only: it refuses unless `CI=true`) selects made-up words in a window of its own on each system
+and reads them back through the core and the addon, and checks a password field is refused. The agent's file gate is tested for other
 letter cases of Dune Bot's folder (macOS and Windows disks ignore case) and, on Windows, for
 `\`-style paths.
 
