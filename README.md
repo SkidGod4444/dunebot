@@ -277,6 +277,23 @@ voice local even with keys saved.
   address, and to pass the coordinates on (`wttr.in/LAT,LON`, which runs under Auto). The place goes
   to the agent and is kept with the chat's hidden step record; the activity log and the logs get
   none. When the system says no, the agent asks you instead.
+- **Quick reminders** (Beta; `set_quick_reminder`, `list_quick_reminders`, `cancel_quick_reminder`,
+  `core/src/remind.rs`; every system): "remind me in 20 minutes to stretch", "at 5 pm tell me to call
+  Mum", "what reminders have I set?", "cancel the stretch one". At the time Dune Bot shows a system
+  notification titled "Reminder you set", with your words, and sends a copy to your phone when one is
+  paired. Both go out only while this computer is awake and Dune Bot is running (this computer sends
+  the phone's copy too: a Telegram bot can't send one later by itself), so for one that matters, use
+  your phone's own reminders as well. No agent runs then. Times are your local time; the answer says
+  the exact time it set and that it needs the computer awake ("Set for 5:00 pm today, Wed 2 Dec. It
+  goes off only while Dune Bot is running on this computer; ..."), and a time passed or more than a
+  year ahead is refused. At most 200 characters. From your paired phone it needs no switch (like the
+  teaching ring). Only in your own chats, never a schedule's or another bot's, so a page an agent
+  read can't put a notification on your screen. Kept in the database: one that comes due while Dune
+  Bot is closed or the computer asleep shows when it opens, marked "missed, was due 5:00 pm", and
+  each shows once. With notifications off it's still set, and the agent says where to turn them on.
+  The activity log keeps each one set, cancelled and shown, with its time and words (as for an Apple
+  reminder added); the app's and the core's logs never get the words. Apple Reminders stay their own
+  tools: name the Reminders app or a list for those.
 - **Clicking for you** (`click`, macOS) is one click, double click or right click at a point in the
   chat's latest picture of the screen (`look_at_screen`, at most 3 minutes old); the app turns it
   into a point on the screen and moves the pointer there as a hand would (a gentle curve, slow to
@@ -445,6 +462,8 @@ core/target/debug/dunebot-core --transcribe some.wav   # voice path on a file (d
 python3 -I scripts/core_real_turn.py core/target/debug/dunebot-core "$(mktemp -d)" claude
 python3 -I scripts/core_location_turn.py core/target/debug/dunebot-core "$(mktemp -d)" [claude]
                                       # location answers with a stand-in place, never the real one
+python3 -I scripts/core_reminders_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+                                      # quick reminders, the script playing the app and the clock (any system)
 python3 -I scripts/core_notes_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
 python3 -I scripts/core_mail_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # Notes and Mail with a stand-in osascript, made-up data (macOS, Linux)
@@ -507,7 +526,10 @@ DUNEBOT_DATA_DIR=$(mktemp -d) DUNEBOT_APPROVAL_MIN_MS=0 DUNEBOT_SNAPSHOT=out.png
 fails if Windows or Linux draw differently from macOS. On the Windows and Linux machines it also
 uses the real mouse and keyboard on a test window of its own (`scripts/check_input_live.mjs`:
 clicks, a double and a right click, typing, Ctrl+A, Backspace, scrolling, a drag); the Mac runner
-can't, since macOS needs a person to switch on Accessibility. The agent's file gate is tested for other
+can't, since macOS needs a person to switch on Accessibility. There too, a made-up quick reminder
+goes through the app's own notification for real (`scripts/check_reminders_live.mjs`, CI only: it
+refuses anywhere else); it checks the call was made without an error and the reminder shown once,
+but not whether a banner appeared. The agent's file gate is tested for other
 letter cases of Dune Bot's folder (macOS and Windows disks ignore case) and, on Windows, for
 `\`-style paths. On all three (Linux under X11) it uses the machine's own clipboard through the core
 and the app (`scripts/check_clipboard_live.mjs`, which refuses to run anywhere but CI): made-up text,
