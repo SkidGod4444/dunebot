@@ -455,7 +455,7 @@ impl App {
                 } else {
                     &["ask", "always", "never"]
                 };
-                json!({ "action": a.key(), "label": a.label(), "mode": self.mode(*a).key(), "choices": choices, "mac": a.mac_only() })
+                json!({ "action": a.key(), "label": a.label(), "mode": self.mode(*a).key(), "choices": choices, "mac": a.mac_only(), "beta": a.beta() })
             })
             .collect();
         let mut prefs = serde_json::Map::new();
