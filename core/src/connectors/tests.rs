@@ -95,8 +95,9 @@ async fn register(State(m): State<Shared>, body: String) -> Response {
 
 fn grant(s: &mut Mock) -> Value {
     s.n += 1;
-    let access = format!("acc-{}-{}", s.n, oauth::random(1));
-    let refresh = format!("ref-{}-{}", s.n, oauth::random(1));
+    // As long as real ones (Microsoft's run to kilobytes).
+    let access = format!("acc-{}-{}", s.n, oauth::random(100));
+    let refresh = format!("ref-{}-{}", s.n, oauth::random(50));
     s.access.insert(access.clone());
     s.refresh.insert(refresh.clone());
     s.issued.push(access.clone());
@@ -436,7 +437,7 @@ async fn browse(app: &App, m: &Shared, from: usize, iss: bool) -> HashMap<String
     assert_eq!(q["response_type"], "code");
     let redirect = q["redirect_uri"].clone();
     assert!((redirect.starts_with("http://127.0.0.1:") || redirect.starts_with("http://localhost:")) && redirect.ends_with("/callback"), "{redirect}");
-    let code = format!("code-{}", oauth::random(1));
+    let code = format!("code-{}", oauth::random(50));
     m.lock().unwrap().codes.insert(code.clone(), (q["code_challenge"].clone(), redirect.clone(), q["client_id"].clone(), q.get("resource").cloned()));
     let (st, _) = get_blocking(http::with_query(&redirect, &[("code", "stolen"), ("state", "not-the-state")]), None).await;
     assert_eq!(st, 400, "a wrong state is turned away");

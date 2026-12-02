@@ -88,7 +88,7 @@ pub fn tools() -> Vec<(&'static str, String, Value)> {
         ),
         (
             CHANGE_DRAFT,
-            "Changes one of the user's Outlook drafts (only a draft: never a message that was sent or received). Give only what changes; a new body replaces the whole text. The user sees the draft as it will be on a card and allows it first. It stays a draft: Dune Bot never sends mail.".into(),
+            "Changes one of the user's Outlook drafts (only a draft: never a message that was sent or received). Give only what changes; a new body replaces the whole text. The user sees the change on a card first (who it goes to, and the new subject and whole new text; what isn't changed is said to stay as it is) and allows it. It stays a draft: Dune Bot never sends mail.".into(),
             json!({ "type": "object", "properties": {
                 "id": { "type": "string", "description": "The draft's id (outlook_search_mail with folder drafts)." },
                 "to": { "type": "array", "items": { "type": "string" } },

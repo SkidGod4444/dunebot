@@ -377,6 +377,11 @@ const PROTECTED_UNDER_HOME: &[&str] = &[
     "appdata/local/google/chrome/user data",
     "appdata/local/microsoft/edge/user data",
     "appdata/roaming/mozilla",
+    // Outlook's own copies of mail and calendars on this computer (macOS; Windows' classic and new
+    // Outlook): read through the Microsoft 365 tools (connectors/microsoft.rs), under their rule.
+    "library/group containers/ubf8t346g9.office/outlook",
+    "appdata/local/microsoft/outlook",
+    "appdata/local/microsoft/olk",
 ];
 
 /// With Full Disk Access (Messages search needs it: macapps/messages.rs), every app's private data
@@ -534,6 +539,10 @@ mod tests {
         assert!(denied(&data.join("workspaces/abc/notes.md"), &data).is_none());
         assert!(denied(&resolve("~/Documents/report.md", &cwd), &data).is_none());
         assert!(denied(&resolve("src/env.rs", &cwd), &data).is_none());
+        // Outlook's own copies of mail: through the Microsoft 365 tools only.
+        assert!(denied(&resolve("~/Library/Group Containers/UBF8T346G9.Office/Outlook/Outlook 15 Profiles/Main Profile/Data/x.olk15Message", &cwd), &data).is_some());
+        assert!(denied(&resolve("~/AppData/Local/Microsoft/Outlook/me@outlook.com.ost", &cwd), &data).is_some());
+        assert!(denied(&resolve("~/OneDrive/Q3 budget.xlsx", &cwd), &data).is_none(), "the user's own files stay theirs to share");
     }
 
     #[test]
