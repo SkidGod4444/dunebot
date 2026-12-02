@@ -687,7 +687,12 @@ async fn run_command(app: &App, thread: &Thread, args: &Value) -> Result<String,
     // reads them, never what's in them.
     let mut shown_where = format!("in {}", cwd.display());
     let mut on_command_card = None;
-    if let Some(d) = crate::lookonly::documents(command, &cwd, &app.data_dir) {
+    // (Off the async threads: it may list a folder, or walk one for up to 300 ms.)
+    let (c, w, data) = (command.to_string(), cwd.clone(), app.data_dir.clone());
+    let found = tokio::task::spawn_blocking(move || crate::lookonly::documents(&c, &w, &data))
+        .await
+        .map_err(|_| "Dune Bot couldn't check which files this command reads, so it wasn't run.".to_string())?;
+    if let Some(d) = found {
         crate::team::may_also(app, thread, Action::DocumentsRead, "run_command")?;
         if !refused_outright(app, &thread.id, Action::RunCommand) {
             let from_phone = crate::team::works_for(app, &thread.id) == crate::asked::Origin::Phone;
