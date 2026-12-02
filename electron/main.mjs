@@ -1117,14 +1117,14 @@ function lockedKey({ id, name, file, pattern, method }) {
     },
   };
 }
-// ---------- connectors: the user's Slack, Gmail, Notion, Calendar and X ----------
+// ---------- connectors: the user's Slack, Gmail, Notion, Calendar, X and Microsoft 365 ----------
 // The core signs in (connectors/ in the core) and hands each sign-in here to lock away with
 // safeStorage, the same way as the voice keys: `connectors.store` saves one (or deletes it when it's
 // null), `connectors.need` asks for one back after a restart (answered with `connectors.secret`,
 // which no window may call), `connectors.open` is the vendor's sign-in page for the browser. None
 // of them reaches a window or the log. Snapshots and self-checks never touch the keychain or the
 // browser.
-const CONNECTOR = /^(slack|gmail|notion|calendar|x)$/;
+const CONNECTOR = /^(slack|gmail|notion|calendar|x|microsoft)$/;
 const connectorFile = (source) => path.join(app.getPath("userData"), `connector-${source}.bin`);
 
 function connectorEvent(m) {

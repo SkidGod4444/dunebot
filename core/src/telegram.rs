@@ -277,7 +277,9 @@ pub fn switch_for(action: crate::policy::Action) -> Option<&'static str> {
         | A::AppleCalendarWrite
         | A::RemindersWrite
         | A::ShortcutsRun
-        | A::ClipboardWrite => Some(ACTIONS),
+        | A::ClipboardWrite
+        | A::OutlookMailWrite
+        | A::OutlookCalendarWrite => Some(ACTIONS),
         // Reading Notes or Mail from the phone follows the accounts' switch (phone.reads, asked.rs), like Gmail.
         // Messages are never read from the phone (asked.rs). The clipboard: the same reading switch.
         A::Point | A::NotesRead | A::MailRead | A::MessagesRead | A::AppleCalendarRead | A::RemindersRead | A::ShortcutsRead | A::BrowserRead
