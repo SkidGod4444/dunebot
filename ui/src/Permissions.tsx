@@ -122,7 +122,7 @@ export function Permissions() {
           )}
           {r.action === "quick-reminders" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              A notification at the time you asked for ("remind me in 20 minutes to stretch", "at 5 pm tell me to call Mum"), titled "Reminder you set", and on your phone too when it's paired. Only in your own chats: never for a schedule or another bot, so nothing an agent reads can put one on your screen. From your phone only with Phone's actions switch on. One that comes due while Dune Bot is closed shows when it opens, marked missed. Not Apple Reminders: say "Reminders" or a list's name for those.
+              A notification at the time you asked for ("remind me in 20 minutes to stretch", "at 5 pm tell me to call Mum"), titled "Reminder you set", with a copy on your phone when it's paired. Both go out only while this computer is awake and Dune Bot is running; if it's asleep or closed then, you'll see it late, marked missed. Set from your phone too, with no switch needed. Only in your own chats: never for a schedule or another bot, so nothing an agent reads can put one on your screen. Not Apple Reminders: say "Reminders" or a list's name for those.
             </p>
           )}
           {r.action === "mail-draft" && r.mode !== "never" && (

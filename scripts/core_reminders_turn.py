@@ -2,8 +2,9 @@
 whether notifications can show and catches each reminder the core says is due, so no real
 notification is ever shown; and it moves the core's clock on (DUNEBOT_REMINDER_CLOCK), so nothing
 waits on real time. Through the test agent:
- - set in minutes and at a time: the answer says the exact local time; a time passed and one more
-   than a year ahead are refused; the text is at most 200 characters;
+ - set in minutes and at a time: the answer says the exact local time, and that it goes off only
+   while Dune Bot is running on this computer; a time passed and one more than a year ahead are
+   refused; the text is at most 200 characters;
  - listed soonest first, after the date and time now; cancelled by id, once;
  - each shows once at its time, titled "Reminder you set"; a cancelled one never;
  - one due while the core was closed shows when it starts again, marked missed; none shows twice;
@@ -122,15 +123,18 @@ chat = c.chat()
 tool, status, out = c.send(chat, nudge(text="Stretch", in_minutes=20))
 stretch = T0 + 20 * MIN
 check("in minutes: set, and the answer says the exact local time", tool == "set_quick_reminder" and status == "done"
-      and out.startswith(f"Set for {when(stretch, T0)} (reminder ") and '"Reminder you set": Stretch.' in out and when(stretch, T0) == "5:00 pm today, Wed 2 Dec",
+      and out.startswith(f"Set for {when(stretch, T0)}. ") and '"Reminder you set" that says: Stretch)' in out and when(stretch, T0) == "5:00 pm today, Wed 2 Dec",
       f"{status} {out[:200]!r}")
+AWAKE = "It goes off only while Dune Bot is running on this computer; if it's asleep or closed then, you'll see it late."
+check("the answer says it needs this computer awake with Dune Bot running", out.startswith(f"Set for 5:00 pm today, Wed 2 Dec. {AWAKE} (Reminder "), f"{out[:200]!r}")
+check("no phone paired: no phone mentioned", "phone" not in out, f"{out!r}")
 check("in minutes: kept as that instant", [r for r in saved() if r[1] == "Stretch"][0][2] == stretch, f"{saved()}")
 check("notifications on: nothing said about them", "turned off" not in out and "allowed" not in out and c.checks == 1, f"{c.checks} {out!r}")
 tool, status, out = c.send(chat, nudge(text="Call Mum", at="17:30"))
-check("at a time of day: today's, said back exactly", status == "done" and out.startswith("Set for 5:30 pm today, Wed 2 Dec (reminder "), f"{out[:120]!r}")
+check("at a time of day: today's, said back exactly", status == "done" and out.startswith(f"Set for 5:30 pm today, Wed 2 Dec. {AWAKE} (Reminder "), f"{out[:120]!r}")
 tool, status, out = c.send(chat, nudge(text="Remind me about the invoice", at="2026-12-03T09:00"))
 invoice = ms(2026, 12, 3, 9, 0)
-check("at a date and time: tomorrow's, said back exactly", status == "done" and out.startswith("Set for 9:00 am tomorrow, Thu 3 Dec (reminder ")
+check("at a date and time: tomorrow's, said back exactly", status == "done" and out.startswith(f"Set for 9:00 am tomorrow, Thu 3 Dec. {AWAKE} (Reminder ")
       and [r for r in saved() if r[1].endswith("invoice")][0][2] == invoice, f"{out[:120]!r}")
 tool, status, out = c.send(chat, nudge(text="Wished for", at="09:00"))
 check("a time of day already gone today: tomorrow's", status == "done" and out.startswith("Set for 9:00 am tomorrow, Thu 3 Dec"), f"{out[:120]!r}")

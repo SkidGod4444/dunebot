@@ -274,11 +274,13 @@ pub fn switch_for(action: crate::policy::Action) -> Option<&'static str> {
         | A::MailDraft
         | A::AppleCalendarWrite
         | A::RemindersWrite
-        | A::ShortcutsRun
-        | A::QuickReminders => Some(ACTIONS),
+        | A::ShortcutsRun => Some(ACTIONS),
         // Reading Notes or Mail from the phone follows the accounts' switch (phone.reads, asked.rs), like Gmail.
         // Messages are never read from the phone (asked.rs).
         A::Point | A::NotesRead | A::MailRead | A::MessagesRead | A::AppleCalendarRead | A::RemindersRead | A::ShortcutsRead | A::BrowserRead => None,
+        // A quick reminder from the phone needs no switch, like the teaching ring: it only shows the
+        // user's own words back to them (remind.rs; never from a schedule's or another bot's chat).
+        A::QuickReminders => None,
     }
 }
 
@@ -1488,10 +1490,19 @@ mod tests {
     async fn a_quick_reminder_goes_to_the_phone_too_once() {
         let (app, mock, dir) = paired("remind").await;
         assert!(super::paired(&app));
-        // Set from the phone: a write, so refused until "Let my phone run actions" is on.
+        // Set from the phone with "Let my phone run actions" off: no switch is needed (it only shows
+        // the user's own words back to them), and no card.
+        assert!(!switch_on(&app, ACTIONS));
         let got = ask(&app, &mock, r#"nudge {"text": "From the phone", "in_minutes": 5}"#).await;
-        assert!(got.iter().any(|t| t.contains("doesn't look at the screen")), "{got:?}");
-        assert!(app.db(|d| d.reminders_waiting(None)).unwrap().is_empty(), "nothing saved");
+        assert!(!got.iter().any(|t| t.contains("doesn't look at the screen") || t.contains("Allow")), "{got:?}");
+        let waiting = app.db(|d| d.reminders_waiting(None)).unwrap();
+        assert_eq!(waiting.iter().map(|r| r.text.as_str()).collect::<Vec<_>>(), ["From the phone"], "saved, once");
+        let t = setting(&app, THREAD).unwrap();
+        let msgs = app.db(|d| d.messages(&t)).unwrap();
+        let out = msgs.iter().rev().find(|m| m.role == "tool").and_then(|m| m.meta["output"].as_str()).unwrap_or_default().to_string();
+        // The answer says it needs the computer awake, and the phone's copy says so too.
+        assert!(out.starts_with("Set for ") && out.contains(&format!(". {} (Reminder ", crate::remind::AWAKE)), "{out}");
+        assert!(out.contains("A copy goes to the user's phone (Telegram) at the same time, while this computer is awake and Dune Bot is running."), "{out}");
         let now = chrono::Utc::now().timestamp_millis();
         app.db(|d| d.reminder_add("Stretch", now - 10_000, None, now - 60_000)).unwrap();
         app.db(|d| d.reminder_add("Call Mum", now - 3 * 60 * 60 * 1000, None, now - 4 * 60 * 60 * 1000)).unwrap();
@@ -1513,7 +1524,7 @@ mod tests {
         crate::remind::show_due(&app, now + 2_000);
         tokio::time::sleep(Duration::from_millis(400)).await;
         assert!(!mock.texts_to(ME).iter().any(|t| t.contains("Unpaired")));
-        assert!(app.db(|d| d.reminders_waiting(None)).unwrap().iter().all(|r| r.text == "Not yet"));
+        assert!(app.db(|d| d.reminders_waiting(None)).unwrap().iter().all(|r| r.text == "Not yet" || r.text == "From the phone"));
         done(&app, &dir);
     }
 }
