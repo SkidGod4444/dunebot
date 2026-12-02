@@ -310,7 +310,7 @@ function useOnScreenSince() {
 
 export function ApprovalCard({ m, agent, bar }: { m: Message; agent: string; bar?: boolean }) {
   const { approvalId, action, target, detail, status, why, label: coreLabel, onceOnly } = m.meta;
-  // A detail of more than one line (a new note, an event, a shortcut's input), or a long one (a
+  // A detail of more than one line (a new note, a Mail draft, a shortcut's input), or a long one (a
   // Slack message, an X post), goes in the box under what's asked, whole, so Allow waits until it's
   // all been seen, as for a long command. A folder ("in ~/…") stays on its own line.
   const long = typeof detail === "string" && (detail.includes("\n") || (detail.length > 100 && !/^in (\/|~|[A-Za-z]:\\)/.test(detail)));

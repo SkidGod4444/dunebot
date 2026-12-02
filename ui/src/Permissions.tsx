@@ -102,12 +102,12 @@ export function Permissions() {
           )}
           {r.action === "shortcuts-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              The names and folders of your shortcuts in the Shortcuts app, only when you say "shortcut" in a chat ("run my Lights off shortcut"). Never for a schedule or another bot, and from your phone only with Phone's reading switch on.
+              The names and folders of your shortcuts in the Shortcuts app, in your own chats, so "turn on the lights" can find "Lights On". Never for a schedule or another bot, and from your phone only with Phone's reading switch on.
             </p>
           )}
           {r.action === "shortcuts-run" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              One shortcut you named, after you allow it on a card, every time: a shortcut does whatever it was built to do, and Dune Bot can't see inside it. So there's no "Always", and a schedule can't run one while you're away. Clicks and commands can still open Shortcuts.
+              One shortcut, when your message says "shortcut" or has every word of its name ("turn on the lights" → "Lights On"), after you allow it on a card, every time: a shortcut does whatever it was built to do, and Dune Bot can't see inside it. So there's no "Always", and a schedule can't run one while you're away. Clicks and commands can still open Shortcuts.
             </p>
           )}
           {r.action === "browser-read" && r.mode !== "never" && (

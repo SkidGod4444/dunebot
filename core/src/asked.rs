@@ -234,6 +234,9 @@ struct Asked {
     schedule_apps: Vec<MacApp>,
     /// When the user last said something in this chat.
     said: Option<Instant>,
+    /// The words of the user's own messages in this conversation (lowercase, each once): a
+    /// shortcut whose name's words are all here may run ("turn on the lights" → "Lights On").
+    words: Vec<String>,
 }
 
 /// Each chat: who started its current turn, and what the user's words in it have named.
@@ -247,7 +250,7 @@ pub fn begin(thread_id: &str, origin: Origin, text: &str) {
 
 fn begin_at(thread_id: &str, origin: Origin, text: &str, now: Instant) {
     let mut turns = TURNS.lock().unwrap_or_else(|e| e.into_inner());
-    let chat = turns.entry(thread_id.to_string()).or_insert(Asked { origin, named: Vec::new(), apps: Vec::new(), schedule_apps: Vec::new(), said: None });
+    let chat = turns.entry(thread_id.to_string()).or_insert(Asked { origin, named: Vec::new(), apps: Vec::new(), schedule_apps: Vec::new(), said: None, words: Vec::new() });
     chat.origin = origin;
     chat.schedule_apps = if origin == Origin::Schedule { named_apps(text).into_iter().filter(|a| SCHEDULE_MAY_READ.contains(a)).collect() } else { Vec::new() };
     if matches!(origin, Origin::User | Origin::Phone) {
@@ -255,8 +258,15 @@ fn begin_at(thread_id: &str, origin: Origin, text: &str, now: Instant) {
         if chat.said.is_some_and(|t| now.saturating_duration_since(t) > QUIET) {
             chat.named.clear();
             chat.apps.clear();
+            chat.words.clear();
         }
         chat.said = Some(now);
+        let lower = text.to_lowercase();
+        for w in words_of(&lower) {
+            if chat.words.len() < MAX_WORDS && !chat.words.iter().any(|x| x == w) {
+                chat.words.push(w.to_string());
+            }
+        }
         for s in named(text) {
             if !chat.named.contains(&s) {
                 chat.named.push(s);
@@ -344,6 +354,36 @@ pub fn check(app: &crate::app::App, thread_id: &str, source: Source) -> Result<(
 }
 
 /// `may_read_app` with the user's phone setting.
+/// The most words kept from one conversation's messages.
+const MAX_WORDS: usize = 5_000;
+
+/// Whether this chat may see the user's shortcuts' names: any chat of the user's own (the user's
+/// choice, 2026-12-02: so "turn on the lights" can find "Lights On"); never a schedule's or a
+/// bot's, and from the phone only with its reading switch on.
+pub fn check_shortcuts_list(app: &crate::app::App, thread_id: &str) -> Result<(), String> {
+    decide(thread_id, MacApp::Shortcuts.label(), |_| true, phone_reads(app))
+}
+
+/// Whether this chat may run the shortcut named `name` (after its card): the user said "shortcut"
+/// in this conversation, or their messages hold every word of its name. A name with no words
+/// (only emoji) runs only after "shortcut".
+pub fn check_shortcut_run(app: &crate::app::App, thread_id: &str, name: &str) -> Result<(), String> {
+    may_run_shortcut(thread_id, name, phone_reads(app))
+}
+
+fn may_run_shortcut(thread_id: &str, name: &str, phone_reads: bool) -> Result<(), String> {
+    let lower = name.to_lowercase();
+    let want = words_of(&lower);
+    let said = |t: &Asked| t.apps.contains(&MacApp::Shortcuts) || (!want.is_empty() && want.iter().all(|w| t.words.iter().any(|x| x == w)));
+    decide(thread_id, MacApp::Shortcuts.label(), said, phone_reads).map_err(|e| {
+        if e.starts_with("The user hasn't asked") {
+            format!("The user's messages in this chat don't name the shortcut \"{name}\" or say \"shortcut\", so Dune Bot won't run it. If they want it, they say so: \"run my {name} shortcut\".")
+        } else {
+            e
+        }
+    })
+}
+
 pub fn check_app(app: &crate::app::App, thread_id: &str, mac_app: MacApp) -> Result<(), String> {
     may_read_app(thread_id, mac_app, phone_reads(app))
 }
@@ -523,6 +563,27 @@ mod tests {
         // Nor does a bot's.
         begin("t-bot2", Origin::Bot, "check my calendar");
         assert!(may_read_app("t-bot2", MacApp::Calendar, false).unwrap_err().contains("Another bot"));
+    }
+
+    #[test]
+    fn a_shortcut_runs_when_the_users_words_name_it() {
+        begin("t-lights", Origin::User, "turn on the lights please");
+        assert!(may_run_shortcut("t-lights", "Lights On", false).is_ok());
+        assert!(may_run_shortcut("t-lights", "lights on", false).is_ok());
+        let no = may_run_shortcut("t-lights", "Focus", false).unwrap_err();
+        assert!(no.contains("don't name the shortcut \"Focus\""), "{no}");
+        // A name with no words isn't named by any message.
+        assert!(may_run_shortcut("t-lights", "🔦", false).is_err());
+        // An earlier message in the conversation counts; "shortcut" opens every one.
+        begin("t-lights", Origin::User, "and then focus");
+        assert!(may_run_shortcut("t-lights", "Focus", false).is_ok() && may_run_shortcut("t-lights", "Lights On", false).is_ok());
+        begin("t-sc", Origin::User, "run my morning shortcut");
+        assert!(may_run_shortcut("t-sc", "🔦", false).is_ok());
+        // Never a schedule's or a bot's words.
+        begin("t-sched-l", Origin::Schedule, "every night turn on the lights");
+        assert!(may_run_shortcut("t-sched-l", "Lights On", false).unwrap_err().contains("schedule"));
+        begin("t-bot-l", Origin::Bot, "turn on the lights");
+        assert!(may_run_shortcut("t-bot-l", "Lights On", false).unwrap_err().contains("Another bot"));
     }
 
     #[test]

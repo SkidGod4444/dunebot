@@ -4,9 +4,11 @@
 //!
 //! Through macOS's own `shortcuts` command, run by the core: `shortcuts list` gives each name with
 //! its id, and a run is by that id, found in a fresh list. The agent names a shortcut; anything not
-//! in the list is refused, and so is a name two shortcuts share. Both tools only once the user has
-//! said "shortcut" in this chat (asked.rs), so a schedule, a bot or a web page can't start one.
-//! What comes back (names, a shortcut's output) is fenced as data.
+//! in the list is refused, and so is a name two shortcuts share. The names are seen only in the
+//! user's own chats; a run only once the user has said "shortcut" in the chat, or their messages
+//! hold every word of that shortcut's name ("turn on the lights" → "Lights On"; asked.rs, the
+//! user's choice, 2026-12-02). So a schedule, a bot or a web page can't start one. What comes back
+//! (names, a shortcut's output) is fenced as data.
 //!
 //! DUNEBOT_SHORTCUTS: a stand-in for the `shortcuts` command (tests, other systems).
 //! DUNEBOT_SHORTCUTS_WAIT_SECS: how long a run may take (default 120).
@@ -39,7 +41,7 @@ pub fn tools() -> Vec<Value> {
     vec![
         json!({
             "name": LIST,
-            "description": "List the user's Apple Shortcuts (the Shortcuts app on this Mac): each one's name and folder. Only when the user asked about their shortcuts in this conversation (\"run my Focus shortcut\", \"what shortcuts do I have?\"); otherwise it's refused and you say how to ask. Words narrow the list (all must be in the name). Then run_shortcut runs one by its exact name.",
+            "description": "List the user's Apple Shortcuts (the Shortcuts app on this Mac): each one's name and folder. Use it when the user asks for a shortcut or for something one of theirs may do (\"run my Focus shortcut\", \"turn on the lights\"). Only in the user's own chats, not a schedule's or another bot's. Words narrow the list (all must be in the name). Then run_shortcut runs one by its exact name.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -50,7 +52,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": RUN,
-            "description": "Run one of the user's Apple Shortcuts by its exact name (from list_shortcuts), optionally with text as its input. The user allows each run on a card, every time; a shortcut does whatever it was built to do (it may send messages, change settings or control the home), and Dune Bot can't see inside it, so run only the one the user asked for. Only when the user asked about their shortcuts in this conversation. Returns the text the shortcut gave back, if any. A shortcut that asks the user something waits for them in Shortcuts.",
+            "description": "Run one of the user's Apple Shortcuts by its exact name (from list_shortcuts), optionally with text as its input. The user allows each run on a card, every time; a shortcut does whatever it was built to do (it may send messages, change settings or control the home), and Dune Bot can't see inside it, so run only the one the user asked for. Only when the user's messages in this conversation say \"shortcut\" or hold every word of its name (\"turn on the lights\" runs \"Lights On\"); otherwise it's refused and you say how to ask. Returns the text the shortcut gave back, if any. A shortcut that asks the user something waits for them in Shortcuts.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -78,9 +80,9 @@ struct Shortcut {
     folder: String,
 }
 
-/// The user's rule (they said "shortcut" in this chat), for listing and running alike.
-fn asked(app: &App, thread: &Thread, action: Action, target: &str) -> Result<(), String> {
-    crate::asked::check_app(app, &thread.id, MacApp::Shortcuts).inspect_err(|why| app.ledger(&thread.id, action, target, "blocked (not asked)", why))
+/// The user's rule (asked.rs): the names in the user's own chats; a run when their words name it.
+fn refused(app: &App, thread: &Thread, action: Action, target: &str, check: Result<(), String>) -> Result<(), String> {
+    check.inspect_err(|why| app.ledger(&thread.id, action, target, "blocked (not asked)", why))
 }
 
 async fn list(app: &App, thread: &Thread, args: &Value) -> Result<String, String> {
@@ -95,7 +97,7 @@ async fn list(app: &App, thread: &Thread, args: &Value) -> Result<String, String
         (false, _) => format!("shortcuts named with \"{}\"", words.join(" ")),
         (true, false) => "one folder's shortcuts".to_string(),
     };
-    asked(app, thread, Action::ShortcutsRead, "Shortcuts: list")?;
+    refused(app, thread, Action::ShortcutsRead, "Shortcuts: list", crate::asked::check_shortcuts_list(app, &thread.id))?;
     app.gate(&thread.id, Action::ShortcutsRead, "Shortcuts: list", &what).await?;
     let all = all_shortcuts().await?;
     let total = all.len();
@@ -129,13 +131,15 @@ async fn run(app: &App, thread: &Thread, args: &Value) -> Result<String, String>
         return Err(format!("That input is too long for a shortcut from Dune Bot (at most {MAX_INPUT} characters)."));
     }
     let target = "Shortcuts: run a shortcut";
-    asked(app, thread, Action::ShortcutsRun, target)?;
+    // Not a schedule's or a bot's chat (before anything is asked of Shortcuts).
+    refused(app, thread, Action::ShortcutsRun, target, crate::asked::check_shortcuts_list(app, &thread.id))?;
     if app.mode(Action::ShortcutsRun) == crate::policy::Mode::Never {
         app.ledger(&thread.id, Action::ShortcutsRun, target, "blocked by settings", "");
         return Err(format!("\"{}\" is turned off in Dune Bot's settings, so this was not done.", Action::ShortcutsRun.label()));
     }
     let all = all_shortcuts().await?;
     let s = pick(&all, name)?;
+    refused(app, thread, Action::ShortcutsRun, target, crate::asked::check_shortcut_run(app, &thread.id, &s.name))?;
     let place = if s.folder.is_empty() { String::new() } else { format!(" (folder \"{}\")", one_line(&s.folder, 60)) };
     let card = format!("Shortcuts: run \"{}\"{place}", one_line(&s.name, 120));
     let shown = format!(
