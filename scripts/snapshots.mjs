@@ -122,13 +122,16 @@ const SHOTS = [
   ["permissions-phone-code", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-phone-code.js") }],
   ["permissions-phone-paired", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-phone-paired.js") }],
   ["permissions-connectors", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-connectors.js") }],
+  // Microsoft 365's form: not set up yet (no Microsoft app built in), the client ID of the user's own
+  // app registration and its redirect URI, no secret box (a public client), and the Beta mark.
+  ["permissions-microsoft", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-microsoft.js") }],
   // The log kept in a file (a test folder per run): the app's lines and the core's, all of them.
   ["log-file", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "log-file.js") }],
 ];
 const problems = [];
 // The New bot editor's chips, a Mac's page (the Mac's own apps: reading in the first group, changes
-// with the accounts); other systems' pages have 10 and 5.
-const BOT_PILLS_MAC = "18,9";
+// with the accounts); other systems' pages have 10 and 7.
+const BOT_PILLS_MAC = "18,11";
 const MAC_ONLY = ["notes-read", "notes-write", "mail-read", "mail-draft", "messages-read", "apple-calendar-read", "apple-calendar-write", "reminders-read", "reminders-write", "shortcuts-read", "shortcuts-run", "browser-read"];
 // The core's default for a new bot, as the page sees it: a Mac drawing another system's page has a
 // core that offers the Mac's apps, which that page doesn't show.
@@ -291,11 +294,11 @@ for (const theme of ["light", "dark"])
       try {
         res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
       } catch {}
-      const accounts = ["slack-write", "gmail-write", "notion-write", "calendar-write", "x-post"];
+      const accounts = ["slack-write", "gmail-write", "notion-write", "calendar-write", "x-post", "outlook-mail-write", "outlook-calendar-write"];
       const good =
         name === "bots-new"
           ? res?.groups?.join() === "What it may do,Changes in your accounts (sending, posting, editing)" &&
-            res.pills?.join() === (res.platform === "darwin" ? BOT_PILLS_MAC : "10,5") &&
+            res.pills?.join() === (res.platform === "darwin" ? BOT_PILLS_MAC : "10,7") &&
             res.on?.[0]?.length === botCore(res).length &&
             res.on?.[1]?.length === 0 &&
             !res.coreDefault.some((k) => accounts.includes(k)) &&
@@ -399,6 +402,15 @@ for (const theme of ["light", "dark"])
       if (!b || JSON.stringify(b.want) !== JSON.stringify(b.got) || b.forced?.join() !== "Read a file" || !b.note || b.after?.length !== b.got.length)
         problems.push(`${name} ${theme}: every beta row (and only those) should show "Beta" and its line (${JSON.stringify(b)})`);
       else note += `; Beta on ${b.got.length ? b.got.join(", ") : "no row yet"} (and drawn when marked)`;
+    }
+    if (name === "permissions-microsoft") {
+      let res = null;
+      try {
+        res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
+      } catch {}
+      const ok = res?.found && res.form && !res.secretBox && res.notSetUp && res.redirect === "http://localhost/callback" && res.beta && res.betaNote && res.opened;
+      if (!ok) problems.push(`${name} ${theme}: Microsoft 365's form should say it isn't set up, ask for a client ID with no secret box, show http://localhost/callback and the Beta mark (${JSON.stringify(res)})`);
+      else note += " not set up yet; client ID, no secret box; http://localhost/callback; Beta";
     }
     if (name === "settings-updates") {
       // The switch saves "off" and "on"; a newer version shows with a link to the releases page; and

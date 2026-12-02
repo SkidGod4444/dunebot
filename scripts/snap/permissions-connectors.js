@@ -1,4 +1,4 @@
-// Permissions › Connectors: Slack, Gmail, Notion, Google Calendar and X, none connected, with Slack's
+// Permissions › Connectors: Slack, Gmail, Notion, Google Calendar, X and Microsoft 365, none connected, with Slack's
 // form open (its client ID, and the Redirect URL its Slack app must list). Nothing is connected:
 // a snapshot never signs in or touches the keychain.
 (async () => {
@@ -26,6 +26,6 @@
     await sleep(100);
   }
   await sleep(300);
-  const accounts = ["Slack", "Gmail", "Notion", "Google Calendar", "X"].filter((l) => rowOf(l)).length;
+  const accounts = ["Slack", "Gmail", "Notion", "Google Calendar", "X", "Microsoft 365"].filter((l) => rowOf(l)).length;
   return { found: !!row, form: !!input, accounts, redirect: !!document.querySelector("code")?.textContent?.includes("localhost:51735") };
 })();

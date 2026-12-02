@@ -81,6 +81,8 @@ export const MAY_ACCOUNTS: [string, string][] = [
   ["notion-write", "Notion"],
   ["calendar-write", "Calendar"],
   ["x-post", "Post on X"],
+  ["outlook-mail-write", "Outlook mail"],
+  ["outlook-calendar-write", "Outlook calendar"],
   ...(MAC
     ? ([
         ["notes-write", "Create notes"],
