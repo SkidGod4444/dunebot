@@ -128,6 +128,8 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
         // The app only: where the computer is, asked for by a `location.request` event.
         "location.result" => app.location_result(p)?,
         "calendar.result" => app.calendar_result(p)?,
+        // The app only: whether it may show notifications, asked by a `notifications.check` event (remind.rs).
+        "notifications.result" => crate::remind::notifications_result(p)?,
         // The app only: whether the click asked for by an `input.click` event was made.
         "input.result" => app.input_result(p)?,
         "settings.get" => app.settings_json(),
