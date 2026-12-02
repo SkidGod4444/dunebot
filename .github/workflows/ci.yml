@@ -119,9 +119,9 @@ jobs:
       # checks Dune Bot says so, and prints what didn't run.
       - name: The selected text for real (made-up words, a password field refused)
         run: |
-          cargo test --manifest-path native/Cargo.toml --lib selection
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1440x900x24" node scripts/check_selection_live.mjs
           else node scripts/check_selection_live.mjs; fi
+          cargo test --manifest-path native/Cargo.toml --lib selection
       - name: Replies render safely (every partial state, the reply tags, attacks in the real windows) and are spoken as plain words
         run: |
           bun scripts/check_reply.tsx

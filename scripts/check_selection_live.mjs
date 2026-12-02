@@ -295,7 +295,7 @@ $f.Add_Shown({ $timer.Start() })
   let p = await form("plain");
   try {
     console.log(`the app in front: ${addon.frontmostPid?.()} (the window's: ${p.pid})`);
-    plainRead(await core.say(tid, "rsel"), "Windows, a text box (the Edit control, as in Notepad)");
+    plainRead(await core.say(tid, "rsel"), PART, "Windows, a text box (the Edit control, as in Notepad)");
     ran.push("Windows: a text box's selection read exactly (UI Automation), through the core");
   } finally {
     p.kill();
@@ -338,7 +338,7 @@ async function mac(core, tid) {
     await input.pressKeys({ key: "up", mods: ["cmd"], times: 1, requestId: "a" });
     await input.pressKeys({ key: "right", mods: ["cmd", "shift"], times: 1, requestId: "b" });
     await wait(500);
-    plainRead(await core.say(tid, "rsel"), "macOS, TextEdit");
+    plainRead(await core.say(tid, "rsel"), MAC_FIRST, "macOS, TextEdit");
     ran.push("macOS: TextEdit's selection read exactly (Accessibility), through the core");
   } finally {
     spawnSync("osascript", ["-e", 'tell application "TextEdit" to quit saving no'], { timeout: 10_000 });
@@ -364,7 +364,7 @@ async function onLinux(core, tid) {
       // PRIMARY, set by another app as xclip would.
       await helper.do("primary", PART);
       const r = await core.say(tid, "rsel");
-      plainRead(r, "Linux, PRIMARY set by another app");
+      plainRead(r, PART, "Linux, PRIMARY set by another app");
       ok(r.answer?.source === "primary" && r.out.includes("last highlighted in any app"), "Linux: said to be the text last highlighted anywhere");
       ran.push("Linux (X11, xvfb): PRIMARY read exactly, through the core");
     }
@@ -373,14 +373,14 @@ async function onLinux(core, tid) {
     let r = await core.say(tid, "rsel");
     if (atspi) {
       if (r.answer?.status === "ok" && !r.answer.source) {
-        plainRead(r, "Linux, AT-SPI: the focused field's selection");
+        plainRead(r, PART2, "Linux, AT-SPI: the focused field's selection");
         ran.push("Linux: AT-SPI read the focused field's selection exactly, through the core");
       } else {
         note(`AT-SPI didn't answer for the window (${shown(r.answer)}): its path isn't checked here`);
         notRun.push("Linux: AT-SPI's read of a focused field (it didn't answer on CI's virtual display)");
       }
     } else if (r.answer?.text === PART2) {
-      plainRead(r, "Linux, a window's selection (PRIMARY)");
+      plainRead(r, PART2, "Linux, a window's selection (PRIMARY)");
       ran.push("Linux: a selection made in a window reached PRIMARY and was read exactly");
     } else note(`the window's selection didn't reach PRIMARY (${shown(r.answer)}): Chromium publishes a person's selections, maybe not a script's`);
     // A password field selected: never its text.
