@@ -18,6 +18,8 @@ import { createRequire } from "node:module";
 import { createInput } from "./input.mjs";
 import { createDictation } from "./dictation.mjs";
 import { createWayland } from "./wayland.mjs";
+import { clipboard } from "electron";
+import { createSelection, logLine as selectionLogLine } from "./selection.mjs";
 import { gnomeKeys, onGnome } from "./gnome-keys.mjs";
 import { createGuard } from "./pass-clicks.mjs";
 import { showWhenReady } from "./show-when-ready.mjs";
@@ -1457,6 +1459,21 @@ async function locationForCore(requestId) {
   call("location.result", { requestId, ...answer }).catch((e) => log(`location: answer not taken: ${e.message}`));
 }
 
+// ---------- the text the user has selected, for the core's read_selection (core/src/tools/selection.rs) ----------
+// The core asks only once the user has pointed at it in the chat; this reads it (electron/selection.mjs)
+// and answers. The app's log gets what came back and its length, never the text.
+const selection = createSelection({ addon: inputAddon, clipboard, wayland });
+async function selectionForCore(requestId) {
+  let answer;
+  try {
+    answer = snapshot ? { status: "unsupported" } : await selection.read();
+  } catch (err) {
+    answer = { status: "error", error: err.message };
+  }
+  log(selectionLogLine(answer));
+  call("selection.result", { requestId, ...answer }).catch((e) => log(`selection: answer not taken: ${e.message}`));
+}
+
 // ---------- Apple Calendar and Reminders, for the core's calendar tools (core/src/macapps/calendar.rs) ----------
 // EventKit through the addon, asked here so macOS's permission belongs to Dune Bot. The core decides
 // what may be read or added (and asked the user); this asks macOS for access the first time (its
@@ -2174,6 +2191,9 @@ function onCoreEvent(m) {
       return;
     case "location.request":
       locationForCore(m.requestId);
+      return;
+    case "selection.request":
+      selectionForCore(m.requestId);
       return;
     case "calendar.request":
       calendarForCore(m);
