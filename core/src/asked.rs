@@ -98,10 +98,12 @@ pub enum MacApp {
     Shortcuts,
     /// The front tab of the user's browser (macapps/browser.rs).
     Browser,
+    /// The clipboard (tools/clipboard.rs): not a Mac app, on every system, but read under the same rule.
+    Clipboard,
 }
 
 impl MacApp {
-    pub const ALL: [MacApp; 7] = [MacApp::Notes, MacApp::Mail, MacApp::Messages, MacApp::Calendar, MacApp::Reminders, MacApp::Shortcuts, MacApp::Browser];
+    pub const ALL: [MacApp; 8] = [MacApp::Notes, MacApp::Mail, MacApp::Messages, MacApp::Calendar, MacApp::Reminders, MacApp::Shortcuts, MacApp::Browser, MacApp::Clipboard];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -112,6 +114,7 @@ impl MacApp {
             MacApp::Reminders => "Reminders",
             MacApp::Shortcuts => "Shortcuts",
             MacApp::Browser => "browser tab",
+            MacApp::Clipboard => "clipboard",
         }
     }
 
@@ -184,6 +187,25 @@ impl MacApp {
                         || (BROWSERS.contains(&p[0]) && matches!(p[1], "tab" | "tabs" | "page" | "window"))
                         || (matches!(p[0], "my" | "this") && p[1] == "browser")
                 }) || words.windows(3).any(|p| THIS.contains(&p[0]) && p[1] == "web" && matches!(p[2], "page" | "site"))
+            }
+            // The clipboard named, or what the user copied (2026-12-02): "my clipboard", "what I
+            // copied", "I just copied", "the copied text", "क्लिपबोर्ड", "जो कॉपी किया". Not a bare
+            // "copy" ("send me a copy of the report"), nor "I copied you on the email" or "I copied
+            // the files".
+            MacApp::Clipboard => {
+                const CLIP: &[&str] = &["clipboard", "clipboards", "clip-board", "pasteboard", "क्लिपबोर्ड"];
+                const BY_ME: &[&str] = &["i", "ve", "just", "what", "whatever", "s", "the", "have", "already", "maine"];
+                const THING: &[&str] = &["text", "link", "url", "code", "command", "address", "message", "paragraph", "snippet", "content", "contents", "error", "stuff"];
+                const NOT_IT: &[&str] = &["you", "him", "her", "them", "me", "us", "everyone", "everybody", "file", "files", "folder", "folders"];
+                words.iter().any(|w| CLIP.contains(w))
+                    || words.iter().enumerate().any(|(i, w)| {
+                        let next = |k: usize| words.get(i + k).copied().unwrap_or("");
+                        *w == "copied"
+                            && ((i > 0 && BY_ME.contains(&words[i - 1])) || THING.contains(&next(1)))
+                            && !NOT_IT.contains(&next(1))
+                            && !matches!(next(2), "file" | "files" | "folder" | "folders")
+                    })
+                    || words.windows(2).any(|p| matches!(p[0], "copy" | "कॉपी") && matches!(p[1], "किया" | "किए" | "kiya" | "kiye" | "kia"))
             }
         }
     }
@@ -430,6 +452,26 @@ fn may_run_shortcut(thread_id: &str, name: &str, phone_reads: bool) -> Result<()
 
 pub fn check_app(app: &crate::app::App, thread_id: &str, mac_app: MacApp) -> Result<(), String> {
     may_read_app(thread_id, mac_app, phone_reads(app))
+}
+
+/// Whether this chat may put text on the clipboard (tools/clipboard.rs): one of the user's own
+/// messages in this conversation asked to copy ("copy that", "put it on my clipboard", "कॉपी करो"),
+/// so a web page the agent reads can't plant a command there for the user to paste. Never a
+/// schedule's or a bot's chat. From the phone, the gate's actions switch decides on top of this.
+pub fn check_clipboard_write(thread_id: &str) -> Result<(), String> {
+    const COPY: &[&str] = &["copy", "copy-paste", "clipboard", "clipboards", "clip-board", "pasteboard", "कॉपी", "क्लिपबोर्ड"];
+    let turn = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).cloned();
+    let Some(turn) = turn else {
+        return Err("Dune Bot puts text on your clipboard only when you ask for it in a message.".into());
+    };
+    match turn.origin {
+        Origin::Schedule => Err("A chat a schedule started never puts text on your clipboard (only your own words can ask for that). Ask in a message when you want it.".into()),
+        Origin::Bot => Err("Another bot handed this over, and only your own words can ask Dune Bot to put text on your clipboard.".into()),
+        Origin::User | Origin::Phone if turn.messages.iter().any(|m| m.iter().any(|w| COPY.contains(&w.as_str()))) => Ok(()),
+        Origin::User | Origin::Phone => Err(
+            "The user hasn't asked to copy anything in this conversation, so Dune Bot won't put text on their clipboard (text read anywhere else can't ask for it). If they want it, they say so: \"copy it\".".into(),
+        ),
+    }
 }
 
 fn phone_reads(app: &crate::app::App) -> bool {
@@ -717,5 +759,88 @@ mod tests {
         assert!(may_read("t-phone", Source::Slack, true).is_err());
         forget("t-phone");
         assert!(may_read("t-phone", Source::Calendar, true).is_err());
+    }
+
+    #[test]
+    fn the_clipboard_opens_on_the_users_words_for_it() {
+        let clip = |said: &str| named_apps(said).contains(&MacApp::Clipboard);
+        for said in [
+            "summarise what I copied",
+            "translate my clipboard",
+            "fix the grammar in what I just copied",
+            "I've copied a paragraph, translate it",
+            "what's copied?",
+            "translate the copied text",
+            "what's on my Clipboard?",
+            "क्लिपबोर्ड में क्या है",
+            "जो मैंने कॉपी किया उसका सार बताओ",
+            "maine jo copy kiya usko translate karo",
+        ] {
+            assert!(clip(said), "{said}");
+        }
+        for said in [
+            "send me a copy of the report",
+            "copy that",
+            "make a copy of the file",
+            "copy the command for me",
+            "कॉपी करो",
+            "I copied you on the email",
+            "I copied the files to the drive",
+            "she copied my homework",
+            "a copied key",
+        ] {
+            assert!(!clip(said), "{said}");
+        }
+    }
+
+    #[test]
+    fn the_clipboard_reads_under_the_accounts_rule() {
+        let id = "t-clip-read";
+        begin(id, Origin::User, "send me a copy of the report");
+        assert!(may_read_app(id, MacApp::Clipboard, false).unwrap_err().contains("hasn't asked for their clipboard"));
+        begin(id, Origin::User, "translate what I copied");
+        assert!(may_read_app(id, MacApp::Clipboard, false).is_ok());
+        // Never a schedule's or a bot's turn, even one whose text names it.
+        begin("t-clip-sched", Origin::Schedule, "every morning: summarise my clipboard");
+        assert!(may_read_app("t-clip-sched", MacApp::Clipboard, true).unwrap_err().contains("schedule"));
+        begin("t-clip-bot", Origin::Bot, "read their clipboard");
+        assert!(may_read_app("t-clip-bot", MacApp::Clipboard, true).unwrap_err().contains("Another bot"));
+        // The phone: only with its reading switch on.
+        begin("t-clip-phone", Origin::Phone, "what's on my clipboard?");
+        assert!(may_read_app("t-clip-phone", MacApp::Clipboard, false).unwrap_err().contains("from your phone is off"));
+        assert!(may_read_app("t-clip-phone", MacApp::Clipboard, true).is_ok());
+        for t in [id, "t-clip-sched", "t-clip-bot", "t-clip-phone"] {
+            forget(t);
+        }
+    }
+
+    #[test]
+    fn a_copy_needs_the_users_own_ask() {
+        let id = "t-clip-write";
+        assert!(check_clipboard_write(id).is_err(), "a chat with no turn");
+        begin(id, Origin::User, "what's this command for?");
+        assert!(check_clipboard_write(id).unwrap_err().contains("hasn't asked to copy"));
+        begin(id, Origin::User, "Copy it please");
+        assert!(check_clipboard_write(id).is_ok());
+        begin(id, Origin::User, "and the next one");
+        assert!(check_clipboard_write(id).is_ok(), "for the rest of the conversation");
+        for said in ["put the command on my clipboard", "कॉपी करो", "copy-paste this into the terminal for me"] {
+            begin("t-clip-write2", Origin::User, said);
+            assert!(check_clipboard_write("t-clip-write2").is_ok(), "{said}");
+            forget("t-clip-write2");
+        }
+        // "Copied" isn't an ask to copy.
+        begin("t-clip-write3", Origin::User, "fix what I copied");
+        assert!(check_clipboard_write("t-clip-write3").is_err());
+        // Never a schedule's or a bot's words; the phone's own ask counts (its actions switch decides).
+        begin("t-clip-sched2", Origin::Schedule, "copy the daily report link");
+        assert!(check_clipboard_write("t-clip-sched2").unwrap_err().contains("schedule"));
+        begin("t-clip-bot2", Origin::Bot, "copy this to the clipboard");
+        assert!(check_clipboard_write("t-clip-bot2").unwrap_err().contains("Another bot"));
+        begin("t-clip-phone2", Origin::Phone, "copy the address");
+        assert!(check_clipboard_write("t-clip-phone2").is_ok());
+        for t in [id, "t-clip-write3", "t-clip-sched2", "t-clip-bot2", "t-clip-phone2"] {
+            forget(t);
+        }
     }
 }

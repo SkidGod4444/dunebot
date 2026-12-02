@@ -130,8 +130,8 @@ const SHOTS = [
 ];
 const problems = [];
 // The New bot editor's chips, a Mac's page (the Mac's own apps: reading in the first group, changes
-// with the accounts); other systems' pages have 10 and 7.
-const BOT_PILLS_MAC = "18,11";
+// with the accounts); other systems' pages have 12 and 7.
+const BOT_PILLS_MAC = "20,11";
 const MAC_ONLY = ["notes-read", "notes-write", "mail-read", "mail-draft", "messages-read", "apple-calendar-read", "apple-calendar-write", "reminders-read", "reminders-write", "shortcuts-read", "shortcuts-run", "browser-read"];
 // The core's default for a new bot, as the page sees it: a Mac drawing another system's page has a
 // core that offers the Mac's apps, which that page doesn't show.
@@ -298,7 +298,7 @@ for (const theme of ["light", "dark"])
       const good =
         name === "bots-new"
           ? res?.groups?.join() === "What it may do,Changes in your accounts (sending, posting, editing)" &&
-            res.pills?.join() === (res.platform === "darwin" ? BOT_PILLS_MAC : "10,7") &&
+            res.pills?.join() === (res.platform === "darwin" ? BOT_PILLS_MAC : "12,7") &&
             res.on?.[0]?.length === botCore(res).length &&
             res.on?.[1]?.length === 0 &&
             !res.coreDefault.some((k) => accounts.includes(k)) &&
@@ -399,9 +399,11 @@ for (const theme of ["light", "dark"])
       if (!res || rows.some((k) => res[k] !== mac)) problems.push(`${name} ${theme}: the Mac apps' rows (Notes, Mail, Messages, Calendar, Reminders, Shortcuts, browser) should be ${mac ? "shown" : "hidden"} (${JSON.stringify(res)})`);
       else note += mac ? " Notes, Mail, Messages, Calendar, Reminders, Shortcuts and browser rows shown" : " no Mac app rows";
       const b = res?.beta;
-      if (!b || JSON.stringify(b.want) !== JSON.stringify(b.got) || b.forced?.join() !== "Read a file" || !b.note || b.after?.length !== b.got.length)
+      if (!b || JSON.stringify(b.want) !== JSON.stringify(b.got) || JSON.stringify(b.forced) !== JSON.stringify([...new Set([...b.want, "Read a file"])].sort()) || !b.note || b.after?.length !== b.got.length)
         problems.push(`${name} ${theme}: every beta row (and only those) should show "Beta" and its line (${JSON.stringify(b)})`);
       else note += `; Beta on ${b.got.length ? b.got.join(", ") : "no row yet"} (and drawn when marked)`;
+      if (!res || res.clipboardRead !== true || res.clipboardWrite !== true) problems.push(`${name} ${theme}: the clipboard's rows should show on every system (${JSON.stringify(res)})`);
+      else note += "; clipboard rows shown";
     }
     if (name === "permissions-microsoft") {
       let res = null;
