@@ -178,6 +178,16 @@ voice local even with keys saved.
   Bot's own data; and while Dune Bot has Full Disk Access, every app's data folder (Safari, chat
   apps, every app's container). A command
   you allow runs with your full access and can reach these; the card shows it first.
+- **PDF and Word files** (beta: tried only on test machines so far) are read by `read_file`, under
+  "Read a file" and the same rules as any file (the places above, Ask/Always/Never), on every
+  system: a PDF's, a Word (.docx), PowerPoint (.pptx) or OpenDocument (.odt) file's text, up to
+  50,000 characters at a time, after a line saying how many pages there are, what was shown and how
+  to read on (a page range, "3-7"). In Rust (`core/src/tools/documents.rs`), no program of the
+  system's. It never reads pictures (a scanned PDF says it has no text), never tries a password
+  (a PDF that opens without one is read, as every reader does), and says plainly that an old .doc
+  can't be read. A document can hold orders for the agent, so its text is fenced as data. Hostile
+  files are capped: 50 MB, a limit on everything unpacked, 30 seconds. The activity log gets the
+  path, the kind and the pages asked for; the core's log counts; neither gets the text.
 - **Approval cards are single use.** "Allow all … in this chat" covers that one action type, in that
   chat only (history window only; the card beside the pointer offers just "Allow once" and "Don't
   allow", by mouse: it never takes keyboard focus). The core refuses any "allow" that arrives within
@@ -426,6 +436,8 @@ python3 -I scripts/core_shortcuts_turn.py core/target/debug/dunebot-core "$(mkte
 python3 -I scripts/core_browser_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # the browser tab, the stand-in osascript playing three browsers
                                       # Shortcuts with a stand-in shortcuts command (macOS, Linux)
+python3 -I scripts/core_documents_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+                                      # PDF and Word files, made-up ones (scripts/fixtures/documents/)
 node scripts/check_shortcuts.mjs [Dunebot.app]  # one real run of your own "Dune Bot test" shortcut (macOS)
 node scripts/check_calendar.mjs [Dunebot.app]   # a real read through a built app (macOS): counts only
 ```

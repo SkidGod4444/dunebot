@@ -58,6 +58,11 @@ export function Permissions() {
               Scheduled chats still ask.
             </p>
           )}
+          {r.action === "read-file" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">
+              Text files, and the words in PDF, Word, PowerPoint and OpenDocument files (never pictures: a scanned PDF has no words to read). Never the off-limits places below. PDF and Word files: beta, tried only on test machines so far.
+            </p>
+          )}
           {r.action === "click" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
               A click, scroll or drag where an agent saw something on your screen (a tab, a button, a list): the pointer glides there like a hand. Move the mouse to stop it. Never on Dune Bot itself. {window.dunebot.platform === "darwin" ? "macOS asks once to let Dune Bot control the computer. " : window.dunebot.platform === "linux" ? "Linux: X11 desktops only (Wayland doesn't allow it). " : ""}Scheduled chats always ask.
