@@ -48,6 +48,8 @@ struct Mock {
     graph_sends: u32,
     download_bearer: bool,
     graph_prefer: Vec<String>,
+    /// What the token address answers instead of tokens (Microsoft refusing an organization's sign-in).
+    token_error: Option<Value>,
 }
 
 type Shared = Arc<Mutex<Mock>>;
@@ -107,6 +109,9 @@ async fn token(State(m): State<Shared>, body: String) -> Response {
     let f = form(&body);
     let mut s = m.lock().unwrap();
     s.token_forms.push(f.clone());
+    if let Some(e) = s.token_error.clone() {
+        return (StatusCode::BAD_REQUEST, Json(e)).into_response();
+    }
     let bad = || (StatusCode::BAD_REQUEST, Json(json!({ "error": "invalid_grant" }))).into_response();
     let client = f.get("client_id").cloned().unwrap_or_default();
     if let Some(want) = s.secrets.get(&client) {
@@ -1026,7 +1031,7 @@ async fn outlook_calendar_adds_with_nobody_invited_and_onedrive_only_reads() {
     }
     // An event with people invited isn't changed (Outlook would email them): refused before a card.
     let e = call(&app, &t, "outlook_change_event", &json!({ "id": "e2", "title": "Moved" })).await.unwrap_err();
-    assert!(e.contains("1 people invited"), "{e}");
+    assert!(e.contains("has 1 person invited"), "{e}");
     assert_eq!(m.lock().unwrap().graph_writes.len(), 1);
     let (app2, t2) = (app.clone(), t.clone());
     let task = tokio::spawn(async move { call(&app2, &t2, "outlook_change_event", &json!({ "id": "e1", "title": "Daily sync" })).await });
@@ -1091,4 +1096,56 @@ async fn microsoft_365_is_read_only_when_the_users_own_words_asked() {
     // But a draft from the phone needs "Let my phone run actions" too.
     let e = call(&app, &t, "outlook_draft", &json!({ "to": ["a@b.example"], "body": "x" })).await.unwrap_err();
     assert!(!e.is_empty() && m.lock().unwrap().graph_writes.is_empty(), "{e}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_work_account_whose_admins_must_approve_dune_bot_is_told_so_plainly() {
+    let m = start_mock().await;
+    let (app, dir) = new_app(&m);
+    // Microsoft turns the sign-in down at the token address: consent the organization doesn't allow.
+    m.lock().unwrap().token_error = Some(json!({
+        "error": "invalid_grant",
+        "error_description": "AADSTS65001: The user or administrator has not consented to use the application with ID '11111111-2222-3333-4444-555555555555' named 'Dune Bot'. Send an interactive authorization request for this user and resource.",
+        "error_codes": [65001]
+    }));
+    let from = sink_len(&app);
+    connect(&app, &json!({ "source": "microsoft", "clientId": MS_CLIENT })).unwrap();
+    browse(&app, &m, from, false).await;
+    let a = until_settled(&app, Source::Microsoft).await;
+    assert_eq!((a["state"].as_str(), a["error"].as_str()), (Some("off"), Some(oauth::ADMIN_APPROVAL)), "{a}");
+
+    // Or in the browser: Microsoft sends it back with the error ("Need admin approval").
+    m.lock().unwrap().token_error = None;
+    let from = sink_len(&app);
+    connect(&app, &json!({ "source": "microsoft", "clientId": MS_CLIENT })).unwrap();
+    let open = wait_event(&app, "connectors.open", from).await;
+    let q: HashMap<String, String> = http::query_pairs(open["url"].as_str().unwrap()).into_iter().collect();
+    let back = http::with_query(
+        &q["redirect_uri"],
+        &[("error", "access_denied"), ("error_description", "AADSTS90094: The grant requires admin permission."), ("state", &q["state"])],
+    );
+    let (st, _) = get_blocking(back, None).await;
+    assert_eq!(st, 200);
+    let a = until_settled(&app, Source::Microsoft).await;
+    assert_eq!(a["error"], oauth::ADMIN_APPROVAL, "{a}");
+    // The user's own "no" still reads as that.
+    let from = sink_len(&app);
+    connect(&app, &json!({ "source": "microsoft", "clientId": MS_CLIENT })).unwrap();
+    let open = wait_event(&app, "connectors.open", from).await;
+    let q: HashMap<String, String> = http::query_pairs(open["url"].as_str().unwrap()).into_iter().collect();
+    let back = http::with_query(&q["redirect_uri"], &[("error", "access_denied"), ("error_description", "AADSTS65004: User declined to consent."), ("state", &q["state"])]);
+    get_blocking(back, None).await;
+    assert_eq!(until_settled(&app, Source::Microsoft).await["error"], "you said no in the browser");
+    let issued = m.lock().unwrap().issued.clone();
+    assert_no_secret(&app, &dir, &issued, &[]);
+}
+
+#[test]
+fn microsofts_admin_approval_codes_are_known_by_number() {
+    for d in ["AADSTS65001: The user or administrator has not consented", "x AADSTS90094: The grant requires admin permission.", "AADSTS900941: Administrator consent is required.", "AADSTS50105: not assigned"] {
+        assert!(oauth::needs_admin(d), "{d}");
+    }
+    for d in ["", "AADSTS65004: User declined to consent", "AADSTS650011", "AADSTS6500", "invalid_grant", "AADSTS70008: expired code"] {
+        assert!(!oauth::needs_admin(d), "{d}");
+    }
 }

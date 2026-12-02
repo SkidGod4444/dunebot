@@ -520,6 +520,8 @@ async fn sign_in(app: &Arc<App>, s: Source, v: Vendor, given: Option<Client>, ca
     let (token_url, c, r, res, verifier) = (server.token.clone(), client.clone(), redirect_uri.clone(), resource.clone(), pk.verifier.clone());
     let tokens = blocking(move || oauth::exchange(&token_url, &c, &code, &verifier, &r, res.as_deref())).await?.map_err(|e| match e {
         TokenError::Revoked => format!("{label} refused the sign-in code. Try again."),
+        // Said whole, in plain words: it isn't something to try again.
+        TokenError::Other(e) if e == oauth::ADMIN_APPROVAL => e,
         TokenError::Other(e) => format!("{label}: {e}"),
     })?;
     // The account's tools, with the new token (Microsoft: Dune Bot's own; Graph names the account).

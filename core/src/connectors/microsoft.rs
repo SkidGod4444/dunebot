@@ -223,6 +223,11 @@ fn s<'a>(v: &'a Value, k: &str) -> &'a str {
     v.get(k).and_then(Value::as_str).unwrap_or("")
 }
 
+/// "1 message", "3 messages".
+fn count(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
 /// One line of text from outside, short.
 fn one_line(t: &str, max: usize) -> String {
     let flat: String = t.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -410,7 +415,7 @@ fn search_mail(g: &Graph, args: &Value) -> Result<String, Fail> {
             )
         })
         .collect();
-    Ok(format!("{} messages, newest first:\n{}", list.len(), lines.join("\n")))
+    Ok(format!("{}, newest first:\n{}", count(list.len(), "message", "messages"), lines.join("\n")))
 }
 
 fn read_mail(g: &Graph, args: &Value) -> Result<String, Fail> {
@@ -497,7 +502,7 @@ fn events(g: &Graph, args: &Value) -> Result<String, Fail> {
             format!("{}{}\n  id: {}", parts.join(" · "), if preview.is_empty() { String::new() } else { format!("\n  {preview}") }, s(e, "id"))
         })
         .collect();
-    Ok(format!("{}\n{} events from {range}, soonest first:\n{}", now_line(now), list.len(), lines.join("\n")))
+    Ok(format!("{}\n{} from {range}, soonest first:\n{}", now_line(now), count(list.len(), "event", "events"), lines.join("\n")))
 }
 
 fn size(n: u64) -> String {
@@ -949,7 +954,8 @@ fn plan_change_event(g: &Graph, args: &Value) -> Result<Plan, Fail> {
     let invited = people(e.get("attendees")).len();
     if invited > 0 {
         return Err(Fail::Other(format!(
-            "That event has {invited} people invited: changing it would email them, so Dune Bot doesn't. The user can change it in Outlook."
+            "That event has {} invited: changing it would email them, so Dune Bot doesn't. The user can change it in Outlook.",
+            count(invited, "person", "people")
         )));
     }
     if e.get("isOrganizer") == Some(&json!(false)) {

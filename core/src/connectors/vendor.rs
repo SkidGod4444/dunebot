@@ -258,7 +258,7 @@ fn microsoft_standin() -> Option<String> {
 
 pub fn microsoft(login: &str, graph: &str, allow_http: bool, builtin: Option<String>) -> Vendor {
     let help = if builtin.is_some() {
-        "Microsoft asks you in your browser which account to use (personal, work or school) and what Dune Bot may do."
+        "Microsoft asks in your browser which account to use and what Dune Bot may do. Personal accounts (Outlook.com, Hotmail) work; a work or school account may need its admins to approve Dune Bot first."
     } else {
         "Microsoft 365 isn't set up in this copy of Dune Bot yet: it has no Microsoft app of its own. If you made an app registration for it yourself (Azure portal › App registrations, a public client), paste its Application (client) ID. Its redirect URI, under Mobile and desktop applications, must be the one below."
     };
