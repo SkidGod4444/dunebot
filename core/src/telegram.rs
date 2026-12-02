@@ -1317,44 +1317,63 @@ mod tests {
         let (app, mock, dir) = paired("actions").await;
         app.phone.set_switch(&app, "actions", true).unwrap();
         app.set_mode("run-command", "always").unwrap();
-        let before = mock.texts_to(ME).len();
-        mock.message(ME, ME, "private", Some("run echo phone-said-yes"));
-        until("the card on the phone", 10, || mock.sent().iter().any(|(m, b)| m == "sendMessage" && b["reply_markup"].is_object())).await;
-        let card = mock.sent().into_iter().find(|(m, b)| m == "sendMessage" && b["reply_markup"].is_object()).unwrap().1;
-        let text = card["text"].as_str().unwrap();
-        assert!(text.contains("Run a command") && text.contains("echo phone-said-yes") && text.contains("from your phone"), "{text}");
-        let data = card["reply_markup"]["inline_keyboard"][0][0]["callback_data"].as_str().unwrap().to_string();
-        assert!(data.starts_with("y:"));
-        // "On it." went first, before the card.
-        assert!(mock.texts_to(ME)[before..].first().is_some_and(|t| t.starts_with("On it.")));
+        let cards = |m: &Mock| m.sent().into_iter().filter(|(m, b)| m == "sendMessage" && b["reply_markup"].is_object()).map(|(_, b)| b).collect::<Vec<_>>();
+        let answers = |m: &Mock| m.sent().into_iter().filter(|(m, _)| m == "answerCallbackQuery").map(|(_, b)| b["text"].as_str().unwrap_or("").to_string()).collect::<Vec<_>>();
+        let t = || setting(&app, THREAD).unwrap();
 
         // A tap from someone else is ignored; a tap too soon is refused; the user's Yes runs it.
-        mock.tap(333, 333, &data);
-        mock.tap(ME, ME, &data);
-        until("the too-soon answer", 10, || mock.sent().iter().any(|(m, b)| m == "answerCallbackQuery" && b["text"].as_str().is_some_and(|t| t.starts_with("Too soon")))).await;
+        // "Too soon" is within half a second of the card, and the core sees a tap only at its next
+        // poll: one that failed rests two seconds first (CI's Windows: "Peer disconnected"), and the
+        // tap, picked up late, is a Yes. So a late tap ends that turn and a fresh card tries again.
+        let mut tries = 0;
+        let (before, data) = loop {
+            tries += 1;
+            let (before, n_cards, n_answers) = (mock.texts_to(ME).len(), cards(&mock).len(), answers(&mock).len());
+            mock.message(ME, ME, "private", Some("run echo phone-said-yes"));
+            until("the card on the phone", 20, || cards(&mock).len() > n_cards).await;
+            let card = cards(&mock).pop().unwrap();
+            let text = card["text"].as_str().unwrap();
+            assert!(text.contains("Run a command") && text.contains("echo phone-said-yes") && text.contains("from your phone"), "{text}");
+            let data = card["reply_markup"]["inline_keyboard"][0][0]["callback_data"].as_str().unwrap().to_string();
+            assert!(data.starts_with("y:"));
+            // "On it." went first, before the card.
+            assert!(mock.texts_to(ME)[before..].first().is_some_and(|t| t.starts_with("On it.")));
+            mock.tap(333, 333, &data);
+            mock.tap(ME, ME, &data);
+            until("the answer to the user's tap", 20, || answers(&mock).len() > n_answers).await;
+            if answers(&mock)[n_answers].starts_with("Too soon") {
+                break (before, data);
+            }
+            assert!(tries < 4, "every tap came too late to be too soon: {:?}", answers(&mock));
+            until("the late Yes's turn to end", 20, || !app.busy.lock().unwrap().contains(&t())).await;
+            until("its answer on the phone", 20, || mock.texts_to(ME)[before..].iter().any(|t| t.starts_with("Done."))).await;
+        };
         tokio::time::sleep(Duration::from_millis(600)).await;
         mock.tap(ME, ME, &data);
-        let t = setting(&app, THREAD).unwrap();
+        let t = t();
         until("the turn to end", 20, || !app.busy.lock().unwrap().contains(&t)).await;
         tokio::time::sleep(Duration::from_millis(500)).await;
         let got = mock.texts_to(ME)[before..].to_vec();
         assert!(got.iter().any(|t| t.contains("phone-said-yes") && t.starts_with("Done.")), "{got:?}");
         assert!(mock.sent().iter().any(|(m, b)| m == "editMessageText" && b["text"].as_str().is_some_and(|t| t.ends_with("Allowed.")) && b.get("reply_markup").is_none()));
-        assert_eq!(mock.sent().iter().filter(|(m, _)| m == "answerCallbackQuery").count(), 2, "the stranger's tap got nothing");
+        // One answer for each of the user's taps (a late try's, then "Too soon" and "Allowed."): the
+        // stranger's taps got nothing.
+        assert_eq!(answers(&mock).len(), tries + 1, "the stranger's tap got nothing: {:?}", answers(&mock));
         let ledger = app.db(|d| d.ledger_list(20)).unwrap();
         assert!(ledger.iter().any(|r| r.decision == "Yes from your phone"));
         assert!(ledger.iter().any(|r| r.decision == "approved once" && r.detail.contains("asked because it came from your phone")));
 
         // "For this chat" at the computer doesn't carry over to the next phone turn.
+        let n = cards(&mock).len();
         mock.message(ME, ME, "private", Some("run echo second"));
-        let card_count = |m: &Mock| m.sent().iter().filter(|(m, b)| m == "sendMessage" && b["reply_markup"].is_object()).count();
-        until("the second card", 10, || card_count(&mock) == 2).await;
+        let card_count = |m: &Mock| cards(m).len();
+        until("the second card", 20, || card_count(&mock) == n + 1).await;
         tokio::time::sleep(Duration::from_millis(600)).await;
         let pending = app.db(|d| d.messages(&t)).unwrap().into_iter().rev().find(|m| m.role == "approval").unwrap();
         app.respond(pending.meta["approvalId"].as_str().unwrap(), "chat").unwrap();
         until("the turn to end", 20, || !app.busy.lock().unwrap().contains(&t)).await;
         mock.message(ME, ME, "private", Some("run echo third"));
-        until("a third card", 10, || card_count(&mock) == 3).await;
+        until("a third card", 20, || card_count(&mock) == n + 2).await;
         // And No declines it.
         let third = mock.sent().into_iter().filter(|(m, b)| m == "sendMessage" && b["reply_markup"].is_object()).last().unwrap().1;
         tokio::time::sleep(Duration::from_millis(600)).await;
