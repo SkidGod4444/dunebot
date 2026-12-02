@@ -178,16 +178,20 @@ voice local even with keys saved.
   Bot's own data; and while Dune Bot has Full Disk Access, every app's data folder (Safari, chat
   apps, every app's container). A command
   you allow runs with your full access and can reach these; the card shows it first.
-- **PDF and Word files** (beta: tried only on test machines so far) are read by `read_file`, under
-  "Read a file" and the same rules as any file (the places above, Ask/Always/Never), on every
-  system: a PDF's, a Word (.docx), PowerPoint (.pptx) or OpenDocument (.odt) file's text, up to
-  50,000 characters at a time, after a line saying how many pages there are, what was shown and how
-  to read on (a page range, "3-7"). In Rust (`core/src/tools/documents.rs`), no program of the
-  system's. It never reads pictures (a scanned PDF says it has no text), never tries a password
-  (a PDF that opens without one is read, as every reader does), and says plainly that an old .doc
-  can't be read. A document can hold orders for the agent, so its text is fenced as data. Hostile
-  files are capped: 50 MB, a limit on everything unpacked, 30 seconds. The activity log gets the
-  path, the kind and the pages asked for; the core's log counts; neither gets the text.
+- **PDF and Word files** (`read_file`, `core/src/tools/documents.rs`; beta: tried only on test
+  machines so far) have their own permission, "Read PDFs and Word files", **Ask** by default: a card
+  names the file, its kind and the pages asked for (never its text) before anything is read, and
+  "for this chat" covers the rest of that chat. Plain text files keep "Read a file" and no card.
+  The off-limits places above still refuse first, "Read a file" on Never stops documents too, a new
+  bot starts without it, and from the phone it needs "Read my files from my phone" and an OK at the
+  computer. On every system, in Rust, no program of the system's: a PDF's, a Word (.docx),
+  PowerPoint (.pptx) or OpenDocument (.odt) file's text, up to 50,000 characters at a time, after a
+  line saying how many pages there are, what was shown and how to read on (a page range, "3-7"). It
+  never reads pictures (a scanned PDF says it has no text), never tries a password (a PDF that opens
+  without one is read, as every reader does), and says plainly that an old .doc can't be read. A
+  document can hold orders for the agent, so its text is fenced as data. Hostile files are capped:
+  50 MB, a limit on everything unpacked, 30 seconds. The activity log gets the path, the kind and the
+  pages asked for; the core's log counts; neither gets the text.
 - **Approval cards are single use.** "Allow all … in this chat" covers that one action type, in that
   chat only (history window only; the card beside the pointer offers just "Allow once" and "Don't
   allow", by mouse: it never takes keyboard focus). The core refuses any "allow" that arrives within
