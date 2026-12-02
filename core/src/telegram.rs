@@ -236,6 +236,18 @@ fn paired_chat(app: &App) -> Option<i64> {
     setting(app, CHAT).and_then(|v| v.parse().ok())
 }
 
+/// Whether a phone is paired and its bot's token is in: a quick reminder goes there too (remind.rs).
+pub fn paired(app: &App) -> bool {
+    app.phone.has_token() && paired_chat(app).is_some()
+}
+
+/// A quick reminder (remind.rs) to the paired phone, as a message of its own; nothing when none is.
+pub fn remind(app: &App, text: &str) {
+    if let Some(chat) = paired_chat(app).filter(|_| app.phone.has_token()) {
+        app.phone.post(Op::Say { chat, text: text.into() });
+    }
+}
+
 /// Whether the user let their phone run actions (each one still asks).
 pub fn actions_on(app: &App) -> bool {
     switch_on(app, ACTIONS)
@@ -268,6 +280,9 @@ pub fn switch_for(action: crate::policy::Action) -> Option<&'static str> {
         // Messages are never read from the phone (asked.rs). The clipboard: the same reading switch.
         A::Point | A::NotesRead | A::MailRead | A::MessagesRead | A::AppleCalendarRead | A::RemindersRead | A::ShortcutsRead | A::BrowserRead
         | A::ClipboardRead | A::SelectionRead => None,
+        // A quick reminder from the phone needs no switch, like the teaching ring: it only shows the
+        // user's own words back to them (remind.rs; never from a schedule's or another bot's chat).
+        A::QuickReminders => None,
     }
 }
 
@@ -1470,6 +1485,48 @@ mod tests {
         let st = app.phone.status(&app);
         assert_eq!(st["token"], json!(false));
         assert!(st["code"].is_null());
+        done(&app, &dir);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_quick_reminder_goes_to_the_phone_too_once() {
+        let (app, mock, dir) = paired("remind").await;
+        assert!(super::paired(&app));
+        // Set from the phone with "Let my phone run actions" off: no switch is needed (it only shows
+        // the user's own words back to them), and no card.
+        assert!(!switch_on(&app, ACTIONS));
+        let got = ask(&app, &mock, r#"nudge {"text": "From the phone", "in_minutes": 5}"#).await;
+        assert!(!got.iter().any(|t| t.contains("doesn't look at the screen") || t.contains("Allow")), "{got:?}");
+        let waiting = app.db(|d| d.reminders_waiting(None)).unwrap();
+        assert_eq!(waiting.iter().map(|r| r.text.as_str()).collect::<Vec<_>>(), ["From the phone"], "saved, once");
+        let t = setting(&app, THREAD).unwrap();
+        let msgs = app.db(|d| d.messages(&t)).unwrap();
+        let out = msgs.iter().rev().find(|m| m.role == "tool").and_then(|m| m.meta["output"].as_str()).unwrap_or_default().to_string();
+        // The answer says it needs the computer awake, and the phone's copy says so too.
+        assert!(out.starts_with("Set for ") && out.contains(&format!(". {} (Reminder ", crate::remind::AWAKE)), "{out}");
+        assert!(out.contains("A copy goes to the user's phone (Telegram) at the same time, while this computer is awake and Dune Bot is running."), "{out}");
+        let now = chrono::Utc::now().timestamp_millis();
+        app.db(|d| d.reminder_add("Stretch", now - 10_000, None, now - 60_000)).unwrap();
+        app.db(|d| d.reminder_add("Call Mum", now - 3 * 60 * 60 * 1000, None, now - 4 * 60 * 60 * 1000)).unwrap();
+        app.db(|d| d.reminder_add("Not yet", now + 60 * 60 * 1000, None, now)).unwrap();
+        let before = mock.texts_to(ME).len();
+        crate::remind::show_due(&app, now);
+        crate::remind::show_due(&app, now + 1_000);
+        until("both on the phone", 10, || mock.texts_to(ME).len() >= before + 2).await;
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        let got = mock.texts_to(ME)[before..].to_vec();
+        assert_eq!(got.len(), 2, "each once, and not the one still to come: {got:?}");
+        assert!(got.iter().any(|t| t == "Reminder you set: Stretch"), "{got:?}");
+        assert!(got.iter().any(|t| t.starts_with("Reminder you set: Call Mum\n(missed, was due ")), "{got:?}");
+
+        // Unpaired: nothing goes, and the computer still shows it.
+        app.phone.unpair(&app);
+        assert!(!super::paired(&app));
+        app.db(|d| d.reminder_add("Unpaired", now - 1_000, None, now - 60_000)).unwrap();
+        crate::remind::show_due(&app, now + 2_000);
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        assert!(!mock.texts_to(ME).iter().any(|t| t.contains("Unpaired")));
+        assert!(app.db(|d| d.reminders_waiting(None)).unwrap().iter().all(|r| r.text == "Not yet" || r.text == "From the phone"));
         done(&app, &dir);
     }
 

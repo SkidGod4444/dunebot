@@ -17,6 +17,7 @@ mod history;
 mod mcp;
 mod policy;
 mod protocol;
+mod remind;
 mod sarvam;
 mod speak_stream;
 mod schedule;
@@ -59,6 +60,8 @@ async fn main() -> anyhow::Result<()> {
     app.set_mcp_port(port);
     agent::spawn_reaper(app.clone());
     schedule::spawn(app.clone());
+    // Quick reminders the user set (remind.rs): shown at their time, or late and marked missed.
+    remind::spawn(app.clone());
     // The user's Telegram bot (Permissions › Phone): polls once the app hands over its token.
     telegram::spawn(app.clone());
     {

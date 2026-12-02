@@ -76,6 +76,7 @@ export const MAY: [string, string][] = [
     : []),
   ["clipboard-read", "Read clipboard"],
   ["clipboard-write", "Copy to clipboard"],
+  ["quick-reminders", "Set reminders"],
   ["selection-read", "Read selected text"],
 ];
 export const MAY_ACCOUNTS: [string, string][] = [

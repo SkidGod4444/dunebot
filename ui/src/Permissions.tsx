@@ -130,6 +130,11 @@ export function Permissions() {
               Puts text on your clipboard, replacing what's there, only when you ask in a chat ("copy that", "put the command on my clipboard"), so a web page or a file can't plant something there. Never for a schedule or another bot, and from your phone only with "Let my phone run actions" on. On Ask, the card shows the whole text first.
             </p>
           )}
+          {r.action === "quick-reminders" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">
+              A notification at the time you asked for ("remind me in 20 minutes to stretch", "at 5 pm tell me to call Mum"), titled "Reminder you set", with a copy on your phone when it's paired. Both go out only while this computer is awake and Dune Bot is running; if it's asleep or closed then, you'll see it late, marked missed. Set from your phone too, with no switch needed. Only in your own chats: never for a schedule or another bot, so nothing an agent reads can put one on your screen. Not Apple Reminders: say "Reminders" or a list's name for those.
+            </p>
+          )}
           {r.action === "mail-draft" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">Drafts only, shown whole on a card first, then left in Mail's Drafts for you to send. Dune Bot never sends, deletes or moves mail.</p>
           )}

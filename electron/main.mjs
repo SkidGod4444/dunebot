@@ -116,6 +116,10 @@ if (wayland) app.commandLine.appendSwitch("enable-features", "GlobalShortcutsPor
 // `DUNEBOT_SELFCHECK=1`: checks a build has what it needs (pages, core, addon, glass package,
 // codemax), prints one "selfcheck {...}" line and quits. No windows, tray, keys or permission asks.
 const selfcheck = process.env.DUNEBOT_SELFCHECK === "1";
+// With `DUNEBOT_LIVE_REMINDER=1` too, and only on CI (scripts/check_reminders_live.mjs): no self-check;
+// the app stays up with no windows until the script stops it, so a reminder the script set comes due
+// and goes through notify() below for real.
+const liveReminder = selfcheck && process.env.CI === "true" && process.env.DUNEBOT_LIVE_REMINDER === "1";
 // Snapshots and self-checks never touch your data: the core and Electron each get a temp folder.
 if (snapshot || selfcheck) {
   app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-electron-")));
@@ -2147,8 +2151,10 @@ function showWaiting() {
 }
 
 const live = new Set(); // keeps notifications (and their click handlers) alive until closed
-function notify(title, body, onClick) {
-  if (snapshot || !Notification.isSupported()) return;
+/** A system notification. `heard` (optional) is told how it went, in words for the log (never the
+ *  text): "called" once the system's call has returned, then what the system says, if anything. */
+function notify(title, body, onClick, heard) {
+  if (snapshot || !Notification.isSupported()) return heard?.(`not shown: ${snapshot ? "a test run" : "notifications aren't supported here"}`);
   const n = new Notification({ title, body, silent: false });
   live.add(n);
   n.on("close", () => live.delete(n));
@@ -2156,7 +2162,13 @@ function notify(title, body, onClick) {
     live.delete(n);
     onClick?.();
   });
+  n.on("show", () => heard?.("the system says it's shown"));
+  n.on("failed", (_e, error) => {
+    live.delete(n);
+    heard?.(`the system says it failed (${String(error ?? "").slice(0, 200)})`);
+  });
   n.show();
+  heard?.("called");
 }
 
 function someWindowFocused() {
@@ -2249,6 +2261,26 @@ function onCoreEvent(m) {
       log(`voice heard ${m.text ? `${String(m.text).length} characters` : `nothing (${m.note ?? "no note"})`}`);
       if (!m.text) hideVoiceBarSoon(2500);
       return;
+    // Quick reminders the user set (core/src/remind.rs): the core asks whether notifications can show
+    // before it says the reminder is set, and says when one is due. The log gets lengths, never the text.
+    case "notifications.check":
+      call("notifications.result", { requestId: m.requestId, status: Notification.isSupported() ? notificationStatus() : "unsupported" }).catch(() => {});
+      return;
+    case "reminder.due": {
+      log(`reminder shown${m.missed ? " (missed)" : ""}: ${String(m.body ?? "").length} characters`);
+      const heard = (how) => log(`reminder notification: ${how}`);
+      try {
+        notify(
+          String(m.title ?? "Reminder you set").slice(0, 60),
+          String(m.body ?? "").slice(0, 400),
+          () => openMain(/^[0-9a-f]{32}$/.test(m.threadId ?? "") ? `thread:${m.threadId}` : "chat"),
+          heard,
+        );
+      } catch (e) {
+        heard(`threw (${String(e?.message ?? e).slice(0, 200)})`);
+      }
+      return;
+    }
     case "schedule.ran":
       log(`schedule started: ${String(m.title).length} characters of title`);
       if (!someWindowFocused()) notify("Dune Bot started a scheduled task", String(m.title).slice(0, 120), () => openMain(`thread:${m.threadId}`));
@@ -2617,10 +2649,24 @@ async function runSelfcheck() {
   app.exit(r.ok ? 0 : 1);
 }
 
+/** The live reminder check (CI only): once the core answers, the app waits with no windows for the
+ *  reminder the script set ("reminder.due" in onCoreEvent shows it). The script stops it. */
+function awaitReminder() {
+  setTimeout(() => app.exit(1), 120_000); // in case the script doesn't
+  call("settings.get").then(
+    () => log("live reminder check: ready"),
+    (e) => {
+      log(`live reminder check: no core (${e.message})`);
+      app.exit(1);
+    },
+  );
+}
+
 // Dark until the saved theme is read (Settings › Look; snapshot tests draw the theme they're given).
 nativeTheme.themeSource = snapshot && process.env.DUNEBOT_SNAPSHOT_THEME ? process.env.DUNEBOT_SNAPSHOT_THEME : "dark";
 app.whenReady().then(async () => {
   startCore();
+  if (liveReminder) return awaitReminder();
   if (selfcheck) return runSelfcheck();
   if (snapshot) {
     if (process.env.DUNEBOT_SNAPSHOT_THEME) nativeTheme.themeSource = process.env.DUNEBOT_SNAPSHOT_THEME;

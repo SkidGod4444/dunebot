@@ -67,7 +67,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": REMINDERS,
-            "description": "The user's Apple Reminders (on this Mac): those not done yet, due soonest first (no due date last); or, with completed, those done in the last 30 days. Only when the user asked about their reminders or to-dos in this conversation (\"what's on my to-do list?\"), or a schedule they set up names them; otherwise it's refused and you say how to ask. Its answer starts with the date and time now. Returns each reminder's title, list, due date, priority and notes, and the lists there are.",
+            "description": "The user's Apple Reminders (on this Mac): those not done yet, due soonest first (no due date last); or, with completed, those done in the last 30 days. Only when the user asked about their reminders or to-dos in this conversation (\"what's on my to-do list?\"), or a schedule they set up names them; otherwise it's refused and you say how to ask. Its answer starts with the date and time now. Returns each reminder's title, list, due date, priority and notes, and the lists there are. Not Dune Bot's own quick reminders (list_quick_reminders lists those).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -80,7 +80,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": CREATE_REMINDER,
-            "description": "Add a reminder to the user's Apple Reminders. The user sees it on a card and allows it first. With a due time it also alerts the user then. It goes in the list named, or the user's default list. Dune Bot never changes, completes or deletes reminders.",
+            "description": "Add a reminder to the user's Apple Reminders. The user sees it on a card and allows it first. With a due time it also alerts the user then. It goes in the list named, or the user's default list. Dune Bot never changes, completes or deletes reminders. Only when the user names the Reminders app or one of its lists (\"add it to Reminders\", \"on my Groceries list\"); for \"remind me in 20 minutes\" or \"at 5 pm tell me to…\", use set_quick_reminder (Dune Bot's own notification) instead.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

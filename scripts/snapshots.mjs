@@ -403,6 +403,10 @@ for (const theme of ["light", "dark"])
       else note += `; Beta on ${b.got.length ? b.got.join(", ") : "no row yet"} (and drawn when marked)`;
       if (!res || res.clipboardRead !== true || res.clipboardWrite !== true) problems.push(`${name} ${theme}: the clipboard's rows should show on every system (${JSON.stringify(res)})`);
       else note += "; clipboard rows shown";
+      // Quick reminders on every system, marked Beta.
+      if (res && (res.quickReminders !== true || !res.beta?.got?.includes("Set reminders for you")))
+        problems.push(`${name} ${theme}: the quick reminders row should be shown on every system, marked Beta (${JSON.stringify(res)})`);
+      else if (res) note += "; quick reminders row shown, Beta";
     }
     if (name === "settings-updates") {
       // The switch saves "off" and "on"; a newer version shows with a link to the releases page; and

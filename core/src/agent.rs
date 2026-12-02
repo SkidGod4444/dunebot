@@ -648,6 +648,17 @@ async fn echo_turn(app: &Arc<App>, thread: &Thread, text: &str, turn: &mut Turn)
             };
             Some((tool, args))
         }
+        // Quick reminders (remind.rs), the arguments as JSON: `nudge {…}` sets one, `nudges` lists them,
+        // `unnudge {…}` cancels one.
+        "nudge" | "nudges" | "unnudge" => {
+            let args: Value = serde_json::from_str(if rest.is_empty() { "{}" } else { rest }).unwrap_or_else(|_| json!({}));
+            let tool = match head.to_lowercase().as_str() {
+                "nudge" => crate::remind::SET,
+                "nudges" => crate::remind::LIST,
+                _ => crate::remind::CANCEL,
+            };
+            Some((tool, args))
+        }
         "newnote" if !rest.is_empty() => {
             let (title, body) = rest.split_once('|').unwrap_or((rest, ""));
             Some(("create_note", json!({ "title": title.trim(), "text": body.trim().replace("\\n", "\n") })))
