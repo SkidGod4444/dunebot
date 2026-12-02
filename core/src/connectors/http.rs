@@ -73,6 +73,16 @@ pub fn post_json(url: &str, body: &Value, headers: &[(&str, &str)], limit: u64, 
     read(req.send(&bytes[..]).map_err(failed)?, limit)
 }
 
+/// A JSON PATCH (Graph's changes): the same rules as `post_json`.
+pub fn patch_json(url: &str, body: &Value, headers: &[(&str, &str)], limit: u64, secs: u64) -> Result<Answer, String> {
+    let mut req = agent(secs).patch(url).header("content-type", "application/json");
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    let bytes = serde_json::to_vec(body).map_err(|e| e.to_string())?;
+    read(req.send(&bytes[..]).map_err(failed)?, limit)
+}
+
 /// Text that may reach a page, an agent or a log, without secrets or addresses: each secret is
 /// replaced, every URL is cut to its scheme and host, and the rest is kept short.
 pub fn redact(text: &str, secrets: &[&str]) -> String {

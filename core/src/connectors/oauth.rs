@@ -145,9 +145,19 @@ pub struct Loopback {
 }
 
 /// Opens the loopback listener: Slack's fixed port (as `localhost`, on IPv4 and, when free, IPv6),
-/// or `want` (the port a stored registration names) if it's free, or any free port.
+/// or `want` (the port a stored registration names) if it's free, or any free port (Microsoft's as
+/// `localhost` too, on IPv4 and, when free, IPv6: a browser may try either for that name).
 pub async fn bind(redirect: Redirect, want: Option<u16>) -> Result<Loopback, String> {
     match redirect {
+        Redirect::Localhost => {
+            let v4 = TcpListener::bind(("127.0.0.1", 0)).await.map_err(|e| format!("no loopback port ({e})"))?;
+            let port = v4.local_addr().map_err(|e| e.to_string())?.port();
+            let mut listeners = vec![v4];
+            if let Ok(v6) = TcpListener::bind(("::1", port)).await {
+                listeners.push(v6);
+            }
+            Ok(Loopback { listeners, port, redirect_uri: format!("http://localhost:{port}/callback") })
+        }
         Redirect::Fixed(port) => {
             let v4 = TcpListener::bind(("127.0.0.1", port))
                 .await
@@ -248,7 +258,13 @@ async fn one(mut sock: tokio::net::TcpStream, port: u16, state: &str, issuer: Op
     if let Some(err) = get("error") {
         let code: String = err.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').take(60).collect();
         reply(&mut sock, "200 OK", "Dune Bot wasn't connected. You can close this tab.").await;
-        return Seen::Failed(if code == "access_denied" { "you said no in the browser".into() } else { format!("the sign-in page said {code}") });
+        return Seen::Failed(if needs_admin(get("error_description").unwrap_or("")) {
+            ADMIN_APPROVAL.into()
+        } else if code == "access_denied" {
+            "you said no in the browser".into()
+        } else {
+            format!("the sign-in page said {code}")
+        });
     }
     // RFC 9207: when the sign-in server is known, the browser must come back from it (a server that
     // says it always names itself must name itself).
@@ -314,6 +330,24 @@ pub enum TokenError {
     Other(String),
 }
 
+/// What to say when Microsoft answers that an admin has to approve Dune Bot first (a work or school
+/// account whose organization doesn't let its people allow apps themselves): nothing the user can do
+/// in the browser fixes it.
+pub const ADMIN_APPROVAL: &str =
+    "Your work or school account's admins have to approve Dune Bot before it can connect. Personal Microsoft accounts work without that.";
+
+/// Whether Microsoft's error description carries one of its "an admin must approve this app" codes:
+/// AADSTS65001 (not consented to), 90094 and 900941 (admin consent required), 90095 (an approval
+/// request is needed), 900981 (held for an admin's review), 50105 (the app is limited to people an
+/// admin assigned).
+pub fn needs_admin(description: &str) -> bool {
+    const CODES: [&str; 6] = ["65001", "90094", "900941", "90095", "900981", "50105"];
+    description.match_indices("AADSTS").any(|(i, _)| {
+        let digits: String = description[i + 6..].chars().take_while(char::is_ascii_digit).collect();
+        CODES.contains(&digits.as_str())
+    })
+}
+
 /// Words for an error code or description from a server, safe to show.
 fn said(v: &Value, secrets: &[&str]) -> String {
     let code: String = v.get("error").and_then(Value::as_str).unwrap_or("").chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '.').take(60).collect();
@@ -333,6 +367,9 @@ fn token_request(url: &str, form: &[(&str, &str)], secrets: &[&str]) -> Result<T
     let code = v.get("error").and_then(Value::as_str).unwrap_or("");
     // Slack answers 200 with {"ok": false, "error": …}.
     if v.get("ok") == Some(&json!(false)) || !(200..300).contains(&a.status) || !code.is_empty() {
+        if needs_admin(v.get("error_description").and_then(Value::as_str).unwrap_or("")) {
+            return Err(TokenError::Other(ADMIN_APPROVAL.into()));
+        }
         if revoked_codes.contains(&code) {
             return Err(TokenError::Revoked);
         }

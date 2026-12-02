@@ -268,6 +268,18 @@ voice local even with keys saved.
   macOS asks whether to allow pasting from other apps, it names Dunebot. On Wayland the desktop
   shows the clipboard only to the app in front: with no Dune Bot window there, the agent is told
   what it reads may be older, and a copy may not take.
+- **Outlook and OneDrive** (Microsoft 365, every system, **Beta**: `outlook_…` and `onedrive_…`,
+  `core/src/connectors/microsoft.rs`): connect it in Permissions › Connectors, and Microsoft asks in
+  your browser which account. Personal accounts (Outlook.com, Hotmail) are the target for now: a
+  work or school account may need its admins to approve Dune Bot first, and the row says so. Read
+  only when you name it in the chat
+  ("in Outlook", "my Hotmail", "on OneDrive", "my work email"): mail, the calendar, OneDrive's files
+  (text files, and Excel on a work or school account), fenced as data. **Draft or change email in
+  Outlook** and **Add or change Outlook calendar events** ask first, with the whole draft or event
+  on the card. It never sends mail (it saves drafts, and never asks Microsoft for Mail.Send), never
+  invites anyone, never changes an event with people invited, and never changes OneDrive. It needs
+  a Microsoft app registration's client ID: built in (`DUNEBOT_MICROSOFT_CLIENT_ID` at build time)
+  or pasted in Settings; until then it says it isn't set up.
 - **The text you've selected** (Beta; `read_selection`, `core/src/tools/selection.rs`, macOS,
   Windows and Linux): select text in any app and say "explain the text I selected", "translate the
   highlighted text", or "explain this" from the bar or by voice ("this" typed in a chat window, or
@@ -485,6 +497,8 @@ python3 -I scripts/core_calendar_turn.py core/target/debug/dunebot-core "$(mktem
 python3 -I scripts/core_shortcuts_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
 python3 -I scripts/core_browser_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # the browser tab, the stand-in osascript playing three browsers
+python3 -I scripts/core_microsoft_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+                                      # Outlook and OneDrive, the script playing Microsoft (any system)
                                       # Shortcuts with a stand-in shortcuts command (macOS, Linux)
 python3 -I scripts/core_documents_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # PDF and Word files, made-up ones (scripts/fixtures/documents/)

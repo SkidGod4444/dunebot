@@ -128,6 +128,8 @@ fn doing(a: Action) -> &'static str {
         Action::ClipboardWrite => "copy to the clipboard",
         Action::QuickReminders => "set quick reminders",
         Action::DocumentsRead => "read PDF and Word files",
+        Action::OutlookMailWrite => "draft or change email in Outlook",
+        Action::OutlookCalendarWrite => "add or change Outlook calendar events",
         Action::SelectionRead => "read the text the user selected",
     }
 }
@@ -1062,9 +1064,9 @@ mod tests {
         assert!(theirs.contains("doesn't let you create or change files; look inside folders;") && theirs.contains("; find where the computer is;"), "{theirs}");
         // Notes only where its tools exist (macOS).
         if crate::macapps::available() {
-            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; draft emails in Mail; read Messages; read Apple Calendar; add events to Apple Calendar; read Reminders; add reminders; see Shortcuts; run Shortcuts; read the browser's front tab; read the clipboard; copy to the clipboard; set quick reminders; read PDF and Word files; or read the text the user selected:"), "{theirs}");
+            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; draft emails in Mail; read Messages; read Apple Calendar; add events to Apple Calendar; read Reminders; add reminders; see Shortcuts; run Shortcuts; read the browser's front tab; read the clipboard; copy to the clipboard; set quick reminders; read PDF and Word files; draft or change email in Outlook; add or change Outlook calendar events; or read the text the user selected:"), "{theirs}");
         } else {
-            assert!(theirs.contains("; post on X; read the clipboard; copy to the clipboard; set quick reminders; read PDF and Word files; or read the text the user selected:") && !theirs.contains("notes:"), "{theirs}");
+            assert!(theirs.contains("; post on X; read the clipboard; copy to the clipboard; set quick reminders; read PDF and Word files; draft or change email in Outlook; add or change Outlook calendar events; or read the text the user selected:") && !theirs.contains("notes:"), "{theirs}");
         }
         let plain = instructions(&r.app, &r.chat("claude"));
         assert!(plain.contains("The user has made bots") && plain.contains("- Researcher:") && !plain.contains("You are"), "{plain}");
@@ -1073,7 +1075,10 @@ mod tests {
         r.app.set_mode("run-command", "always").unwrap();
         let chat = r.chat(&researcher.id);
         r.say(&chat, "ask Writer team").await;
-        ended(&r.app, &chat.id).await;
+        // This turn streams a bot's whole instructions twice (the teammate's answer, then the asking
+        // chat's), about 470 words, each saved as it arrives. On a busy Windows runner a word has taken
+        // 30 to 90 ms, so the 20 seconds a short turn gets were sometimes too few (main at #33 too).
+        until("the turn to end", 120, || !busy(&r.app, &chat.id)).await;
         let out = r.tool_out(&chat).1;
         assert!(out.contains("You are Writer") && out.contains("handed to you by Researcher") && out.contains("- Ops:") && !out.contains("- Researcher:"), "{out}");
         assert_eq!(instructions(&Rig::new().app, &r.chat("claude")), "", "no bots: nothing added");

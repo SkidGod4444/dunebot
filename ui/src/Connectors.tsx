@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { call, errorText, setMode, useStore } from "./store";
+import { BETA_NOTE, BetaPill } from "./Beta";
 import { lockedBy, Segmented } from "./ui";
 
 /** One account as the core describes it. Pages never see a token, a key or a client secret. */
@@ -14,19 +15,25 @@ type Account = {
   /** What connecting takes: nothing (the browser), the user's own app's client ID, or a key. */
   needs: "nothing" | "client" | "key";
   secret: "none" | "required" | "optional";
-  /** Slack: the Redirect URL the user's Slack app must list. */
+  /** Slack and Microsoft 365: the Redirect URL the user's own app must list. */
   redirect?: string | null;
 };
 
-/** Each account's permission for changes (sending, drafting, creating, posting). */
-export const CONNECTOR_ACTIONS: Record<string, string> = {
-  slack: "slack-write",
-  gmail: "gmail-write",
-  notion: "notion-write",
-  calendar: "calendar-write",
-  x: "x-post",
+/** Each account's permissions for changes (sending, drafting, creating, posting). */
+export const CONNECTOR_ACTIONS: Record<string, string[]> = {
+  slack: ["slack-write"],
+  gmail: ["gmail-write"],
+  notion: ["notion-write"],
+  calendar: ["calendar-write"],
+  x: ["x-post"],
+  microsoft: ["outlook-mail-write", "outlook-calendar-write"],
 };
-const CHANGE_ACTIONS = new Set(Object.values(CONNECTOR_ACTIONS));
+const CHANGE_ACTIONS = new Set(Object.values(CONNECTOR_ACTIONS).flat());
+
+/** A line under a connected account's row, where it does less than its name suggests. */
+const PROMISE: Record<string, string> = {
+  microsoft: "Never sends: drafts wait in Outlook for you to send. Events are added with nobody invited. OneDrive is read only.",
+};
 export const isConnectorAction = (action: string) => CHANGE_ACTIONS.has(action);
 
 const CHOICES = [
@@ -36,7 +43,7 @@ const CHOICES = [
 ] as const;
 
 
-/** Permissions › Connectors: the user's Slack, Gmail, Notion, Google Calendar and X. */
+/** Permissions › Connectors: the user's Slack, Gmail, Notion, Google Calendar, X and Microsoft 365. */
 export function Connectors() {
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [failed, setFailed] = useState("");
@@ -78,7 +85,8 @@ export function Connectors() {
 
 function AccountRow({ a, onChange }: { a: Account; onChange: (list: Account[]) => void }) {
   const modes = useStore((s) => s.modes);
-  const change = modes.find((m) => m.action === CONNECTOR_ACTIONS[a.source]);
+  const changes = (CONNECTOR_ACTIONS[a.source] ?? []).map((k) => modes.find((m) => m.action === k)).filter((m) => !!m);
+  const beta = changes.some((m) => m.beta);
   const [open, setOpen] = useState(false);
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
@@ -120,7 +128,10 @@ function AccountRow({ a, onChange }: { a: Account; onChange: (list: Account[]) =
   return (
     <div className="px-4 py-3.5">
       <div className="flex items-center gap-4">
-        <span className="min-w-0 flex-1 text-[15px] font-medium">{a.label}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-medium">
+          <span>{a.label}</span>
+          {beta && <BetaPill />}
+        </span>
         <span title={status} className={`min-w-0 max-w-[60%] truncate text-[13px] ${a.state === "off" ? "text-muted" : "text-ink"}`}>
           {status}
         </span>
@@ -140,12 +151,15 @@ function AccountRow({ a, onChange }: { a: Account; onChange: (list: Account[]) =
           </button>
         )}
       </div>
-      {a.state === "connected" && change && (
-        <div className="mt-2.5 flex items-center gap-4">
-          <span className="flex-1 text-[13px] text-muted">{change.label}</span>
-          <Segmented small label={change.label} value={change.mode} options={CHOICES} onChange={(k) => setMode(change.action, k)} />
-        </div>
-      )}
+      {beta && <p className="mt-1 text-[12px] text-muted">{BETA_NOTE}</p>}
+      {a.state === "connected" &&
+        changes.map((change) => (
+          <div key={change.action} className="mt-2.5 flex items-center gap-4">
+            <span className="flex-1 text-[13px] text-muted">{change.label}</span>
+            <Segmented small label={change.label} value={change.mode} options={CHOICES} onChange={(k) => setMode(change.action, k)} />
+          </div>
+        ))}
+      {a.state === "connected" && PROMISE[a.source] && <p className="mt-1.5 text-[13px] text-muted">{PROMISE[a.source]}</p>}
       {open && (a.state === "off" || a.state === "reconnect") && (
         <form
           className="mt-2.5 grid gap-2"
@@ -153,7 +167,7 @@ function AccountRow({ a, onChange }: { a: Account; onChange: (list: Account[]) =
             e.preventDefault();
             if (!canSend) return;
             if (a.needs === "key") run("connectors.connect", { key });
-            else if (a.needs === "client") run("connectors.connect", { clientId, ...(clientSecret.trim() ? { clientSecret } : {}) });
+            else if (a.needs === "client") run("connectors.connect", { clientId, ...(clientSecret.trim() && a.secret !== "none" ? { clientSecret } : {}) });
             else run("connectors.connect");
           }}
         >
@@ -184,15 +198,17 @@ function AccountRow({ a, onChange }: { a: Account; onChange: (list: Account[]) =
                 placeholder="Client ID"
                 className="h-9 min-w-0 rounded-full border border-line bg-transparent px-3.5 text-[14px] outline-none placeholder:text-muted"
               />
-              <input
-                type="password"
-                value={clientSecret}
-                onChange={(e) => setClientSecret(e.target.value)}
-                autoComplete="off"
-                spellCheck={false}
-                placeholder={a.secret === "required" ? "Client secret" : "Client secret (only if PKCE is off)"}
-                className="h-9 min-w-0 rounded-full border border-line bg-transparent px-3.5 text-[14px] outline-none placeholder:text-muted"
-              />
+              {a.secret !== "none" && (
+                <input
+                  type="password"
+                  value={clientSecret}
+                  onChange={(e) => setClientSecret(e.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={a.secret === "required" ? "Client secret" : "Client secret (only if PKCE is off)"}
+                  className="h-9 min-w-0 rounded-full border border-line bg-transparent px-3.5 text-[14px] outline-none placeholder:text-muted"
+                />
+              )}
             </>
           )}
           <div className="flex items-center justify-end gap-2">

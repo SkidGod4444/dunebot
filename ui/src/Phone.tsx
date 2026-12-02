@@ -74,7 +74,7 @@ export function PhoneSettings() {
         title="Read my accounts from my phone"
         on={ph ? !!ph.reads : null}
         onPick={(v) => flip("reads", v)}
-        hint={`${window.dunebot.platform === "darwin" ? "Slack, Gmail, Notion, Calendar, X, Apple Notes and Mail" : "Slack, Gmail, Notion, Calendar and X"}, once you've named one in the Phone chat (named once, it counts until that chat has been quiet for 2 hours). Off: messages from your phone never read them.`}
+        hint={`${window.dunebot.platform === "darwin" ? "Slack, Gmail, Notion, Calendar, X, Outlook, Apple Notes and Mail" : "Slack, Gmail, Notion, Calendar, X and Outlook"}, once you've named one in the Phone chat (named once, it counts until that chat has been quiet for 2 hours). Off: messages from your phone never read them.`}
       />
       <SwitchRow
         title="Read my files from my phone"

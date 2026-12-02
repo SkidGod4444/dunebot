@@ -661,6 +661,25 @@ async fn echo_turn(app: &Arc<App>, thread: &Thread, text: &str, turn: &mut Turn)
             };
             Some((tool, args))
         }
+        // Microsoft 365 (connectors/microsoft.rs): `ms <what> {…}`, the arguments as JSON; none of these
+        // words names the account (find, open, draft, redraft, cal, addcal, movecal, files, file).
+        "ms" => {
+            let (what, json) = rest.split_once(char::is_whitespace).unwrap_or((rest, "{}"));
+            let args: Value = serde_json::from_str(json.trim()).unwrap_or_else(|_| json!({}));
+            let tool = match what {
+                "find" => Some("outlook_search_mail"),
+                "open" => Some("outlook_read_mail"),
+                "draft" => Some("outlook_draft"),
+                "redraft" => Some("outlook_change_draft"),
+                "cal" => Some("outlook_events"),
+                "addcal" => Some("outlook_add_event"),
+                "movecal" => Some("outlook_change_event"),
+                "files" => Some("onedrive_search"),
+                "file" => Some("onedrive_read"),
+                _ => None,
+            };
+            tool.map(|t| (t, args))
+        }
         "newnote" if !rest.is_empty() => {
             let (title, body) = rest.split_once('|').unwrap_or((rest, ""));
             Some(("create_note", json!({ "title": title.trim(), "text": body.trim().replace("\\n", "\n") })))

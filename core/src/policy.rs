@@ -62,12 +62,16 @@ pub enum Action {
     /// system). Its own permission, Ask by default (the user's choice, 2026-12-02: a tax return or a
     /// bank statement isn't read without a card); "Read a file" still decides text files.
     DocumentsRead,
+    /// Saving or changing a draft in the user's Outlook (connectors/microsoft.rs). Never sending.
+    OutlookMailWrite,
+    /// Adding or changing an event in the user's Outlook calendar, with nobody invited.
+    OutlookCalendarWrite,
     /// The text the user has selected in the app they're in (tools/selection.rs): every system.
     SelectionRead,
 }
 
 impl Action {
-    pub const ALL: [Action; 32] = [
+    pub const ALL: [Action; 34] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -99,6 +103,8 @@ impl Action {
         Action::ClipboardWrite,
         Action::QuickReminders,
         Action::DocumentsRead,
+        Action::OutlookMailWrite,
+        Action::OutlookCalendarWrite,
         Action::SelectionRead,
     ];
 
@@ -135,6 +141,8 @@ impl Action {
             Action::ClipboardWrite => "clipboard-write",
             Action::QuickReminders => "quick-reminders",
             Action::DocumentsRead => "documents-read",
+            Action::OutlookMailWrite => "outlook-mail-write",
+            Action::OutlookCalendarWrite => "outlook-calendar-write",
             Action::SelectionRead => "selection-read",
         }
     }
@@ -172,6 +180,8 @@ impl Action {
             Action::ClipboardWrite => "Copy to your clipboard",
             Action::QuickReminders => "Set reminders for you",
             Action::DocumentsRead => "Read PDFs and Word files",
+            Action::OutlookMailWrite => "Draft or change email in Outlook",
+            Action::OutlookCalendarWrite => "Add or change Outlook calendar events",
             Action::SelectionRead => "Read what you've selected",
         }
     }
@@ -211,6 +221,8 @@ impl Action {
             Action::QuickReminders => Mode::Always,
             // A card names the file first; "for this chat" covers the rest of that chat (2026-12-02).
             Action::DocumentsRead => Mode::Ask,
+            // Like Gmail's and Google Calendar's.
+            Action::OutlookMailWrite | Action::OutlookCalendarWrite => Mode::Ask,
         }
     }
 
@@ -228,13 +240,15 @@ impl Action {
                 | Action::MailDraft
                 | Action::AppleCalendarWrite
                 | Action::RemindersWrite
+                | Action::OutlookMailWrite
+                | Action::OutlookCalendarWrite
         )
     }
 
     /// Beta (the user's choice, 2026-12-02): new, and so far tried only on test machines (CI's),
     /// not on a real computer. Permissions marks these rows "Beta". Each new feature adds its
     /// actions here; one comes off when it has been tried for real.
-    pub const BETA: &'static [Action] = &[Action::ClipboardRead, Action::ClipboardWrite, Action::QuickReminders, Action::DocumentsRead, Action::SelectionRead];
+    pub const BETA: &'static [Action] = &[Action::ClipboardRead, Action::ClipboardWrite, Action::QuickReminders, Action::DocumentsRead, Action::OutlookMailWrite, Action::OutlookCalendarWrite, Action::SelectionRead];
 
     pub fn beta(self) -> bool {
         Self::BETA.contains(&self)
@@ -401,6 +415,11 @@ const PROTECTED_UNDER_HOME: &[&str] = &[
     "appdata/local/google/chrome/user data",
     "appdata/local/microsoft/edge/user data",
     "appdata/roaming/mozilla",
+    // Outlook's own copies of mail and calendars on this computer (macOS; Windows' classic and new
+    // Outlook): read through the Microsoft 365 tools (connectors/microsoft.rs), under their rule.
+    "library/group containers/ubf8t346g9.office/outlook",
+    "appdata/local/microsoft/outlook",
+    "appdata/local/microsoft/olk",
 ];
 
 /// With Full Disk Access (Messages search needs it: macapps/messages.rs), every app's private data
@@ -558,6 +577,10 @@ mod tests {
         assert!(denied(&data.join("workspaces/abc/notes.md"), &data).is_none());
         assert!(denied(&resolve("~/Documents/report.md", &cwd), &data).is_none());
         assert!(denied(&resolve("src/env.rs", &cwd), &data).is_none());
+        // Outlook's own copies of mail: through the Microsoft 365 tools only.
+        assert!(denied(&resolve("~/Library/Group Containers/UBF8T346G9.Office/Outlook/Outlook 15 Profiles/Main Profile/Data/x.olk15Message", &cwd), &data).is_some());
+        assert!(denied(&resolve("~/AppData/Local/Microsoft/Outlook/me@outlook.com.ost", &cwd), &data).is_some());
+        assert!(denied(&resolve("~/OneDrive/Q3 budget.xlsx", &cwd), &data).is_none(), "the user's own files stay theirs to share");
     }
 
     #[test]

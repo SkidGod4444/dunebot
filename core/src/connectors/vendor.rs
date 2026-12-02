@@ -11,6 +11,11 @@
 //!   tool references at <https://developers.google.com/workspace/gmail/api/reference/mcp> and
 //!   <https://developers.google.com/workspace/calendar/api/v3/reference/mcp>.
 //! - X: <https://docs.x.com/x-api/posts/search-recent-posts>, <https://docs.x.com/x-api/posts/create-post>.
+//! - Microsoft 365 (checked 2026-12-02): <https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow>,
+//!   <https://learn.microsoft.com/en-us/entra/identity-platform/reply-url> (a `localhost` redirect's port
+//!   isn't matched), and Graph's mail, calendar and drive references. Microsoft's own MCP servers for
+//!   mail and calendar (Work IQ, Agent 365) are for work accounts with a Copilot licence and an
+//!   admin's say-so, so Dune Bot calls Graph itself, with its own tools (microsoft.rs).
 
 use crate::{asked::Source, policy::Action};
 
@@ -40,6 +45,8 @@ pub enum SecretNeed {
     Required,
     /// Slack: an app with PKCE turned on needs none; one without it does.
     Optional,
+    /// A public client (Microsoft's desktop apps): it has no secret, and must send none.
+    None,
 }
 
 /// Where the vendor's sign-in page sends the browser back.
@@ -50,6 +57,9 @@ pub enum Redirect {
     /// `http://localhost:<port>/callback`: Slack matches the port exactly against the app's
     /// Redirect URLs (and counts only localhost as a desktop redirect), so the port is fixed.
     Fixed(u16),
+    /// `http://localhost:<any free port>/callback`: Microsoft ignores a `localhost` redirect's port,
+    /// but not its name (its portal won't take `http://127.0.0.1`).
+    Localhost,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,6 +68,8 @@ pub enum Kind {
     Mcp { url: String },
     /// X's REST API v2 (base URL, no trailing slash).
     XRest { base: String },
+    /// Microsoft Graph (base URL with its version, no trailing slash), through Dune Bot's own tools.
+    Graph { base: String },
 }
 
 #[derive(Clone, Debug)]
@@ -87,6 +99,19 @@ pub fn prefix(source: Source) -> &'static str {
         Source::Notion => "notion",
         Source::Calendar => "calendar",
         Source::X => "x",
+        Source::Microsoft => "outlook",
+    }
+}
+
+/// Every prefix an account's tools have (Microsoft 365's are Outlook's and OneDrive's).
+pub fn prefixes(source: Source) -> &'static [&'static str] {
+    match source {
+        Source::Slack => &["slack"],
+        Source::Gmail => &["gmail"],
+        Source::Notion => &["notion"],
+        Source::Calendar => &["calendar"],
+        Source::X => &["x"],
+        Source::Microsoft => &["outlook", "onedrive"],
     }
 }
 
@@ -98,15 +123,17 @@ pub fn label(source: Source) -> &'static str {
     }
 }
 
-/// The permission for changing things in an account: one per account, so "allow all in this chat"
+/// The permission for changing things in an account with one of its tools (by the vendor's name):
+/// one per account (Microsoft 365: one for mail, one for the calendar), so "allow all in this chat"
 /// for a Slack message doesn't also cover an X post.
-pub fn write_action(source: Source) -> Action {
+pub fn write_action(source: Source, tool: &str) -> Action {
     match source {
         Source::Slack => Action::SlackWrite,
         Source::Gmail => Action::GmailWrite,
         Source::Notion => Action::NotionWrite,
         Source::Calendar => Action::CalendarWrite,
         Source::X => Action::XPost,
+        Source::Microsoft => super::microsoft::action_of(tool).unwrap_or(Action::OutlookMailWrite),
     }
 }
 
@@ -161,6 +188,8 @@ pub fn reads(source: Source) -> &'static [&'static str] {
             "notion-memory-search",
         ],
         Source::X => &["search"],
+        // Dune Bot's own tools, each marked there (microsoft.rs).
+        Source::Microsoft => &[],
     }
 }
 
@@ -199,6 +228,54 @@ fn google(scopes: &[&str], help: &'static str, url: &str) -> Vendor {
         resource: false,
         allow_http: false,
         builtin,
+        help,
+    }
+}
+
+/// Dune Bot's own app registration with Microsoft (a public client: its ID isn't a secret, and
+/// it signs in personal and work or school accounts). Empty until the maintainer registers one (the
+/// pull request's "To turn it on"); a build can also set it with DUNEBOT_MICROSOFT_CLIENT_ID.
+const MICROSOFT_CLIENT_ID: &str = "";
+
+fn microsoft_client() -> Option<String> {
+    option_env!("DUNEBOT_MICROSOFT_CLIENT_ID")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .or(Some(MICROSOFT_CLIENT_ID).filter(|s| !s.is_empty()))
+        .map(String::from)
+}
+
+/// The scopes Dune Bot asks Microsoft for. Never Mail.Send: Dune Bot only drafts.
+pub const MICROSOFT_SCOPES: [&str; 5] = ["offline_access", "User.Read", "Mail.ReadWrite", "Calendars.ReadWrite", "Files.Read"];
+
+/// DUNEBOT_MICROSOFT_STANDIN: a stand-in Microsoft on this computer (`http://127.0.0.1:<port>`, the
+/// turn test's), playing both the sign-in and Graph. Anything else is ignored.
+fn microsoft_standin() -> Option<String> {
+    let v = std::env::var("DUNEBOT_MICROSOFT_STANDIN").ok()?;
+    let port = v.strip_prefix("http://127.0.0.1:")?;
+    (!port.is_empty() && port.len() <= 5 && port.chars().all(|c| c.is_ascii_digit())).then_some(v)
+}
+
+pub fn microsoft(login: &str, graph: &str, allow_http: bool, builtin: Option<String>) -> Vendor {
+    let help = if builtin.is_some() {
+        "Microsoft asks in your browser which account to use and what Dune Bot may do. Personal accounts (Outlook.com, Hotmail) work; a work or school account may need its admins to approve Dune Bot first."
+    } else {
+        "Microsoft 365 isn't set up in this copy of Dune Bot yet: it has no Microsoft app of its own. If you made an app registration for it yourself (Azure portal › App registrations, a public client), paste its Application (client) ID. Its redirect URI, under Mobile and desktop applications, must be the one below."
+    };
+    Vendor {
+        kind: Kind::Graph { base: graph.trim_end_matches('/').to_string() },
+        auth: Auth::Registered {
+            authorize: format!("{login}/common/oauth2/v2.0/authorize"),
+            token: format!("{login}/common/oauth2/v2.0/token"),
+            scopes: MICROSOFT_SCOPES.iter().map(|s| s.to_string()).collect(),
+            // Personal, work and school accounts all sign in at `common`; the user picks which.
+            extra: vec![("prompt".into(), "select_account".into())],
+            secret: SecretNeed::None,
+        },
+        redirect: Redirect::Localhost,
+        resource: false,
+        allow_http,
+        builtin: builtin.map(|id| (id, None)),
         help,
     }
 }
@@ -246,6 +323,10 @@ pub fn of(source: Source) -> Vendor {
             GOOGLE_HELP,
             "https://calendarmcp.googleapis.com/mcp/v1",
         ),
+        Source::Microsoft => match microsoft_standin() {
+            Some(base) => microsoft(&base, &format!("{base}/v1.0"), true, microsoft_client()),
+            None => microsoft("https://login.microsoftonline.com", "https://graph.microsoft.com/v1.0", false, microsoft_client()),
+        },
         Source::X => Vendor {
             kind: Kind::XRest { base: "https://api.x.com".into() },
             auth: Auth::Key,
@@ -277,9 +358,31 @@ mod tests {
     fn every_account_has_its_own_write_permission() {
         let mut seen = std::collections::HashSet::new();
         for s in Source::ALL {
-            assert!(seen.insert(write_action(s)), "{s:?} shares a write permission");
-            assert_eq!(write_action(s).default_mode(), crate::policy::Mode::Ask);
+            let tools: Vec<&str> = if s == Source::Microsoft { super::super::microsoft::WRITES.to_vec() } else { vec!["any"] };
+            for t in tools {
+                let a = write_action(s, t);
+                seen.insert(a);
+                assert_eq!(a.default_mode(), crate::policy::Mode::Ask);
+                assert!(a.is_account_change() && a.new_bots_lack() && !a.mac_only());
+                for other in Source::ALL.into_iter().filter(|o| *o != s) {
+                    assert_ne!(write_action(other, "any"), a, "{s:?} shares a write permission with {other:?}");
+                }
+            }
         }
+        // Outlook's mail and calendar each have their own.
+        assert_ne!(write_action(Source::Microsoft, "draft"), write_action(Source::Microsoft, "add_event"));
+        assert_eq!(seen.len(), Source::ALL.len() + 1);
+    }
+
+    #[test]
+    fn microsoft_asks_for_drafts_never_sending() {
+        let v = of(Source::Microsoft);
+        let Auth::Registered { scopes, secret, authorize, .. } = &v.auth else { panic!("registered") };
+        assert!(!scopes.iter().any(|s| s.eq_ignore_ascii_case("Mail.Send")), "{scopes:?}");
+        assert_eq!(scopes.join(" "), "offline_access User.Read Mail.ReadWrite Calendars.ReadWrite Files.Read");
+        assert_eq!(*secret, SecretNeed::None);
+        assert_eq!(v.redirect, Redirect::Localhost);
+        assert!(authorize.ends_with("/common/oauth2/v2.0/authorize"));
     }
 
     #[test]
@@ -289,7 +392,7 @@ mod tests {
             assert!(!v.allow_http);
             match &v.kind {
                 Kind::Mcp { url } => assert!(url.starts_with("https://")),
-                Kind::XRest { base } => assert!(base.starts_with("https://")),
+                Kind::XRest { base } | Kind::Graph { base } => assert!(base.starts_with("https://")),
             }
             if let Auth::Registered { authorize, token, .. } = &v.auth {
                 assert!(authorize.starts_with("https://") && token.starts_with("https://"));
