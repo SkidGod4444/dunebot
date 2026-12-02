@@ -126,6 +126,7 @@ fn doing(a: Action) -> &'static str {
         Action::BrowserRead => "read the browser's front tab",
         Action::ClipboardRead => "read the clipboard",
         Action::ClipboardWrite => "copy to the clipboard",
+        Action::QuickReminders => "set quick reminders",
         Action::OutlookMailWrite => "draft or change email in Outlook",
         Action::OutlookCalendarWrite => "add or change Outlook calendar events",
     }
@@ -159,6 +160,7 @@ fn action_of(tool: &str) -> Option<Action> {
         "read_browser_tab" => Action::BrowserRead,
         "read_clipboard" => Action::ClipboardRead,
         "write_clipboard" => Action::ClipboardWrite,
+        crate::remind::SET | crate::remind::LIST | crate::remind::CANCEL => Action::QuickReminders,
         _ => return None,
     })
 }
@@ -1043,9 +1045,9 @@ mod tests {
         assert!(theirs.contains("doesn't let you create or change files; look inside folders;") && theirs.contains("; find where the computer is;"), "{theirs}");
         // Notes only where its tools exist (macOS).
         if crate::macapps::available() {
-            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; draft emails in Mail; read Messages; read Apple Calendar; add events to Apple Calendar; read Reminders; add reminders; see Shortcuts; run Shortcuts; read the browser's front tab; read the clipboard; copy to the clipboard; draft or change email in Outlook; or add or change Outlook calendar events:"), "{theirs}");
+            assert!(theirs.contains("; post on X; read notes; create notes; read Mail; draft emails in Mail; read Messages; read Apple Calendar; add events to Apple Calendar; read Reminders; add reminders; see Shortcuts; run Shortcuts; read the browser's front tab; read the clipboard; copy to the clipboard; set quick reminders; draft or change email in Outlook; or add or change Outlook calendar events:"), "{theirs}");
         } else {
-            assert!(theirs.contains("; post on X; read the clipboard; copy to the clipboard; draft or change email in Outlook; or add or change Outlook calendar events:") && !theirs.contains("notes:"), "{theirs}");
+            assert!(theirs.contains("; post on X; read the clipboard; copy to the clipboard; set quick reminders; draft or change email in Outlook; or add or change Outlook calendar events:") && !theirs.contains("notes:"), "{theirs}");
         }
         let plain = instructions(&r.app, &r.chat("claude"));
         assert!(plain.contains("The user has made bots") && plain.contains("- Researcher:") && !plain.contains("You are"), "{plain}");

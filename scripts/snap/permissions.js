@@ -41,5 +41,6 @@
     browserRead: rows.includes("Read your browser's front tab"),
     clipboardRead: rows.includes("Read your clipboard"),
     clipboardWrite: rows.includes("Copy to your clipboard"),
+    quickReminders: rows.includes("Set reminders for you"),
   };
 })();

@@ -55,6 +55,9 @@ pub enum Action {
     ClipboardRead,
     /// Putting text on the clipboard: only when the user asked to copy something (asked.rs).
     ClipboardWrite,
+    /// A one-off reminder the user asked for, shown as a notification at its time (remind.rs): set,
+    /// list and cancel. Any system; only in the user's own chats.
+    QuickReminders,
     /// Saving or changing a draft in the user's Outlook (connectors/microsoft.rs). Never sending.
     OutlookMailWrite,
     /// Adding or changing an event in the user's Outlook calendar, with nobody invited.
@@ -62,7 +65,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 31] = [
+    pub const ALL: [Action; 32] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -92,6 +95,7 @@ impl Action {
         Action::BrowserRead,
         Action::ClipboardRead,
         Action::ClipboardWrite,
+        Action::QuickReminders,
         Action::OutlookMailWrite,
         Action::OutlookCalendarWrite,
     ];
@@ -127,6 +131,7 @@ impl Action {
             Action::BrowserRead => "browser-read",
             Action::ClipboardRead => "clipboard-read",
             Action::ClipboardWrite => "clipboard-write",
+            Action::QuickReminders => "quick-reminders",
             Action::OutlookMailWrite => "outlook-mail-write",
             Action::OutlookCalendarWrite => "outlook-calendar-write",
         }
@@ -163,6 +168,7 @@ impl Action {
             Action::BrowserRead => "Read your browser's front tab",
             Action::ClipboardRead => "Read your clipboard",
             Action::ClipboardWrite => "Copy to your clipboard",
+            Action::QuickReminders => "Set reminders for you",
             Action::OutlookMailWrite => "Draft or change email in Outlook",
             Action::OutlookCalendarWrite => "Add or change Outlook calendar events",
         }
@@ -197,6 +203,8 @@ impl Action {
             // Read like an account (only when the user names it, asked.rs), and a copy only when the
             // user asked for one: neither asks by default (2026-12-02); a copy can be set to Ask.
             Action::ClipboardRead | Action::ClipboardWrite => Mode::Always,
+            // A notification at a time the user asked for, in their own chats only (remind.rs).
+            Action::QuickReminders => Mode::Always,
             // Like Gmail's and Google Calendar's.
             Action::OutlookMailWrite | Action::OutlookCalendarWrite => Mode::Ask,
         }
@@ -224,7 +232,7 @@ impl Action {
     /// Beta (the user's choice, 2026-12-02): new, and so far tried only on test machines (CI's),
     /// not on a real computer. Permissions marks these rows "Beta". Each new feature adds its
     /// actions here; one comes off when it has been tried for real.
-    pub const BETA: &'static [Action] = &[Action::ClipboardRead, Action::ClipboardWrite, Action::OutlookMailWrite, Action::OutlookCalendarWrite];
+    pub const BETA: &'static [Action] = &[Action::ClipboardRead, Action::ClipboardWrite, Action::QuickReminders, Action::OutlookMailWrite, Action::OutlookCalendarWrite];
 
     pub fn beta(self) -> bool {
         Self::BETA.contains(&self)

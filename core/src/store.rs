@@ -177,6 +177,7 @@ impl Store {
             conn.execute_batch("ALTER TABLE fixes ADD COLUMN detail TEXT")?;
         }
         conn.execute_batch(RECOVER)?;
+        conn.execute_batch(REMINDERS)?;
         Ok(Self { conn })
     }
 
@@ -491,5 +492,91 @@ impl Store {
             })
         })?;
         rows.collect()
+    }
+}
+
+// ---------- quick reminders (remind.rs) ----------
+
+/// A one-off reminder the user asked for: a line of text shown as a notification at `due_at` (ms,
+/// UTC). Shown or cancelled once, never both, never twice.
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Reminder {
+    pub id: i64,
+    pub text: String,
+    pub due_at: i64,
+    /// The chat it was set in.
+    pub thread_id: Option<String>,
+    pub created_at: i64,
+    pub shown_at: Option<i64>,
+    /// Shown late (Dune Bot was closed, or the computer asleep, when it was due).
+    pub missed: bool,
+    pub cancelled_at: Option<i64>,
+}
+
+const REMINDERS: &str = "
+CREATE TABLE IF NOT EXISTS reminders(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, due_at INTEGER NOT NULL, thread_id TEXT,
+  created_at INTEGER NOT NULL, shown_at INTEGER, missed INTEGER NOT NULL DEFAULT 0, cancelled_at INTEGER);
+CREATE INDEX IF NOT EXISTS reminders_due ON reminders(due_at);
+";
+
+const REMINDER_COLS: &str = "id, text, due_at, thread_id, created_at, shown_at, missed, cancelled_at";
+
+fn reminder_row(r: &Row) -> rusqlite::Result<Reminder> {
+    Ok(Reminder {
+        id: r.get(0)?,
+        text: r.get(1)?,
+        due_at: r.get(2)?,
+        thread_id: r.get(3)?,
+        created_at: r.get(4)?,
+        shown_at: r.get(5)?,
+        missed: r.get::<_, i64>(6)? != 0,
+        cancelled_at: r.get(7)?,
+    })
+}
+
+impl Store {
+    pub fn reminder_add(&self, text: &str, due_at: i64, thread_id: Option<&str>, created_at: i64) -> rusqlite::Result<i64> {
+        self.conn.execute(
+            "INSERT INTO reminders(text, due_at, thread_id, created_at) VALUES (?1, ?2, ?3, ?4)",
+            params![text, due_at, thread_id, created_at],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    pub fn reminder_get(&self, id: i64) -> rusqlite::Result<Option<Reminder>> {
+        self.conn.query_row(&format!("SELECT {REMINDER_COLS} FROM reminders WHERE id = ?1"), [id], reminder_row).optional()
+    }
+
+    /// Those still to come (neither shown nor cancelled), soonest first; with `due`, only those due by then.
+    pub fn reminders_waiting(&self, due: Option<i64>) -> rusqlite::Result<Vec<Reminder>> {
+        let mut st = self.conn.prepare(&format!(
+            "SELECT {REMINDER_COLS} FROM reminders WHERE shown_at IS NULL AND cancelled_at IS NULL AND (?1 IS NULL OR due_at <= ?1) ORDER BY due_at, id"
+        ))?;
+        let rows = st.query_map(params![due], reminder_row)?;
+        rows.collect()
+    }
+
+    /// Those shown since `since` (ms), newest first.
+    pub fn reminders_shown(&self, since: i64) -> rusqlite::Result<Vec<Reminder>> {
+        let mut st = self.conn.prepare(&format!("SELECT {REMINDER_COLS} FROM reminders WHERE shown_at >= ?1 ORDER BY shown_at DESC, id DESC"))?;
+        let rows = st.query_map([since], reminder_row)?;
+        rows.collect()
+    }
+
+    /// Marks it shown, if it's still waiting: true only for the one call that did (so it shows once).
+    pub fn reminder_shown(&self, id: i64, at: i64, missed: bool) -> rusqlite::Result<bool> {
+        let n = self.conn.execute(
+            "UPDATE reminders SET shown_at = ?2, missed = ?3 WHERE id = ?1 AND shown_at IS NULL AND cancelled_at IS NULL",
+            params![id, at, missed as i64],
+        )?;
+        Ok(n == 1)
+    }
+
+    /// Cancels it, if it's still waiting: true only if it was.
+    pub fn reminder_cancel(&self, id: i64, at: i64) -> rusqlite::Result<bool> {
+        let n = self.conn.execute("UPDATE reminders SET cancelled_at = ?2 WHERE id = ?1 AND shown_at IS NULL AND cancelled_at IS NULL", params![id, at])?;
+        Ok(n == 1)
     }
 }

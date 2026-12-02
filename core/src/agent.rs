@@ -642,6 +642,17 @@ async fn echo_turn(app: &Arc<App>, thread: &Thread, text: &str, turn: &mut Turn)
             };
             Some((tool, args))
         }
+        // Quick reminders (remind.rs), the arguments as JSON: `nudge {…}` sets one, `nudges` lists them,
+        // `unnudge {…}` cancels one.
+        "nudge" | "nudges" | "unnudge" => {
+            let args: Value = serde_json::from_str(if rest.is_empty() { "{}" } else { rest }).unwrap_or_else(|_| json!({}));
+            let tool = match head.to_lowercase().as_str() {
+                "nudge" => crate::remind::SET,
+                "nudges" => crate::remind::LIST,
+                _ => crate::remind::CANCEL,
+            };
+            Some((tool, args))
+        }
         // Microsoft 365 (connectors/microsoft.rs): `ms <what> {…}`, the arguments as JSON; none of these
         // words names the account (find, open, draft, redraft, cal, addcal, movecal, files, file).
         "ms" => {
