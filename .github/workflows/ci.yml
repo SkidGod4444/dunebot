@@ -58,6 +58,7 @@ jobs:
           "$PY" -I scripts/core_smoke.py core/target/debug/dunebot-core "$(mktemp -d)"
           "$PY" -I scripts/core_location_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           "$PY" -I scripts/core_point_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+          "$PY" -I scripts/core_reminders_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
       - name: Apple Notes, Mail, Messages, Calendar, Reminders, Shortcuts and the browser tab through the core (stand-ins for osascript, the app and shortcuts; made-up notes, mail, texts, events, shortcuts and tabs)
         # The stand-in is a script with #!, which Windows can't start as a program; both are macOS's.
         if: runner.os != 'Windows'

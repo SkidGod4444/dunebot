@@ -246,6 +246,19 @@ voice local even with keys saved.
   address, and to pass the coordinates on (`wttr.in/LAT,LON`, which runs under Auto). The place goes
   to the agent and is kept with the chat's hidden step record; the activity log and the logs get
   none. When the system says no, the agent asks you instead.
+- **Quick reminders** (`set_quick_reminder`, `list_quick_reminders`, `cancel_quick_reminder`,
+  `core/src/remind.rs`; every system): "remind me in 20 minutes to stretch", "at 5 pm tell me to call
+  Mum", "what reminders have I set?", "cancel the stretch one". At the time Dune Bot shows a system
+  notification titled "Reminder you set", with your words, and sends it to your phone too when one is
+  paired. No agent runs then. Times are your local time; the answer says the exact time it set
+  ("Set for 5:00 pm today, Wed 2 Dec"), and a time passed or more than a year ahead is refused. At
+  most 200 characters. Only in your own chats, never a schedule's or another bot's, so a page an
+  agent read can't put a notification on your screen. Kept in the database: one that comes due while
+  Dune Bot is closed shows when it opens, marked "missed, was due 5:00 pm", and each shows once. With
+  notifications off it's still set, and the agent says where to turn them on. The activity log keeps
+  each one set, cancelled and shown, with its time and words (as for an Apple reminder added); the
+  app's and the core's logs never get the words. Apple Reminders stay their own tools: name the
+  Reminders app or a list for those.
 - **Clicking for you** (`click`, macOS) is one click, double click or right click at a point in the
   chat's latest picture of the screen (`look_at_screen`, at most 3 minutes old); the app turns it
   into a point on the screen and moves the pointer there as a hand would (a gentle curve, slow to
@@ -414,6 +427,8 @@ core/target/debug/dunebot-core --transcribe some.wav   # voice path on a file (d
 python3 -I scripts/core_real_turn.py core/target/debug/dunebot-core "$(mktemp -d)" claude
 python3 -I scripts/core_location_turn.py core/target/debug/dunebot-core "$(mktemp -d)" [claude]
                                       # location answers with a stand-in place, never the real one
+python3 -I scripts/core_reminders_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+                                      # quick reminders, the script playing the app and the clock (any system)
 python3 -I scripts/core_notes_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
 python3 -I scripts/core_mail_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # Notes and Mail with a stand-in osascript, made-up data (macOS, Linux)
