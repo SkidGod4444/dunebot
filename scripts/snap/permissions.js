@@ -39,5 +39,7 @@
     shortcutsRead: rows.includes("See your Shortcuts"),
     shortcutsRun: rows.includes("Run your Shortcuts"),
     browserRead: rows.includes("Read your browser's front tab"),
+    clipboardRead: rows.includes("Read your clipboard"),
+    clipboardWrite: rows.includes("Copy to your clipboard"),
   };
 })();

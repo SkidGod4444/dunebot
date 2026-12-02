@@ -144,7 +144,7 @@ check("asked: the exact text reaches the app, no card (Always)", status == "done
       and out.startswith(f"Copied {len(TO_COPY)} characters to the user's clipboard"), f"{status} {out[:160]!r} {c.written}")
 
 modes = {m["action"]: m for m in c.call("settings.get")["modes"]}
-check("Permissions: both rows on every system, Always by default", all(modes.get(k, {}).get("mode") == "always" and modes[k].get("mac") is False for k in ["clipboard-read", "clipboard-write"])
+check("Permissions: both rows on every system, Always by default, marked Beta", all(modes.get(k, {}).get("mode") == "always" and modes[k].get("mac") is False and modes[k].get("beta") is True for k in ["clipboard-read", "clipboard-write"])
       and modes["clipboard-read"]["label"] == "Read your clipboard" and modes["clipboard-write"]["label"] == "Copy to your clipboard", f"{modes.get('clipboard-read')} {modes.get('clipboard-write')}")
 
 c.call("settings.set", action="clipboard-write", mode="ask")

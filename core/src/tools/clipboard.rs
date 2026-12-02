@@ -313,7 +313,7 @@ mod tests {
         assert_eq!(crate::telegram::switch_for(Action::ClipboardRead), None, "the phone's reading switch, in asked.rs");
         assert!(crate::telegram::switch_for(Action::ClipboardWrite).is_some(), "the phone's actions switch");
         for a in [Action::ClipboardRead, Action::ClipboardWrite] {
-            assert!(!a.mac_only() && a.offered() && !a.new_bots_lack());
+            assert!(!a.mac_only() && a.offered() && !a.new_bots_lack() && a.beta(), "on every system, a new bot has it, Beta for now");
             assert_eq!(a.default_mode(), crate::policy::Mode::Always);
         }
     }
