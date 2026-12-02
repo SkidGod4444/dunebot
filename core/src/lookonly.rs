@@ -8,9 +8,12 @@
 //! so what runs unasked gets a clean environment (tools.rs).
 //! Windows `cmd` quoting differs from `sh`, so there every command asks for now.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
 
-use crate::policy;
+use crate::{policy, tools::documents as docs};
 
 /// Why a command asks: a short category for the log (never the command) and a sentence for the card.
 #[derive(Debug)]
@@ -1085,6 +1088,614 @@ fn check_path(w: &Word, k: Kind, cwds: &[Option<PathBuf>], data_dir: &Path) -> C
     }
     Ok(())
 }
+
+// ---------------------------------------------------------------------------------------------
+// PDFs and Word files a command reads (the user's choice, 2026-12-02: "make them ask"). Such a
+// command goes through "Read PDFs and Word files" as read_file does (tools.rs run_command), whatever
+// "Run a command" is set to: the more specific permission wins. Every system (Windows: by its words
+// alone, since cmd's quoting isn't sh's).
+//
+// Caught: a document named in a program's arguments or after `<` (by its ending, or by what's in it
+// when the file exists, so a renamed one counts), one named inside a script handed to `sh -c`,
+// `python3 -c` and the like, a pattern that picks one (`*.pdf`, or `*` in a folder holding one),
+// names handed on to another program (`$(ls)`, xargs, find -exec), and a search through a folder
+// holding documents with binary files shown as text (grep -a -r, rg -uuu or --text). Not caught: a
+// script or program that finds a document by itself, and one copied or unpacked under another name
+// that the copy no longer looks like (an old .doc whose parts list is past its first 64 KB).
+
+/// What a command reads, for the card and the activity log: where, never what's in it.
+#[derive(Debug, PartialEq)]
+pub struct Documents {
+    /// The documents (three, then how many more), the pattern, or the folder searched.
+    pub target: String,
+    /// What they are: "a PDF", "2 documents", "the PDF or Word files a pattern picks".
+    pub what: String,
+    /// What they are and what reads them: "a PDF, read by a command (grep)".
+    pub detail: String,
+}
+
+/// Programs that show only names, sizes or hashes, or change or remove a name: a document named to
+/// one isn't read, unless the names go on to another program (`$(ls)`, xargs, find -exec).
+const NAMES_ONLY: &[&str] = &[
+    "ls", "dir", "eza", "exa", "lsd", "du", "df", "stat", "file", "find", "fd", "tree", "wc", "shasum", "sha1sum",
+    "sha256sum", "sha512sum", "md5", "md5sum", "cksum", "b2sum", "echo", "printf", "pwd", "basename", "dirname", "realpath",
+    "readlink", "test", "[", "mdfind", "which", "where", "cd", "mv", "ln", "rm", "rmdir", "unlink", "trash", "touch",
+    "chmod", "chown", "chgrp", "chflags", "xattr", "mkdir", "open", "xdg-open", "true", "false",
+    // Windows
+    "del", "erase", "ren", "rename", "move", "md", "rd", "attrib", "icacls", "start", "explorer",
+];
+
+/// Programs that run another on the names they're given.
+const RUNS_ON_NAMES: &[&str] = &["xargs", "parallel"];
+
+/// The options after which comes a script, not a name (`sh -c '…'`, `python3 -c "…"`).
+const SCRIPT_OPTIONS: &[&str] = &["-c", "-e", "-E", "-p", "--eval", "--command", "-Command", "-command", "/c", "/C"];
+
+/// Options whose value is a file a program writes, not one it reads (`pandoc a.md -o a.pdf`).
+const OUTPUT_OPTIONS: &[&str] = &["--output", "--output-document", "--outdir", "--out", "-output", "--outfile"];
+
+/// Programs whose `-o` (wget: `-O`) takes the file they write.
+const OUTPUT_O: &[&str] = &["curl", "wget", "pandoc", "sort", "cc", "gcc", "clang", "rustc", "go"];
+
+/// How many files a command's words may be looked inside (1 KB each; more for an old Office file
+/// or a zip), and how far a search's folder is walked before it counts as holding documents anyway.
+const MAX_LOOKS: usize = 64;
+const MAX_WALK: usize = 20_000;
+const WALK_TIME: Duration = Duration::from_millis(300);
+
+/// The PDFs and Word files `cmd`, run in `cwd`, would read; None when it reads none.
+pub fn documents(cmd: &str, cwd: &Path, data_dir: &Path) -> Option<Documents> {
+    let mut seen = Seen { data_dir: data_dir.to_path_buf(), ..Seen::default() };
+    let parsed = if cfg!(windows) { None } else { Parser::new(cmd).parse().ok() };
+    match parsed {
+        Some(segs) => {
+            let passes = segs.iter().any(|s| {
+                let n = program(s);
+                RUNS_ON_NAMES.contains(&n.as_str())
+                    || (n == "find" && s.words.iter().any(|w| matches!(w.text.as_str(), "-exec" | "-execdir" | "-ok" | "-okdir")))
+            });
+            // `cd` moves where the names after it are looked for (close enough: a cd that fails
+            // leaves the folder, and a later name is still caught by its ending).
+            let mut here = cwd.to_path_buf();
+            for s in &segs {
+                seen.segment(s, &here, passes);
+                if program(s) == "cd" && !s.nested {
+                    if let Some(w) = s.words.get(1).filter(|w| !w.var && !w.subst && !w.glob && w.text != "-") {
+                        here = policy::resolve(&w.text, &here);
+                    }
+                }
+            }
+            if seen.count() > 0 && seen.by.is_empty() {
+                seen.by.extend(reader(&segs));
+            }
+        }
+        // Windows, or a line the splitter can't follow: every word that could be a name.
+        None => seen.loose(cmd, cwd),
+    }
+    seen.done()
+}
+
+/// The program names found by `ls`, `find` or `xargs` go to: the first that isn't one of those,
+/// or the one xargs or find -exec runs.
+fn reader(segs: &[Segment]) -> Option<String> {
+    let after = |s: &Segment, i: usize| s.words.get(i).map(|w| bare_program(&w.text)).filter(|n| !n.is_empty());
+    segs.iter().find_map(|s| {
+        let n = program(s);
+        if RUNS_ON_NAMES.contains(&n.as_str()) {
+            let i = s.words.iter().skip(1).position(|w| !w.text.starts_with('-'))? + 1;
+            after(s, i)
+        } else if n == "find" {
+            let i = s.words.iter().position(|w| matches!(w.text.as_str(), "-exec" | "-execdir" | "-ok" | "-okdir"))? + 1;
+            after(s, i)
+        } else if !n.is_empty() && !NAMES_ONLY.contains(&n.as_str()) {
+            Some(n)
+        } else {
+            None
+        }
+    })
+}
+
+/// A command's program, as its name alone ("/usr/bin/grep" → "grep", "TYPE.EXE" → "type").
+fn program(s: &Segment) -> String {
+    s.words.first().map(|w| bare_program(&w.text)).unwrap_or_default()
+}
+
+fn bare_program(t: &str) -> String {
+    let base = t.rsplit(['/', '\\']).next().unwrap_or(t).to_ascii_lowercase();
+    base.strip_suffix(".exe").map(str::to_string).unwrap_or(base)
+}
+
+/// What a document's ending says it is, and whether the ending alone says so: `.doc`, `.dot`,
+/// `.ppt` and `.pps` are other things too (Graphviz, `np.dot`), so they count only when the file is
+/// there and is one.
+fn kind_of(name: &str) -> Option<(&'static str, bool)> {
+    let (stem, ext) = name.rsplit_once('.')?;
+    if stem.is_empty() || stem.ends_with(['/', '\\']) {
+        return None;
+    }
+    Some(match ext.to_ascii_lowercase().as_str() {
+        "pdf" => ("a PDF", true),
+        "docx" | "docm" | "dotx" | "dotm" => ("a Word document", true),
+        "pptx" | "pptm" | "potx" | "ppsx" => ("a PowerPoint deck", true),
+        "odt" | "ott" => ("an OpenDocument text", true),
+        "doc" | "dot" => ("a Word document", false),
+        "ppt" | "pps" => ("a PowerPoint deck", false),
+        _ => return None,
+    })
+}
+
+/// One word of a command, as the checks below need it.
+struct Arg<'a> {
+    text: &'a str,
+    /// Unquoted `*`, `?`, `[` or `{`: the shell turns it into names.
+    glob: bool,
+    /// Its text is the whole name (no `$var` or `$(…)` in it).
+    exact: bool,
+    /// It comes after `-c`, `-e` and the like: a script, not a name.
+    script: bool,
+}
+
+#[derive(Default)]
+struct Seen {
+    data_dir: PathBuf,
+    /// Documents and patterns as the card shows them, with a document's kind (None: a pattern).
+    named: Vec<(String, Option<&'static str>)>,
+    /// Folders a search goes through as text that hold documents.
+    folders: Vec<String>,
+    /// The programs that read them.
+    by: Vec<String>,
+    looks: usize,
+}
+
+impl Seen {
+    fn count(&self) -> usize {
+        self.named.len() + self.folders.len()
+    }
+
+    fn add(&mut self, shown: String, kind: Option<&'static str>) {
+        if !self.named.iter().any(|(n, _)| *n == shown) {
+            self.named.push((shown, kind));
+        }
+    }
+
+    fn off_limits(&self, p: &Path) -> bool {
+        policy::denied(p, &self.data_dir).is_some()
+    }
+
+    fn segment(&mut self, s: &Segment, here: &Path, passes: bool) {
+        let name = program(s);
+        let args = s.words.get(1..).unwrap_or_default();
+        // The names this one finds go on to another program: `cat $(ls)`, `find … | xargs cat`.
+        let hands_on = passes || s.nested;
+        let before = self.count();
+        if !name.is_empty() && (!NAMES_ONLY.contains(&name.as_str()) || hands_on) {
+            let skip = not_names(&name, args);
+            for (i, w) in args.iter().enumerate() {
+                if skip.contains(&i) {
+                    continue;
+                }
+                let script = i > 0 && SCRIPT_OPTIONS.contains(&args[i - 1].text.as_str());
+                self.word(&Arg { text: &w.text, glob: w.glob, exact: !w.var && !w.subst, script }, here);
+            }
+            if hands_on && name == "ls" {
+                // What's in the folders it lists (the current one when it names nothing).
+                let named: Vec<&Word> = args.iter().filter(|w| !w.text.starts_with('-')).collect();
+                let dirs: Vec<String> = if named.is_empty() {
+                    vec![".".to_string()]
+                } else {
+                    named.iter().filter(|w| !w.var && !w.subst && !w.glob).map(|w| w.text.clone()).collect()
+                };
+                for d in dirs {
+                    let p = policy::resolve(&d, here);
+                    if p.is_dir() && self.folder_picks(&p, "*") {
+                        self.add(p.join("*").display().to_string(), None);
+                    }
+                }
+            }
+        }
+        for w in &s.inputs {
+            self.word(&Arg { text: &w.text, glob: w.glob, exact: !w.var && !w.subst, script: false }, here);
+        }
+        for root in search_roots(&name, args, hands_on) {
+            let p = policy::resolve(&root, here);
+            if p.is_dir() && !self.off_limits(&p) && holds_documents(&p) {
+                let shown = p.display().to_string();
+                if !self.folders.contains(&shown) {
+                    self.folders.push(shown);
+                }
+            }
+        }
+        // The program that reads them: not one that only hands their names on (`$(ls)`, find).
+        if self.count() > before && !name.is_empty() && !NAMES_ONLY.contains(&name.as_str()) && !self.by.contains(&name) {
+            self.by.push(name);
+        }
+    }
+
+    /// Windows, or a line the splitter can't follow: every word, unless the line only names files.
+    fn loose(&mut self, cmd: &str, cwd: &Path) {
+        let words = loose_words(cmd);
+        let Some(first) = words.first() else { return };
+        let name = bare_program(first);
+        if NAMES_ONLY.contains(&name.as_str()) && !cmd.contains(['|', '&', ';', '`', '$', '(']) {
+            return;
+        }
+        let before = self.count();
+        for (i, w) in words.iter().enumerate().skip(1) {
+            let script = SCRIPT_OPTIONS.contains(&words[i - 1].as_str());
+            self.word(&Arg { text: w, glob: w.contains(['*', '?']), exact: !w.contains(['$', '%']), script }, cwd);
+        }
+        if self.count() > before {
+            self.by.push(name);
+        }
+    }
+
+    /// One word: a document, a pattern picking one, or a script naming one.
+    fn word(&mut self, a: &Arg, here: &Path) {
+        let t = a.text.trim();
+        let lower = t.to_ascii_lowercase();
+        if t.is_empty() || lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("ftp://") {
+            return;
+        }
+        // A file that's there: by its ending, or by what's in it.
+        if a.exact && !a.glob {
+            let p = policy::resolve(t, here);
+            if p.is_file() {
+                if self.off_limits(&p) {
+                    return;
+                }
+                let kind = kind_of(t).filter(|(_, sure)| *sure).map(|(k, _)| k);
+                let kind = match kind {
+                    Some(k) => Some(k),
+                    None if self.looks < MAX_LOOKS => {
+                        self.looks += 1;
+                        docs::is_document_file(&p).then(|| kind_of(t).map_or("a document", |(k, _)| k))
+                    }
+                    None => None,
+                };
+                if let Some(k) = kind {
+                    self.add(p.display().to_string(), Some(k));
+                }
+                return;
+            }
+        }
+        if t.starts_with('-') && !a.script {
+            // --input=lease.pdf: the value (not an output's: --output=lease.pdf).
+            if let Some((opt, v)) = t.split_once('=').filter(|(o, v)| !v.is_empty() && !OUTPUT_OPTIONS.contains(o)) {
+                let _ = opt;
+                self.word(&Arg { text: v, glob: a.glob, exact: a.exact, script: false }, here);
+            }
+            return;
+        }
+        let scriptish = a.script || t.contains(['\'', '"', '\n', ';', '|', '&', '<', '>', '`', '=']);
+        if a.glob && !scriptish {
+            if self.pattern_picks(t, here) {
+                self.add(policy::resolve(t, here).display().to_string(), None);
+            }
+            return;
+        }
+        if !scriptish {
+            // A name that isn't there (yet): by its ending alone.
+            if let Some((kind, true)) = kind_of(t) {
+                let shown = if a.exact {
+                    policy::resolve(t, here).display().to_string()
+                } else {
+                    t.rsplit(['/', '\\']).next().unwrap_or(t).to_string()
+                };
+                self.add(shown, Some(kind));
+            }
+            return;
+        }
+        // A script: the names in it with a document's ending.
+        for n in t.split(|c: char| c.is_whitespace() || "\"'()=,;<>|&`{}[]".contains(c)) {
+            match kind_of(n) {
+                Some((_, _)) if n.contains(['*', '?']) => self.add(policy::resolve(n, here).display().to_string(), None),
+                Some((kind, true)) => self.add(policy::resolve(n, here).display().to_string(), Some(kind)),
+                Some((kind, false)) => {
+                    let p = policy::resolve(n, here);
+                    if self.looks < MAX_LOOKS && p.is_file() && !self.off_limits(&p) {
+                        self.looks += 1;
+                        if docs::is_document_file(&p) {
+                            self.add(p.display().to_string(), Some(kind));
+                        }
+                    }
+                }
+                None => {}
+            }
+        }
+    }
+
+    /// Whether a pattern picks a document. By its ending when it has one (`*.pdf`: yes; `*.txt`:
+    /// no); otherwise its last part against the folder's names. A pattern in the folder part too
+    /// can't be followed: it counts.
+    fn pattern_picks(&mut self, t: &str, here: &Path) -> bool {
+        let (dir, last) = match t.rfind(['/', '\\']) {
+            Some(i) => (&t[..=i], &t[i + 1..]),
+            None => ("", t),
+        };
+        let alternatives = braces(last);
+        if alternatives.iter().any(|a| kind_of(a).is_some_and(|(_, sure)| sure)) {
+            return true;
+        }
+        if alternatives.iter().all(|a| a.rsplit_once('.').is_some_and(|(_, ext)| !ext.contains(['*', '?', '[']))) {
+            // Every one ends in something: another kind (`*.txt`), or `.doc`-like, which the names decide.
+            if !alternatives.iter().any(|a| kind_of(a).is_some()) {
+                return false;
+            }
+        }
+        if dir.contains(['*', '?', '[', '{']) {
+            return true;
+        }
+        let folder = policy::resolve(if dir.is_empty() { "." } else { dir }, here);
+        alternatives.iter().any(|a| self.folder_picks(&folder, a))
+    }
+
+    /// Whether a name pattern picks a document in a folder: by its ending, or by what's in it.
+    fn folder_picks(&mut self, folder: &Path, pattern: &str) -> bool {
+        if self.off_limits(folder) {
+            return false;
+        }
+        let Ok(entries) = std::fs::read_dir(folder) else { return false };
+        for e in entries.flatten().take(5000) {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if (name.starts_with('.') && !pattern.starts_with('.')) || !glob_match(pattern, &name) {
+                continue;
+            }
+            if kind_of(&name).is_some_and(|(_, sure)| sure) {
+                return true;
+            }
+            if self.looks < MAX_LOOKS && e.path().is_file() {
+                self.looks += 1;
+                if docs::is_document_file(&e.path()) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn done(self) -> Option<Documents> {
+        if self.count() == 0 {
+            return None;
+        }
+        let all: Vec<&str> = self.named.iter().map(|(n, _)| n.as_str()).chain(self.folders.iter().map(String::as_str)).collect();
+        let mut target = all.iter().take(3).copied().collect::<Vec<_>>().join(", ");
+        if all.len() > 3 {
+            target.push_str(&format!(" and {} more", all.len() - 3));
+        }
+        let what = match (self.named.as_slice(), self.folders.is_empty()) {
+            ([(_, Some(kind))], true) => kind.to_string(),
+            ([(_, None)], true) => "the PDF or Word files a pattern picks".to_string(),
+            (named, true) if named.iter().all(|(_, k)| k.is_some()) => format!("{} documents", named.len()),
+            ([], false) => "the PDF or Word files in a folder it goes through".to_string(),
+            _ => "PDF or Word files".to_string(),
+        };
+        let by = if self.by.is_empty() { String::new() } else { format!(" ({})", self.by.join(", ")) };
+        let detail = format!("{what}, read by a command{by}");
+        Some(Documents { target, what, detail })
+    }
+}
+
+/// The words of a line the sh splitter doesn't take (cmd's on Windows): split at spaces and at
+/// `|&;()<>` outside quotes; a quoted part stays whole ("My Lease.pdf").
+fn loose_words(cmd: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut quote: Option<char> = None;
+    for c in cmd.chars() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some(_) => cur.push(c),
+            None if c == '"' || c == '\'' => quote = Some(c),
+            None if c.is_whitespace() || "|&;()<>".contains(c) => {
+                if !cur.is_empty() {
+                    out.push(std::mem::take(&mut cur));
+                }
+            }
+            None => cur.push(c),
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+/// Which of a program's arguments aren't names it reads: grep's pattern, and a file it writes.
+fn not_names(name: &str, args: &[Word]) -> Vec<usize> {
+    let mut out = Vec::new();
+    let grep = matches!(name, "grep" | "egrep" | "fgrep" | "rg" | "ag" | "ack");
+    let vals = value_options(name);
+    let mut pattern_given = false;
+    let mut first_positional = None;
+    let mut options_done = false;
+    let mut i = 0;
+    while i < args.len() {
+        let t = args[i].text.as_str();
+        if !options_done && t == "--" {
+            options_done = true;
+        } else if options_done || !t.starts_with('-') || t.len() < 2 {
+            first_positional.get_or_insert(i);
+        } else if OUTPUT_OPTIONS.contains(&t) || (t == "-o" && OUTPUT_O.contains(&name)) || (t == "-O" && name == "wget") {
+            out.push(i + 1);
+            i += 1;
+        } else if grep && matches!(t, "-e" | "--regexp") {
+            pattern_given = true;
+            out.push(i + 1);
+            i += 1;
+        } else if grep && (t.starts_with("--regexp=") || t.starts_with("--file=")) {
+            pattern_given = true;
+        } else if vals.contains(&t) {
+            pattern_given |= grep && matches!(t, "-f" | "--file");
+            i += 1;
+        } else if grep && !t.starts_with("--") && t.ends_with('e') {
+            // -ie PATTERN
+            pattern_given = true;
+            out.push(i + 1);
+            i += 1;
+        }
+        i += 1;
+    }
+    if grep && !pattern_given {
+        out.extend(first_positional);
+    }
+    out
+}
+
+/// `a.{pdf,txt}` → `a.pdf`, `a.txt` (a few, not nested).
+fn braces(p: &str) -> Vec<String> {
+    let (Some(open), Some(close)) = (p.find('{'), p.find('}')) else { return vec![p.to_string()] };
+    if close < open {
+        return vec![p.to_string()];
+    }
+    p[open + 1..close].split(',').take(32).flat_map(|alt| braces(&format!("{}{alt}{}", &p[..open], &p[close + 1..]))).take(64).collect()
+}
+
+/// A shell pattern's `*`, `?` and `[…]` against one name.
+fn glob_match(p: &str, name: &str) -> bool {
+    let (p, n): (Vec<char>, Vec<char>) = (p.chars().collect(), name.chars().collect());
+    let (mut pi, mut ni, mut star, mut mark) = (0, 0, None, 0);
+    while ni < n.len() {
+        if pi < p.len() && p[pi] == '*' {
+            star = Some(pi);
+            mark = ni;
+            pi += 1;
+            continue;
+        }
+        if pi < p.len() {
+            if let Some((true, len)) = one(&p[pi..], n[ni]) {
+                pi += len;
+                ni += 1;
+                continue;
+            }
+        }
+        match star {
+            Some(s) => {
+                pi = s + 1;
+                mark += 1;
+                ni = mark;
+            }
+            None => return false,
+        }
+    }
+    p[pi..].iter().all(|c| *c == '*')
+}
+
+/// Whether the pattern's first element matches `c`, and how long that element is.
+fn one(p: &[char], c: char) -> Option<(bool, usize)> {
+    match p[0] {
+        '?' => Some((true, 1)),
+        '[' => {
+            let end = p.iter().skip(2).position(|x| *x == ']')? + 2;
+            let mut set = &p[1..end];
+            let negate = matches!(set.first(), Some('!' | '^'));
+            if negate {
+                set = &set[1..];
+            }
+            let mut hit = false;
+            let mut i = 0;
+            while i < set.len() {
+                if i + 2 < set.len() && set[i + 1] == '-' {
+                    hit |= set[i] <= c && c <= set[i + 2];
+                    i += 3;
+                } else {
+                    hit |= set[i] == c;
+                    i += 1;
+                }
+            }
+            Some((hit != negate, end + 1))
+        }
+        x => Some((x == c, 1)),
+    }
+}
+
+/// Where a search goes through every file as text, if it does: grep -r with -a (or
+/// --binary-files=text), rg with -a, --text, --binary or -uuu, and find handing what it finds to a
+/// program. Their folders (the current one when none is named).
+fn search_roots(name: &str, args: &[Word], hands_on: bool) -> Vec<String> {
+    if matches!(name, "find" | "fd") {
+        if !hands_on {
+            return Vec::new();
+        }
+        let starts: Vec<String> = args
+            .iter()
+            .map(|a| a.text.clone())
+            .skip_while(|t| matches!(t.as_str(), "-H" | "-L" | "-P"))
+            .take_while(|t| !(t.starts_with('-') || t == "(" || t == "!"))
+            .collect();
+        // fd's first word is its pattern.
+        let starts = if name == "fd" { starts.into_iter().skip(1).collect() } else { starts };
+        return if starts.is_empty() { vec![".".into()] } else { starts };
+    }
+    if !matches!(name, "grep" | "egrep" | "fgrep" | "rg") {
+        return Vec::new();
+    }
+    let (mut recursive, mut text, mut u) = (name == "rg", false, 0);
+    let vals = value_options(name);
+    let skip = not_names(name, args);
+    let mut roots = Vec::new();
+    let mut options_done = false;
+    let mut i = 0;
+    while i < args.len() {
+        let t = args[i].text.as_str();
+        if skip.contains(&i) {
+        } else if !options_done && t == "--" {
+            options_done = true;
+        } else if options_done || !t.starts_with('-') || t.len() < 2 {
+            roots.push(t.to_string());
+        } else if t.starts_with("--") {
+            match t {
+                "--recursive" | "--dereference-recursive" | "--directories=recurse" => recursive = true,
+                "--text" | "--binary-files=text" | "--binary" => text = true,
+                "--binary-files" => {
+                    text |= args.get(i + 1).is_some_and(|v| v.text == "text");
+                    i += 1;
+                }
+                _ if vals.contains(&t) => i += 1,
+                _ => {}
+            }
+        } else if vals.contains(&t) {
+            recursive |= t == "-d" && args.get(i + 1).is_some_and(|v| v.text == "recurse");
+            i += 1;
+        } else {
+            let cluster = &t[1..];
+            recursive |= name != "rg" && cluster.contains(['r', 'R']);
+            text |= cluster.contains('a');
+            u += cluster.matches('u').count();
+        }
+        i += 1;
+    }
+    if !(recursive && (text || u >= 3)) {
+        return Vec::new();
+    }
+    if roots.is_empty() { vec![".".into()] } else { roots }
+}
+
+/// Whether a folder holds a document anywhere under it, by name; a folder too big to look through
+/// in time counts as holding one. Links aren't followed.
+fn holds_documents(dir: &Path) -> bool {
+    let end = Instant::now() + WALK_TIME;
+    let mut stack = vec![dir.to_path_buf()];
+    let mut seen = 0;
+    while let Some(d) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&d) else { continue };
+        for e in entries.flatten() {
+            seen += 1;
+            if seen > MAX_WALK || Instant::now() > end {
+                return true;
+            }
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_dir() {
+                stack.push(e.path());
+            } else if ft.is_file() && kind_of(&e.file_name().to_string_lossy()).is_some() {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod documents_tests;
 
 #[cfg(test)]
 mod tests {

@@ -1611,4 +1611,38 @@ mod tests {
         let _ = std::fs::remove_dir_all(&elsewhere);
         done(&app, &dir);
     }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_command_reading_a_document_from_the_phone_follows_read_files_rules() {
+        let (app, mock, dir) = paired("doccmd").await;
+        let elsewhere = std::env::temp_dir().join(format!("dunebot-phone-doccmd-{}", crate::app::new_id()));
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        let pdf = elsewhere.join("lease.pdf");
+        std::fs::write(&pdf, include_bytes!("../../scripts/fixtures/documents/plain.pdf")).unwrap();
+        app.phone.set_switch(&app, "actions", true).unwrap();
+        app.set_mode("run-command", "always").unwrap();
+        app.set_mode("documents-read", "always").unwrap();
+        // "Read my files from my phone" off: refused before the command's card, even on Always.
+        let got = ask(&app, &mock, &format!("run cat \"{}\"", pdf.display())).await;
+        assert!(got.iter().any(|t| t.contains("doesn't read files")) && !got.iter().any(|t| t.contains("Run a command") || t.contains("Pune")), "{got:?}");
+        // On: the documents' card first, every time, and only the computer can say yes.
+        app.phone.set_switch(&app, "files", true).unwrap();
+        mock.message(ME, ME, "private", Some(&format!("run cat \"{}\"", pdf.display())));
+        until("the card on the phone", 10, || mock.texts_to(ME).iter().any(|t| t.contains("Read PDFs and Word files"))).await;
+        let card = mock.sent().into_iter().rev().find(|(m, b)| m == "sendMessage" && b["text"].as_str().is_some_and(|t| t.contains("Read PDFs and Word files"))).unwrap().1;
+        let text = card["text"].as_str().unwrap();
+        assert!(card.get("reply_markup").is_none() && text.ends_with("This needs your OK at the computer.") && text.contains("lease.pdf") && !text.contains("Pune"), "{card}");
+        let t = setting(&app, THREAD).unwrap();
+        let pending = app.db(|d| d.messages(&t)).unwrap().into_iter().rev().find(|m| m.role == "approval").unwrap();
+        assert_eq!(pending.meta["action"], "documents-read");
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        app.respond(pending.meta["approvalId"].as_str().unwrap(), "deny").unwrap();
+        until("the turn to end", 20, || !app.busy.lock().unwrap().contains(&t)).await;
+        let ledger = app.db(|d| d.ledger_list(30)).unwrap();
+        assert!(ledger.iter().any(|r| r.action == "documents-read" && r.decision == "blocked (from your phone)"), "{ledger:?}");
+        assert!(ledger.iter().any(|r| r.action == "documents-read" && r.decision == "declined" && r.detail.contains("asked because it came from your phone")), "{ledger:?}");
+        assert!(!ledger.iter().any(|r| r.action == "run-command"), "the command never got as far as its own card: {ledger:?}");
+        let _ = std::fs::remove_dir_all(&elsewhere);
+        done(&app, &dir);
+    }
 }

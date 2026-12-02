@@ -551,6 +551,11 @@ impl App {
         Ok(())
     }
 
+    /// Whether `action` was allowed "for this chat" in this chat.
+    pub fn granted(&self, thread_id: &str, action: Action) -> bool {
+        self.grants.lock().unwrap().contains(&(thread_id.to_string(), action))
+    }
+
     pub fn ledger(&self, thread_id: &str, action: Action, target: &str, decision: &str, detail: &str) {
         let _ = self.db(|d| d.ledger_add(Some(thread_id), action.key(), target, decision, detail));
     }
