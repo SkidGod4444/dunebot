@@ -58,7 +58,7 @@ jobs:
           "$PY" -I scripts/core_smoke.py core/target/debug/dunebot-core "$(mktemp -d)"
           "$PY" -I scripts/core_location_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           "$PY" -I scripts/core_point_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-      - name: Apple Notes, Mail, Messages, Calendar, Reminders and Shortcuts through the core (stand-ins for osascript, the app and shortcuts; made-up notes, mail, texts, events and shortcuts)
+      - name: Apple Notes, Mail, Messages, Calendar, Reminders, Shortcuts and the browser tab through the core (stand-ins for osascript, the app and shortcuts; made-up notes, mail, texts, events, shortcuts and tabs)
         # The stand-in is a script with #!, which Windows can't start as a program; both are macOS's.
         if: runner.os != 'Windows'
         run: |
@@ -67,6 +67,7 @@ jobs:
           python3 -I scripts/core_calendar_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           python3 -I scripts/core_messages_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           python3 -I scripts/core_shortcuts_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+          python3 -I scripts/core_browser_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
       - name: Pages
         run: bunx tsc --noEmit -p . && bunx vite build
       - name: New versions and the Dock icon (stand-ins; no request, no windows)

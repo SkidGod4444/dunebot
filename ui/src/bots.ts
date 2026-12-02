@@ -71,6 +71,7 @@ export const MAY: [string, string][] = [
         ["reminders-read", "Read Reminders"],
         ["shortcuts-read", "See Shortcuts"],
         ["shortcuts-run", "Run Shortcuts"],
+        ["browser-read", "Read browser tab"],
       ] as [string, string][])
     : []),
 ];

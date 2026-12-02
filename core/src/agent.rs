@@ -625,8 +625,8 @@ async fn echo_turn(app: &Arc<App>, thread: &Thread, text: &str, turn: &mut Turn)
             Some(("draft_mail", json!({ "to": to, "subject": p.next().unwrap_or(""), "body": p.next().unwrap_or("").replace("\\n", "\n") })))
         }
         // Calendar, Reminders and Shortcuts (macapps/), the arguments as JSON: `evts {…}`, `newevt {…}`,
-        // `rems {…}`, `newrem {…}`, `shs {…}`, `runsh {…}` (none of these words names the app).
-        "evts" | "newevt" | "rems" | "newrem" | "shs" | "runsh" => {
+        // `rems {…}`, `newrem {…}`, `shs {…}`, `runsh {…}`, `ftab {…}` (none of these words names the app).
+        "evts" | "newevt" | "rems" | "newrem" | "shs" | "runsh" | "ftab" => {
             let args: Value = serde_json::from_str(if rest.is_empty() { "{}" } else { rest }).unwrap_or_else(|_| json!({}));
             let tool = match head.to_lowercase().as_str() {
                 "evts" => "apple_calendar_events",
@@ -634,6 +634,7 @@ async fn echo_turn(app: &Arc<App>, thread: &Thread, text: &str, turn: &mut Turn)
                 "rems" => "list_reminders",
                 "shs" => "list_shortcuts",
                 "runsh" => "run_shortcut",
+                "ftab" => "read_browser_tab",
                 _ => "create_reminder",
             };
             Some((tool, args))

@@ -110,6 +110,11 @@ export function Permissions() {
               One shortcut, when your message says "shortcut" or has every word of its name ("turn on the lights" → "Lights On"), after you allow it on a card, every time: a shortcut does whatever it was built to do, and Dune Bot can't see inside it. So there's no "Always", and a schedule can't run one while you're away. Clicks and commands can still open Shortcuts.
             </p>
           )}
+          {r.action === "browser-read" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">
+              The address and title of the front tab in Safari, Chrome or Brave, only when you point at it in a chat ("summarise this page", "what's this site?", "in Safari"). Never the page itself, never an incognito window in Chrome or Brave, and never a browser that isn't open. Safari doesn't say whether a window is private, so a private Safari window's address and title can be read. Never for a schedule or another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Dune Bot control each browser.
+            </p>
+          )}
           {r.action === "mail-draft" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">Drafts only, shown whole on a card first, then left in Mail's Drafts for you to send. Dune Bot never sends, deletes or moves mail.</p>
           )}
