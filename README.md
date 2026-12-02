@@ -160,6 +160,9 @@ voice local even with keys saved.
 
 ## Safety
 
+- **Beta:** a row marked "Beta" in Permissions (or Settings) is new, and so far tried only on test
+  machines (CI's Windows, macOS and Linux), not on a real computer. The mark comes off once it has
+  been (`Action::BETA` in `core/src/policy.rs`; `ui/src/Beta.tsx`).
 - **Auto / Ask / Always / Never** per action, set in Permissions. **Auto** (commands only) runs a
   command without asking unless something in it is risky (`core/src/lookonly.rs`, parsed, never a
   guess): deleting, moving or saving files, admin, shells and interpreters, other apps, the screen,
@@ -237,6 +240,20 @@ voice local even with keys saved.
   on), never an incognito window in Chrome or Brave, never a browser that isn't open. Safari
   doesn't say whether a window is private, so a private Safari window's address and title can be
   read. An address can hold a sign-in token, so it goes only to the agent: never the activity log.
+- **Your clipboard** (Beta: tried only on test machines so far. Every system: `read_clipboard` and
+  `write_clipboard`, `core/src/tools/clipboard.rs`; the app reads it, `electron/clipboard.mjs`).
+  The text you copied, only once your message names it ("summarise what I copied", "my
+  clipboard"; a bare "copy" doesn't count), and text put on it only once you asked to copy ("copy
+  that"), so a web page can't plant a command there. Never in a schedule's or another bot's chat;
+  from your phone, reading needs Phone's reading switch and copying its actions switch. What a
+  password manager marked hidden (macOS's `org.nspasteboard.ConcealedType` and `TransientType`,
+  Windows' monitor and clipboard-history marks, KDE's `x-kde-passwordManagerHint`) is never read,
+  and if the marks can't be checked nothing is read. A picture or files: only their kind and size.
+  Text is cut at 20,000 characters (saying so) and fenced as data; the activity log and the logs
+  get its length only. On Ask, the card shows the whole text to be copied. The app reads it, so if
+  macOS asks whether to allow pasting from other apps, it names Dunebot. On Wayland the desktop
+  shows the clipboard only to the app in front: with no Dune Bot window there, the agent is told
+  what it reads may be older, and a copy may not take.
 - **Finding where you are** (`find_location`) asks the system: macOS Location Services, Windows'
   location service, and on Linux the desktop's Location portal (GeoClue; on GNOME, Settings ›
   Privacy › Location Services must be on). Without GPS the place comes from the Wi-Fi networks
@@ -425,6 +442,10 @@ python3 -I scripts/core_browser_turn.py core/target/debug/dunebot-core "$(mktemp
                                       # Shortcuts with a stand-in shortcuts command (macOS, Linux)
 node scripts/check_shortcuts.mjs [Dunebot.app]  # one real run of your own "Dune Bot test" shortcut (macOS)
 node scripts/check_calendar.mjs [Dunebot.app]   # a real read through a built app (macOS): counts only
+python3 -I scripts/core_clipboard_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+                                      # the clipboard, the script playing the app with made-up clipboards (any system)
+node scripts/check_clipboard.mjs      # the app's side on a fake clipboard: each system's hidden marks, images, files
+node scripts/check_clipboard_live.mjs # CI only (it refuses anywhere else): the machine's real clipboard
 ```
 
 Replies (no window, then in hidden windows with the test agent echoing attacks back):
@@ -472,7 +493,9 @@ uses the real mouse and keyboard on a test window of its own (`scripts/check_inp
 clicks, a double and a right click, typing, Ctrl+A, Backspace, scrolling, a drag); the Mac runner
 can't, since macOS needs a person to switch on Accessibility. The agent's file gate is tested for other
 letter cases of Dune Bot's folder (macOS and Windows disks ignore case) and, on Windows, for
-`\`-style paths.
+`\`-style paths. On all three (Linux under X11) it uses the machine's own clipboard through the core
+and the app (`scripts/check_clipboard_live.mjs`, which refuses to run anywhere but CI): made-up text,
+a copy read back by another app, and a made-up password with each of that system's hidden marks.
 
 ### Same on every system
 

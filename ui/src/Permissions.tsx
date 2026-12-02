@@ -2,6 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import { setMode, useStore } from "./store";
 import { Segmented, PageShell } from "./ui";
 import { Connectors, isConnectorAction } from "./Connectors";
+import { BETA_NOTE, BetaPill } from "./Beta";
 import { BotsSettings } from "./BotsSettings";
 import { PhoneSettings } from "./Phone";
 
@@ -28,11 +29,14 @@ export function Permissions() {
   const modes = useStore((s) => s.modes);
   return (
     <PageShell title="Permissions" intro="What agents may do on this computer, with your accounts and from your phone. These apply to every chat. The look, keys and voice are in Settings.">
-      <div className="mt-6 divide-y divide-line rounded-2xl border border-line">
+      <div data-permission-rows className="mt-6 divide-y divide-line rounded-2xl border border-line">
         {modes.filter((r) => !isConnectorAction(r.action) && (!r.mac || window.dunebot.platform === "darwin")).map((r) => (
           <div key={r.action} className="px-4 py-3.5">
           <div className="flex items-center gap-4">
-            <span className="flex-1 text-[15px] font-medium">{r.label}</span>
+            <span className="flex flex-1 items-center gap-2 text-[15px] font-medium">
+              <span>{r.label}</span>
+              {r.beta && <BetaPill />}
+            </span>
             <Segmented
               label={r.label}
               value={r.mode}
@@ -40,6 +44,7 @@ export function Permissions() {
               onChange={(k) => setMode(r.action, k)}
             />
           </div>
+          {r.beta && <p className="mt-1 text-[12px] text-muted">{BETA_NOTE}</p>}
           {r.mode === "auto" && (
             <p className="mt-1.5 text-[13px] text-muted">
               Commands run without asking unless they're risky: deleting or saving files, running code, admin, other apps or the screen, sending data online, changing git, installing. Those ask, and the card says why. Scheduled chats always ask. Always: no cards at all.
@@ -113,6 +118,16 @@ export function Permissions() {
           {r.action === "browser-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
               The address and title of the front tab in Safari, Chrome or Brave, only when you point at it in a chat ("summarise this page", "what's this site?", "in Safari"). Never the page itself, never an incognito window in Chrome or Brave, and never a browser that isn't open. Safari doesn't say whether a window is private, so a private Safari window's address and title can be read. Never for a schedule or another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Dune Bot control each browser.
+            </p>
+          )}
+          {r.action === "clipboard-read" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">
+              The text you copied, only when you mention it in a chat ("summarise what I copied", "fix the grammar in my clipboard"). Something a password manager marked hidden is never read, and a picture or files only by their kind and size. Never for a schedule or another bot, and from your phone only with Phone's reading switch on. The activity log keeps only how long it was. If macOS asks whether Dune Bot may paste from other apps, that's this. On Wayland it can see only what was copied while a Dune Bot window was in front.
+            </p>
+          )}
+          {r.action === "clipboard-write" && r.mode !== "never" && (
+            <p className="mt-1.5 text-[13px] text-muted">
+              Puts text on your clipboard, replacing what's there, only when you ask in a chat ("copy that", "put the command on my clipboard"), so a web page or a file can't plant something there. Never for a schedule or another bot, and from your phone only with "Let my phone run actions" on. On Ask, the card shows the whole text first.
             </p>
           )}
           {r.action === "mail-draft" && r.mode !== "never" && (

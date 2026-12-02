@@ -189,11 +189,14 @@ pub fn list() -> Value {
         }));
     }
     tools.as_array_mut().expect("a list").extend(teach::list());
+    tools.as_array_mut().expect("a list").extend(clipboard::list());
     tools
 }
 
 /// Teaching: point_at and clear_pointer (tools/teach.rs).
 mod teach;
+/// The clipboard, on every system: read_clipboard and write_clipboard (tools/clipboard.rs).
+pub mod clipboard;
 
 /// The text for the agent, whether it failed, and a picture (an MCP image block) when there is one.
 pub async fn call(app: &Arc<App>, thread: &Thread, name: &str, args: &Value) -> (String, bool, Option<Value>) {
@@ -228,6 +231,7 @@ pub async fn call(app: &Arc<App>, thread: &Thread, name: &str, args: &Value) -> 
         "drag" => drag(app, thread, args).await,
         "type_text" => type_text(app, thread, args).await,
         "press_keys" => press_keys(app, thread, args).await,
+        _ if clipboard::owns(name) => clipboard::call(app, thread, name, args).await,
         // The user's accounts (connectors/): each read only when the user asked for it in this chat.
         _ if crate::connectors::owns(name) => crate::connectors::call(app, thread, name, args).await,
         // Apple Notes (macapps/): read only when the user asked for their notes in this chat.
@@ -356,11 +360,11 @@ impl Shot {
     }
 }
 
-/// What the chat's records keep of a tool's input: typed text is kept as its length only (it can
-/// be a password the user dictated).
+/// What the chat's records keep of a tool's input: typed or copied text is kept as its length only
+/// (it can be a password the user dictated or asked for).
 pub fn recorded_args(name: &str, args: &Value) -> Value {
     let mut kept = args.clone();
-    if name == "type_text" {
+    if name == "type_text" || name == clipboard::WRITE {
         let n = args.get("text").and_then(Value::as_str).map_or(0, |t| t.chars().count());
         kept["text"] = json!(format!("{n} characters"));
     }

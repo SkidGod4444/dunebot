@@ -109,6 +109,8 @@ pub struct App {
     pub shots: Mutex<HashMap<String, crate::tools::Shot>>,
     /// The user's connected accounts (connectors/).
     pub connectors: crate::connectors::Connectors,
+    /// Clipboard requests the app is answering (tools/clipboard.rs).
+    clipboards: Mutex<HashMap<String, oneshot::Sender<Value>>>,
 }
 
 pub fn new_id() -> String {
@@ -151,6 +153,7 @@ impl App {
             inputs: Mutex::new(HashMap::new()),
             shots: Mutex::new(HashMap::new()),
             connectors: Default::default(),
+            clipboards: Mutex::new(HashMap::new()),
         }
     }
 
@@ -212,6 +215,31 @@ impl App {
     pub fn calendar_result(&self, p: &Value) -> anyhow::Result<Value> {
         let id = p.get("requestId").and_then(Value::as_str).unwrap_or("");
         let tx = self.calendars.lock().unwrap().remove(id).ok_or_else(|| anyhow!("no such calendar request"))?;
+        let _ = tx.send(p.clone());
+        Ok(json!({ "ok": true }))
+    }
+
+    /// Asks the app to read or write the clipboard (tools/clipboard.rs; Electron's clipboard, on every
+    /// system). `req` has `op`: "read" or "write" (with `text`). macOS may first ask the user whether
+    /// Dunebot may paste from other apps, so this waits a while.
+    pub async fn clipboard(&self, mut req: Value) -> Result<Value, String> {
+        let id = new_id();
+        let (tx, rx) = oneshot::channel();
+        self.clipboards.lock().unwrap().insert(id.clone(), tx);
+        req["requestId"] = json!(id);
+        self.out.event("clipboard.request", req);
+        let answer = tokio::time::timeout(std::time::Duration::from_secs(60), rx).await;
+        self.clipboards.lock().unwrap().remove(&id);
+        match answer {
+            Ok(Ok(v)) => Ok(v),
+            _ => Err("The app didn't answer for the clipboard in 60 s. If the system is asking the user whether Dune Bot may use the clipboard, ask them to allow it, then try again.".into()),
+        }
+    }
+
+    /// The app's answer to `clipboard.request`. Single use; an unknown id is refused.
+    pub fn clipboard_result(&self, p: &Value) -> anyhow::Result<Value> {
+        let id = p.get("requestId").and_then(Value::as_str).unwrap_or("");
+        let tx = self.clipboards.lock().unwrap().remove(id).ok_or_else(|| anyhow!("no such clipboard request"))?;
         let _ = tx.send(p.clone());
         Ok(json!({ "ok": true }))
     }
@@ -428,7 +456,7 @@ impl App {
                 } else {
                     &["ask", "always", "never"]
                 };
-                json!({ "action": a.key(), "label": a.label(), "mode": self.mode(*a).key(), "choices": choices, "mac": a.mac_only() })
+                json!({ "action": a.key(), "label": a.label(), "mode": self.mode(*a).key(), "choices": choices, "mac": a.mac_only(), "beta": a.beta() })
             })
             .collect();
         let mut prefs = serde_json::Map::new();
@@ -505,6 +533,12 @@ impl App {
         self.gate_with(thread_id, action, target, detail, None).await
     }
 
+    /// `gate`, where a card shows `shown` but the activity log keeps only `detail` (text to copy
+    /// can be a password: the log keeps its length).
+    pub async fn gate_shown(&self, thread_id: &str, action: Action, target: &str, detail: &str, shown: &str) -> Result<(), String> {
+        self.gate_inner(thread_id, action, target, detail, None, Some(shown)).await
+    }
+
     /// `look`: for a command, whether it's free of anything risky (decides Auto).
     pub async fn gate_with(
         &self,
@@ -514,6 +548,19 @@ impl App {
         detail: &str,
         look: Option<Result<(), crate::lookonly::Asked>>,
     ) -> Result<(), String> {
+        self.gate_inner(thread_id, action, target, detail, look, None).await
+    }
+
+    async fn gate_inner(
+        &self,
+        thread_id: &str,
+        action: Action,
+        target: &str,
+        detail: &str,
+        look: Option<Result<(), crate::lookonly::Asked>>,
+        shown: Option<&str>,
+    ) -> Result<(), String> {
+        let shown = shown.unwrap_or(detail);
         let mut why: Option<String> = None;
         // A turn from the user's paired phone (telegram.rs), or a teammate's working for one (team.rs),
         // is a remote way in. Reading files, looking inside folders, searching past chats and finding
@@ -575,7 +622,7 @@ impl App {
                 if !from_phone && self.grants.lock().unwrap().contains(&(thread_id.to_string(), action)) {
                     "allowed (this chat)"
                 } else {
-                    match self.ask(thread_id, action, target, detail, why.as_deref()).await {
+                    match self.ask(thread_id, action, target, shown, why.as_deref()).await {
                         Some(Decision::Once) => "approved once",
                         Some(Decision::Chat) if from_phone || action.once_only() => "approved once",
                         Some(Decision::Chat) => {
@@ -598,13 +645,11 @@ impl App {
         Ok(())
     }
 
-    async fn ask(&self, thread_id: &str, action: Action, target: &str, detail: &str, why: Option<&str>) -> Option<Decision> {
+    /// `shown`: what the card shows (the detail without the gate's reason); `why` (Auto, the phone)
+    /// says why this one asks.
+    async fn ask(&self, thread_id: &str, action: Action, target: &str, shown: &str, why: Option<&str>) -> Option<Decision> {
         let id = new_id();
         let (tx, rx) = oneshot::channel();
-        // The card shows where it runs; `why` (Auto) says why this one asks.
-        // Only the reason the gate added comes off: the words "; asked because" inside a command or a
-        // note stay on the card, so nothing after them can hide from the user.
-        let shown = why.and_then(|w| detail.strip_suffix(&format!("; asked because {w}"))).unwrap_or(detail);
         let meta = json!({
             "approvalId": id, "action": action.key(), "label": action.label(),
             "target": target, "detail": shown, "why": why, "status": "pending", "onceOnly": action.once_only(),
