@@ -259,6 +259,7 @@ const ASK: Record<string, string> = {
   "notion-write": "create or change this in Notion",
   "calendar-write": "add or change this calendar event",
   "x-post": "post this on X",
+  "shortcuts-run": "run this shortcut",
 };
 
 const ALL_IN_CHAT: Record<string, string> = {
@@ -308,10 +309,10 @@ function useOnScreenSince() {
 }
 
 export function ApprovalCard({ m, agent, bar }: { m: Message; agent: string; bar?: boolean }) {
-  const { approvalId, action, target, detail, status, why, label: coreLabel } = m.meta;
-  // A detail of more than one line (a new note, a Mail draft), or a long one (a Slack message, an X
-  // post), goes in the box under what's asked, whole, so Allow waits until it's all been seen, as
-  // for a long command. A folder ("in ~/…") stays on its own line.
+  const { approvalId, action, target, detail, status, why, label: coreLabel, onceOnly } = m.meta;
+  // A detail of more than one line (a new note, a Mail draft, a shortcut's input), or a long one (a
+  // Slack message, an X post), goes in the box under what's asked, whole, so Allow waits until it's
+  // all been seen, as for a long command. A folder ("in ~/…") stays on its own line.
   const long = typeof detail === "string" && (detail.includes("\n") || (detail.length > 100 && !/^in (\/|~|[A-Za-z]:\\)/.test(detail)));
   const boxed = long ? `${target}\n\n${detail}` : target;
   const readLongEnough = useOnScreenSince();
@@ -399,7 +400,8 @@ export function ApprovalCard({ m, agent, bar }: { m: Message; agent: string; bar
         <button onClick={() => allow("once")} className="h-9 rounded-full bg-ink px-4 text-[14px] font-semibold text-white hover:bg-black">
           Allow once
         </button>
-        {!bar && (
+        {/* Some actions ask every time (the core refuses a "for this chat" for them anyway). */}
+        {!bar && !onceOnly && (
           <button onClick={() => allow("chat")} className="h-9 rounded-full border border-line bg-white px-4 text-[14px] font-medium hover:border-muted/50">
             {ALL_IN_CHAT[action] ?? "Allow for this chat"}
           </button>

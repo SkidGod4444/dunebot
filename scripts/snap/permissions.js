@@ -21,5 +21,7 @@
     calendarWrite: rows.includes("Add events to Apple Calendar"),
     remindersRead: rows.includes("Read your Reminders"),
     remindersWrite: rows.includes("Add reminders"),
+    shortcutsRead: rows.includes("See your Shortcuts"),
+    shortcutsRun: rows.includes("Run your Shortcuts"),
   };
 })();

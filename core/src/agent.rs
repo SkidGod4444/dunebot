@@ -624,14 +624,16 @@ async fn echo_turn(app: &Arc<App>, thread: &Thread, text: &str, turn: &mut Turn)
             let to: Vec<&str> = p.next().unwrap_or("").split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
             Some(("draft_mail", json!({ "to": to, "subject": p.next().unwrap_or(""), "body": p.next().unwrap_or("").replace("\\n", "\n") })))
         }
-        // Calendar and Reminders (macapps/calendar.rs), the arguments as JSON: `evts {…}`, `newevt {…}`,
-        // `rems {…}`, `newrem {…}` (none of these words names the app).
-        "evts" | "newevt" | "rems" | "newrem" => {
+        // Calendar, Reminders and Shortcuts (macapps/), the arguments as JSON: `evts {…}`, `newevt {…}`,
+        // `rems {…}`, `newrem {…}`, `shs {…}`, `runsh {…}` (none of these words names the app).
+        "evts" | "newevt" | "rems" | "newrem" | "shs" | "runsh" => {
             let args: Value = serde_json::from_str(if rest.is_empty() { "{}" } else { rest }).unwrap_or_else(|_| json!({}));
             let tool = match head.to_lowercase().as_str() {
                 "evts" => "apple_calendar_events",
                 "newevt" => "apple_calendar_add_event",
                 "rems" => "list_reminders",
+                "shs" => "list_shortcuts",
+                "runsh" => "run_shortcut",
                 _ => "create_reminder",
             };
             Some((tool, args))

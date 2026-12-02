@@ -44,10 +44,14 @@ pub enum Action {
     RemindersRead,
     /// Adding a reminder. Never changing, completing or deleting one.
     RemindersWrite,
+    /// Seeing the names of the user's Apple Shortcuts (macapps/shortcuts.rs).
+    ShortcutsRead,
+    /// Running one of them. Asks every time (`once_only`): Dune Bot can't see what a shortcut does.
+    ShortcutsRun,
 }
 
 impl Action {
-    pub const ALL: [Action; 24] = [
+    pub const ALL: [Action; 26] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -72,6 +76,8 @@ impl Action {
         Action::AppleCalendarWrite,
         Action::RemindersRead,
         Action::RemindersWrite,
+        Action::ShortcutsRead,
+        Action::ShortcutsRun,
     ];
 
     pub fn key(self) -> &'static str {
@@ -100,6 +106,8 @@ impl Action {
             Action::AppleCalendarWrite => "apple-calendar-write",
             Action::RemindersRead => "reminders-read",
             Action::RemindersWrite => "reminders-write",
+            Action::ShortcutsRead => "shortcuts-read",
+            Action::ShortcutsRun => "shortcuts-run",
         }
     }
 
@@ -129,6 +137,8 @@ impl Action {
             Action::AppleCalendarWrite => "Add events to Apple Calendar",
             Action::RemindersRead => "Read your Reminders",
             Action::RemindersWrite => "Add reminders",
+            Action::ShortcutsRead => "See your Shortcuts",
+            Action::ShortcutsRun => "Run your Shortcuts",
         }
     }
 
@@ -151,7 +161,9 @@ impl Action {
             // Anything sent or changed in an account asks first (connectors/).
             Action::SlackWrite | Action::GmailWrite | Action::NotionWrite | Action::CalendarWrite | Action::XPost => Mode::Ask,
             // Notes are read like an account: only when the user names them in the chat (asked.rs).
-            Action::NotesRead | Action::MailRead | Action::AppleCalendarRead | Action::RemindersRead => Mode::Always,
+            Action::NotesRead | Action::MailRead | Action::AppleCalendarRead | Action::RemindersRead | Action::ShortcutsRead => Mode::Always,
+            // Every run asks (once_only): the user's choice, 2026-12-01.
+            Action::ShortcutsRun => Mode::Ask,
             Action::NotesWrite | Action::MailDraft | Action::AppleCalendarWrite | Action::RemindersWrite => Mode::Ask,
             // The user chose opt-in (2026-11-30, "users may decide to enable or disable"): texts hold
             // one-time codes and bank alerts, and reading them needs Full Disk Access.
@@ -189,12 +201,21 @@ impl Action {
                 | Action::AppleCalendarWrite
                 | Action::RemindersRead
                 | Action::RemindersWrite
+                | Action::ShortcutsRead
+                | Action::ShortcutsRun
         )
     }
 
-    /// What a new bot starts without: changes in the user's accounts, and their Messages.
+    /// What a new bot starts without: changes in the user's accounts, their Messages, and running
+    /// their Shortcuts (which may do either).
     pub fn new_bots_lack(self) -> bool {
-        self.is_account_change() || self == Action::MessagesRead
+        self.is_account_change() || matches!(self, Action::MessagesRead | Action::ShortcutsRun)
+    }
+
+    /// Asks every time: no "Always" in Permissions and no "for this chat" on the card (the user's
+    /// choice for Shortcuts, 2026-12-01: Dune Bot can't see what one does).
+    pub fn once_only(self) -> bool {
+        self == Action::ShortcutsRun
     }
 
     /// Whether this system has the tools that use it (a bot's instructions name only those).
@@ -305,6 +326,9 @@ const PROTECTED_UNDER_HOME: &[&str] = &[
     "library/reminders",
     "library/group containers/group.com.apple.calendar",
     "library/group containers/group.com.apple.reminders",
+    // Shortcuts' own store: what each shortcut does, and what it was given.
+    "library/shortcuts",
+    "library/group containers/group.com.apple.shortcuts",
     // iPhone and iPad backups (their messages, photos and more).
     "library/application support/mobilesync",
     "library/application support/com.apple.tcc",
