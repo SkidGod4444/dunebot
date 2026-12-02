@@ -259,7 +259,8 @@ voice local even with keys saved.
   highlighted text", or "explain this" from the bar or by voice ("this" typed in a chat window, or
   "this page", doesn't count). It reads the focused field's selection and the app's name, never
   the window's title or anything else: macOS through Accessibility (the switch clicks use), Windows
-  through UI Automation, Linux through AT-SPI, else the PRIMARY selection (the text last
+  through UI Automation (or, for a classic text box UI Automation can't read, such as a WinForms
+  app's, the box's own selection), Linux through AT-SPI, else the PRIMARY selection (the text last
   highlighted anywhere). Nothing is copied: no ⌘C or Ctrl+C, so the clipboard stays as it was; an
   app that doesn't share its selection is said plainly. Never a password field, and nothing when
   the system can't say whether the field is one; a password's dots in PRIMARY are refused too.
@@ -473,6 +474,7 @@ python3 -I scripts/core_browser_turn.py core/target/debug/dunebot-core "$(mktemp
                                       # Shortcuts with a stand-in shortcuts command (macOS, Linux)
 python3 -I scripts/core_selection_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # the selected text, the script playing the app (any system)
+node scripts/check_selection.mjs      # the app's side of it, a fake addon and clipboard (any system)
 node scripts/check_shortcuts.mjs [Dunebot.app]  # one real run of your own "Dune Bot test" shortcut (macOS)
 node scripts/check_calendar.mjs [Dunebot.app]   # a real read through a built app (macOS): counts only
 python3 -I scripts/core_clipboard_turn.py core/target/debug/dunebot-core "$(mktemp -d)"

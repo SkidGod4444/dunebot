@@ -7,7 +7,9 @@
 //!   it too), so macOS asks nothing new. The front app's focused element and its `AXSelectedText`,
 //!   or a web page's selected text marker range. When Dune Bot's own window is in front, the app
 //!   right behind it (the user asked from Dune Bot's chats about what they selected there).
-//! - Windows: UI Automation. The focused element's TextPattern selection (or a parent's).
+//! - Windows: UI Automation. The focused element's TextPattern selection (or a parent's). A classic
+//!   Edit control that UI Automation shows without one (a WinForms text box answers through MSAA) is
+//!   read with EM_GETSEL and WM_GETTEXT instead: still no keys, never a password box.
 //! - Linux: AT-SPI, where the desktop's accessibility bus answers: the focused field's selection,
 //!   and whether it's a password field. Otherwise the app reads the PRIMARY selection itself
 //!   (electron/main.mjs).
@@ -78,6 +80,27 @@ pub fn atspi_field(role: Option<u32>) -> Field {
         Some(_) => Field::Plain,
         None => Field::Unknown,
     }
+}
+
+/// Windows: a classic Edit control's class ("Edit", or WinForms' "WindowsForms10.EDIT.app.0…"), whose
+/// selection EM_GETSEL and WM_GETTEXT can read. Not RichEdit: its offsets don't count line breaks as
+/// its text does.
+#[allow(dead_code)]
+pub fn edit_class(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    n == "edit" || (n.starts_with("windowsforms") && n.split('.').any(|p| p == "edit"))
+}
+
+/// Windows: an Edit control's selected part, from its text (UTF-16) and EM_GETSEL's offsets, up to
+/// `max` characters, and the part's whole length in characters. None when the offsets don't fit.
+#[allow(dead_code)]
+pub fn edit_part(text: &[u16], start: usize, end: usize, max: usize) -> Option<(String, usize)> {
+    if start > end || end > text.len() {
+        return None;
+    }
+    let part = String::from_utf16_lossy(&text[start..end]);
+    let n = part.chars().count();
+    Some((if n > max { part.chars().take(max).collect() } else { part }, n))
 }
 
 /// A name as the user knows it: one line, short.
@@ -332,7 +355,7 @@ pub mod mac {
 
 #[cfg(target_os = "windows")]
 pub mod win {
-    use super::{Value, json, ok, tidy, win_field};
+    use super::{Value, edit_class, edit_part, json, ok, tidy, win_field};
     use windows::Win32::Foundation::{CloseHandle, HWND};
     use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
     use windows::Win32::System::Threading::{OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
@@ -343,6 +366,90 @@ pub mod win {
     unsafe extern "system" {
         fn GetForegroundWindow() -> HWND;
         fn GetWindowThreadProcessId(w: HWND, pid: *mut u32) -> u32;
+        fn GetGUIThreadInfo(thread: u32, info: *mut GuiThreadInfo) -> i32;
+        fn GetClassNameW(w: HWND, buf: *mut u16, max: i32) -> i32;
+        #[cfg(target_pointer_width = "64")]
+        fn GetWindowLongPtrW(w: HWND, index: i32) -> isize;
+        #[cfg(target_pointer_width = "32")]
+        #[link_name = "GetWindowLongW"]
+        fn GetWindowLongPtrW(w: HWND, index: i32) -> isize;
+        fn SendMessageTimeoutW(w: HWND, msg: u32, wparam: usize, lparam: isize, flags: u32, timeout: u32, result: *mut usize) -> isize;
+    }
+
+    #[repr(C)]
+    struct GuiThreadInfo {
+        size: u32,
+        flags: u32,
+        active: HWND,
+        focus: HWND,
+        capture: HWND,
+        menu_owner: HWND,
+        move_size: HWND,
+        caret: HWND,
+        caret_rect: [i32; 4],
+    }
+    const GWL_STYLE: i32 = -16;
+    const ES_PASSWORD: isize = 0x20;
+    const EM_GETSEL: u32 = 0x00B0;
+    const WM_GETTEXT: u32 = 0x000D;
+    const WM_GETTEXTLENGTH: u32 = 0x000E;
+    const SMTO_BLOCK_ABORTIFHUNG: u32 = 0x0001 | 0x0002;
+
+    /// The classic Edit control with the keyboard in `pid`'s window, read without UI Automation:
+    /// EM_GETSEL's offsets and WM_GETTEXT (both marshalled by Windows between processes; only the
+    /// selected part leaves this function). None when the focus isn't such a control.
+    unsafe fn edit_control(pid: i32, name: &str, max: usize) -> Option<Value> {
+        unsafe {
+            let thread = GetWindowThreadProcessId(GetForegroundWindow(), std::ptr::null_mut());
+            let mut info: GuiThreadInfo = std::mem::zeroed();
+            info.size = std::mem::size_of::<GuiThreadInfo>() as u32;
+            if thread == 0 || GetGUIThreadInfo(thread, &mut info) == 0 || info.focus.0.is_null() {
+                return None;
+            }
+            let w = info.focus;
+            let mut owner = 0u32;
+            GetWindowThreadProcessId(w, &mut owner);
+            if owner as i32 != pid {
+                return None;
+            }
+            let mut class = [0u16; 256];
+            let n = GetClassNameW(w, class.as_mut_ptr(), class.len() as i32);
+            if n <= 0 || !edit_class(&String::from_utf16_lossy(&class[..n as usize])) {
+                return None;
+            }
+            // A password box is never read; a style that can't be read counts as one (fails closed).
+            let style = GetWindowLongPtrW(w, GWL_STYLE);
+            if style == 0 {
+                return Some(json!({ "status": "unchecked", "app": name }));
+            }
+            if style & ES_PASSWORD != 0 {
+                return Some(json!({ "status": "password", "app": name }));
+            }
+            let send = |msg: u32, wparam: usize, lparam: isize| -> Option<usize> {
+                let mut r = 0usize;
+                (SendMessageTimeoutW(w, msg, wparam, lparam, SMTO_BLOCK_ABORTIFHUNG, 1000, &mut r) != 0).then_some(r)
+            };
+            // Offsets in 16 bits each; past 65,535 characters it says -1 (then: not shared).
+            let sel = send(EM_GETSEL, 0, 0)?;
+            if sel as isize == -1 {
+                return None;
+            }
+            let (start, end) = (sel & 0xFFFF, (sel >> 16) & 0xFFFF);
+            if start == end {
+                return Some(json!({ "status": "empty", "app": name }));
+            }
+            let len = send(WM_GETTEXTLENGTH, 0, 0)?;
+            if len > 1 << 20 {
+                return None;
+            }
+            let mut buf = vec![0u16; len + 1];
+            let got = send(WM_GETTEXT, buf.len(), buf.as_mut_ptr() as isize)?;
+            let (text, total) = edit_part(&buf[..got.min(len)], start, end, max)?;
+            if text.trim().is_empty() {
+                return Some(json!({ "status": "empty", "app": name }));
+            }
+            Some(ok(text, Some(total), false, name))
+        }
     }
 
     /// The program's file name without ".exe" ("WINWORD", "chrome"): never a window's title.
@@ -420,6 +527,9 @@ pub mod win {
                     Ok(p) => el = p,
                     Err(_) => break,
                 }
+            }
+            if !shares && let Some(v) = edit_control(pid, &name, max) {
+                return Ok(v);
             }
             Ok(json!({ "status": if shares { "empty" } else { "unshared" }, "app": name }))
         }
@@ -600,6 +710,22 @@ mod tests {
         assert_eq!(Field::Unknown.refusal("Notes"), Some(json!({ "status": "unchecked", "app": "Notes" })));
         assert_eq!(Field::Password.refusal("Notes"), Some(json!({ "status": "password", "app": "Notes" })));
         assert_eq!(Field::Plain.refusal("Notes"), None);
+    }
+
+    #[test]
+    fn a_classic_edit_controls_selection() {
+        assert!(edit_class("Edit") && edit_class("EDIT") && edit_class("WindowsForms10.EDIT.app.0.141b42a_r6_ad1"));
+        assert!(!edit_class("RichEdit20W") && !edit_class("WindowsForms10.RichEdit20W.app.0.1") && !edit_class("RICHEDIT50W") && !edit_class("Chrome_RenderWidgetHostHWND") && !edit_class("EditorPane"));
+        let text: Vec<u16> = "Made-up: the quick brown fox\r\nnext line é".encode_utf16().collect();
+        let at = |s: &str| "Made-up: the quick brown fox\r\nnext line é".find(s).unwrap();
+        assert_eq!(edit_part(&text, at("brown"), at("brown") + 9, 100), Some(("brown fox".into(), 9)));
+        // Across a line break, as the control counts it (\r\n is two).
+        assert_eq!(edit_part(&text, at("fox"), at("next") + 4, 100), Some(("fox\r\nnext".into(), 9)));
+        // Cut at `max` characters, with the whole length.
+        assert_eq!(edit_part(&text, 0, 7, 4), Some(("Made".into(), 7)));
+        // Offsets that don't fit the text: nothing.
+        assert_eq!(edit_part(&text, 5, 2, 100), None);
+        assert_eq!(edit_part(&text, 0, text.len() + 1, 100), None);
     }
 
     #[test]
