@@ -5,7 +5,7 @@
 // bar next to the pointer. The full chat history opens from the tray menu when wanted. On first
 // launch (and whenever macOS has forgotten a permission) a setup window asks for everything at once.
 import {
-  app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, safeStorage, screen, shell, systemPreferences, Tray,
+  app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, safeStorage, screen, shell, systemPreferences, Tray,
 } from "electron";
 import { execFile, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
@@ -18,7 +18,6 @@ import { createRequire } from "node:module";
 import { createInput } from "./input.mjs";
 import { createDictation } from "./dictation.mjs";
 import { createWayland } from "./wayland.mjs";
-import { clipboard } from "electron";
 import { createSelection, logLine as selectionLogLine } from "./selection.mjs";
 import { gnomeKeys, onGnome } from "./gnome-keys.mjs";
 import { createGuard } from "./pass-clicks.mjs";
@@ -27,6 +26,7 @@ import { dockFollower } from "./dock.mjs";
 import { appMenuTemplate } from "./app-menu.mjs";
 import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
+import { forCore as clipboardForCoreAnswer } from "./clipboard.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
 import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
 import { place as placeCaption, corner as captionCorner, covers, inside, heading, WIN_W as CAPTION_W, WIN_H as CAPTION_H } from "./caption-place.mjs";
@@ -213,6 +213,9 @@ function startCore() {
     } else if (m.event === "connectors.store" || m.event === "connectors.need" || m.event === "connectors.open") {
       // A sign-in, or a sign-in page: for this process only, never a window or the log.
       connectorEvent(m);
+    } else if (m.event === "clipboard.request") {
+      // What to copy: for this process only, never a window.
+      clipboardForCore(m);
     } else if (m.event) {
       broadcast(m);
       onCoreEvent(m);
@@ -1535,6 +1538,17 @@ async function calendarForCore(m) {
   const n = answer.events?.length ?? answer.reminders?.length;
   log(`calendar: ${m.op} ${answer.status}${n !== undefined ? ` (${n})` : ""}`);
   call("calendar.result", { requestId: m.requestId, ...answer }).catch((e) => log(`calendar: answer not taken: ${e.message}`));
+}
+
+// ---------- the clipboard, for the core's read_clipboard and write_clipboard (core/src/tools/clipboard.rs) ----------
+// Electron's clipboard, here so a Mac's "paste from other apps" prompt names Dunebot. The core has
+// decided it may (the user asked, in their own words); electron/clipboard.mjs never reads what a
+// password manager marked hidden. The log gets kinds and lengths, never the text.
+async function clipboardForCore(m) {
+  // Wayland tells only the app in front what's on the clipboard, and takes a copy only from it.
+  const { result, line } = await clipboardForCoreAnswer(clipboard, m, { unfocusedWayland: () => wayland && !BrowserWindow.getFocusedWindow() });
+  log(line);
+  call("clipboard.result", result).catch((e) => log(`clipboard: answer not taken: ${e.message}`));
 }
 
 // ---------- the mouse and keyboard, for the core's click, scroll, drag, type_text and press_keys ----------

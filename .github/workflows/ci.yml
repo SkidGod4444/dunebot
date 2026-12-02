@@ -58,6 +58,7 @@ jobs:
           "$PY" -I scripts/core_smoke.py core/target/debug/dunebot-core "$(mktemp -d)"
           "$PY" -I scripts/core_location_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           "$PY" -I scripts/core_point_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+          "$PY" -I scripts/core_clipboard_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           "$PY" -I scripts/core_selection_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
       - name: Apple Notes, Mail, Messages, Calendar, Reminders, Shortcuts and the browser tab through the core (stand-ins for osascript, the app and shortcuts; made-up notes, mail, texts, events, shortcuts and tabs)
         # The stand-in is a script with #!, which Windows can't start as a program; both are macOS's.
@@ -77,6 +78,8 @@ jobs:
         run: node scripts/check_follow.mjs
       - name: Mouse and keyboard steps for each system (a stand-in addon)
         run: node scripts/check_input.mjs
+      - name: The clipboard's app side (a fake clipboard; made-up text, each system's hidden marks, images, files)
+        run: node scripts/check_clipboard.mjs
       - name: The teaching highlight (fake windows)
         run: node scripts/check_pointer.mjs
       # Dictation (Right ⌥ on macOS, Right Ctrl on Windows and Linux): words as if just said, a stand-in keyboard.
@@ -105,6 +108,13 @@ jobs:
           # Dictation's key held for real: Right Ctrl pressed from outside the core, as a keyboard would.
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1440x900x24" node scripts/check_dictation_keys_live.mjs
           else node scripts/check_dictation_keys_live.mjs; fi
+      # The runner's own clipboard, through the core and the app's real code: made-up text another app
+      # copied, read; a copy, read back by another app (and pbpaste / Get-Clipboard); a made-up password
+      # with each of this system's hidden marks, refused. Linux: X11 (xvfb); not Wayland (see the PR).
+      - name: The clipboard for real (read, copy, and a password manager's hidden marks)
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1440x900x24" node scripts/check_clipboard_live.mjs
+          else node scripts/check_clipboard_live.mjs; fi
       # find_location asked of the system for real: a status the app knows, in the time it waits, and
       # no place in the log. macOS under plain node has no Info.plist reason, so it must say so at once;
       # the Windows runner answers whatever its location service says; Linux here has no desktop

@@ -261,6 +261,8 @@ const ASK: Record<string, string> = {
   "calendar-write": "add or change this calendar event",
   "x-post": "post this on X",
   "shortcuts-run": "run this shortcut",
+  "clipboard-read": "read your clipboard",
+  "clipboard-write": "copy this to your clipboard",
   "selection-read": "read the text you've selected",
 };
 
@@ -280,6 +282,8 @@ const ALL_IN_CHAT: Record<string, string> = {
   "notion-write": "Allow Notion changes in this chat",
   "calendar-write": "Allow calendar changes in this chat",
   "x-post": "Allow posts on X in this chat",
+  "clipboard-read": "Allow clipboard reads in this chat",
+  "clipboard-write": "Allow copies in this chat",
   "selection-read": "Allow reading your selection in this chat",
 };
 
