@@ -355,6 +355,7 @@ fn page_ranges_and_starts_are_checked() {
     // The card and the activity log: the kind and the pages, never anything from inside.
     let p = |n: &str| PathBuf::from("Downloads").join(n);
     assert_eq!(pages("2-3").detail(by_name(&p("lease.PDF"))), "a PDF, pages 2-3");
+    assert_eq!(pages("7").detail(by_name(&p("lease.pdf"))), "a PDF, page 7");
     assert_eq!(pages("4-").detail(by_name(&p("deck.pptx"))), "a PowerPoint deck, slides 4 to the end");
     assert_eq!(Ask::default().detail(by_name(&p("CV.docx"))), "a Word document");
     assert_eq!(Ask { start: 50000, ..Ask::default() }.detail(by_name(&p("CV.docx"))), "a Word document, from character 50000");
@@ -409,8 +410,10 @@ async fn a_crash_a_hang_or_a_crowd_gets_a_plain_answer() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// read_file itself, as an agent calls it: documents obey the same rules as any file (the off-limits
-/// places, links into them, Never), and the activity log gets the path and the kind, never the text.
+/// read_file itself, as an agent calls it: a document has its own permission ("Read PDFs and Word
+/// files", Ask by default: one card naming the file, never its text; "for this chat" covers the
+/// rest), still under the file rules (the off-limits places, links into them, "Read a file" on
+/// Never); a text file keeps "Read a file" alone. The activity log gets the path and the kind.
 #[tokio::test]
 async fn read_file_reads_documents_under_the_file_rules() {
     let _turn = my_turn();
@@ -434,6 +437,35 @@ async fn read_file_reads_documents_under_the_file_rules() {
             (text, failed)
         }
     };
+    let cards = |app: &crate::app::App| app.db(|d| d.messages(&thread.id)).unwrap().into_iter().filter(|m| m.role == "approval").collect::<Vec<_>>();
+    // Ask by default: one card, naming the file, its kind and the pages, and nothing read until the OK.
+    let settings = app.settings_json();
+    let row = settings["modes"].as_array().unwrap().iter().find(|r| r["action"] == "documents-read").unwrap().clone();
+    assert_eq!((row["mode"].as_str(), row["beta"].as_bool(), row["mac"].as_bool()), (Some("ask"), Some(true), Some(false)), "{row}");
+    for (answer, want) in [("deny", "declined"), ("chat", "Signed in Pune.")] {
+        let pending = tokio::spawn(read(json!({ "path": "lease.pdf", "pages": "1" })));
+        let mut card = None;
+        for _ in 0..100 {
+            card = cards(&app).into_iter().find(|m| m.meta["status"] == "pending");
+            if card.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let card = card.expect("a card");
+        assert_eq!((card.meta["action"].as_str(), card.meta["detail"].as_str()), (Some("documents-read"), Some("a PDF, page 1")));
+        assert!(card.meta["target"].as_str().unwrap().ends_with("lease.pdf") && !format!("{}", card.meta).contains("Pune"), "{}", card.meta);
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        app.respond(card.meta["approvalId"].as_str().unwrap(), answer).unwrap();
+        let (text, failed) = pending.await.unwrap();
+        assert!(failed == (answer == "deny") && text.contains(want), "{answer}: {text}");
+    }
+    // "For this chat": the next document reads with no card; a text file never had one.
+    let (text, failed) = read(json!({ "path": "lease.pdf" })).await;
+    assert!(!failed && text.contains(": a PDF, 1 page.") && cards(&app).len() == 2, "{text}");
+    let (text, failed) = read(json!({ "path": "notes.txt" })).await;
+    assert!(!failed && text == "plain words\n" && cards(&app).len() == 2, "a text file reads as before, no card: {text:?}");
+    app.set_mode("documents-read", "always").unwrap();
 
     let (text, failed) = read(json!({ "path": "lease.pdf" })).await;
     assert!(!failed && text.contains(": a PDF, 1 page.") && text.contains("Signed in Pune."), "{text}");
@@ -461,17 +493,32 @@ async fn read_file_reads_documents_under_the_file_rules() {
     let (text, failed) = read(json!({ "path": data.join("mine.pdf").display().to_string() })).await;
     assert!(failed && text.contains("Dune Bot's own settings"), "{text}");
 
-    // Never: refused before anything is opened.
+    // "Read a file" on Never stops documents too, before anything is opened; "Read PDFs and Word
+    // files" on Never stops documents (an old .doc too) but not text files.
     app.set_mode("read-file", "never").unwrap();
     let (text, failed) = read(json!({ "path": "lease.pdf" })).await;
-    assert!(failed && text.contains("turned off"), "{text}");
+    assert!(failed && text.contains("\"Read a file\" is turned off"), "{text}");
     app.set_mode("read-file", "always").unwrap();
+    app.set_mode("documents-read", "never").unwrap();
+    for path in ["lease.pdf", "old.doc"] {
+        let (text, failed) = read(json!({ "path": path })).await;
+        assert!(failed && text.contains("\"Read PDFs and Word files\" is turned off"), "{text}");
+    }
+    let (text, failed) = read(json!({ "path": "notes.txt" })).await;
+    assert!(!failed && text == "plain words\n", "{text:?}");
+    app.set_mode("documents-read", "always").unwrap();
+    assert_eq!(cards(&app).len(), 2, "no card after the first two");
 
     let rows = app.db(|d| d.ledger_list(100)).unwrap();
+    let docs_rows: Vec<_> = rows.iter().filter(|r| r.action == "documents-read").collect();
     let reads: Vec<_> = rows.iter().filter(|r| r.action == "read-file").collect();
-    assert!(reads.iter().any(|r| r.target.ends_with("lease.pdf") && r.decision == "allowed (always)" && r.detail == "a PDF"), "{reads:?}");
-    assert!(reads.iter().any(|r| r.target.ends_with("CV.docx") && r.detail == "a Word document"), "{reads:?}");
-    assert!(reads.iter().any(|r| r.decision == "blocked (protected)") && reads.iter().any(|r| r.decision == "blocked by settings"), "{reads:?}");
+    assert!(docs_rows.iter().any(|r| r.target.ends_with("lease.pdf") && r.decision == "declined" && r.detail == "a PDF, page 1"), "{docs_rows:?}");
+    assert!(docs_rows.iter().any(|r| r.target.ends_with("lease.pdf") && r.decision == "approved for this chat"), "{docs_rows:?}");
+    assert!(docs_rows.iter().any(|r| r.target.ends_with("lease.pdf") && r.decision == "allowed (this chat)" && r.detail == "a PDF"), "{docs_rows:?}");
+    assert!(docs_rows.iter().any(|r| r.target.ends_with("CV.docx") && r.decision == "allowed (always)" && r.detail == "a Word document"), "{docs_rows:?}");
+    assert!(docs_rows.iter().any(|r| r.decision == "blocked by settings") && reads.iter().any(|r| r.decision == "blocked by settings"), "{rows:?}");
+    assert!(reads.iter().any(|r| r.decision == "blocked (protected)") && reads.iter().all(|r| !r.target.ends_with("lease.pdf") || r.decision != "allowed (always)"), "{reads:?}");
+    assert!(reads.iter().any(|r| r.target.ends_with("notes.txt") && r.decision == "allowed (always)"), "{reads:?}");
     let all_rows = format!("{rows:?}");
     for secret in ["Pune", "Asha", "Curriculum", "Summary", "plain words"] {
         assert!(!all_rows.contains(secret), "{secret} in the activity log: {all_rows}");

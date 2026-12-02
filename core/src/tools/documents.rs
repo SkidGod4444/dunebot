@@ -2,8 +2,9 @@
 //! (.pptx) or an OpenDocument text (.odt). Pure Rust (lopdf for PDFs; zip and quick-xml for the
 //! others), so it reads the same on macOS, Windows and Linux and starts no program of the system's.
 //!
-//! read_file has already decided the file may be read (the off-limits places, the gate): nothing here
-//! sees a path it couldn't. Documents come from anywhere, so a hostile one is expected: the file's
+//! read_file has already ruled out the off-limits places and "Read a file" on Never; a document then
+//! has its own permission, "Read PDFs and Word files" (Ask by default: `gate`), whose card names the
+//! file and never shows its text. Documents come from anywhere, so a hostile one is expected: the file's
 //! size is checked before it is opened, everything unpacked is capped, reading has a deadline, a
 //! reader that crashes is caught (and what it says kept out of the core's log), and the text goes to
 //! the agent fenced as data. The activity log and the core's log get counts, never the text.
@@ -21,6 +22,12 @@ use std::{
 use lopdf::{Dictionary, Document, Object, ObjectId};
 use quick_xml::events::{BytesStart, Event};
 use serde_json::Value;
+
+use crate::{
+    app::App,
+    policy::{Action, Mode},
+    store::Thread,
+};
 
 /// The documents read_file reads.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -115,6 +122,41 @@ pub fn sniff(head: &[u8], path: &Path) -> Found {
     }
 }
 
+/// What the first bytes of a file say it is, read before any card (they go nowhere): only a regular
+/// file is opened, and anything that can't be read is Other, so read_file says what's wrong after
+/// "Read a file"'s gate, as before.
+pub async fn peek(path: &Path) -> Found {
+    use tokio::io::AsyncReadExt;
+    match tokio::fs::metadata(path).await {
+        Ok(meta) if meta.is_file() => {}
+        _ => return Found::Other,
+    }
+    let Ok(file) = tokio::fs::File::open(path).await else { return Found::Other };
+    let mut head = Vec::new();
+    match file.take(1024).read_to_end(&mut head).await {
+        Ok(_) => sniff(&head, path),
+        Err(_) => Found::Other,
+    }
+}
+
+/// Before a document's text is read: a bot must be let read documents (Permissions › Bots), then
+/// "Read PDFs and Word files" decides, as any action does (Ask, Always, Never, "for this chat", the
+/// phone's file switch). The card shows the path, the kind and the pages asked for: never the text.
+pub async fn gate(app: &App, thread: &Thread, shown: &str, detail: &str) -> Result<(), String> {
+    crate::team::may_also(app, thread, Action::DocumentsRead, "read_file")?;
+    app.gate(&thread.id, Action::DocumentsRead, shown, detail).await
+}
+
+/// A document that can't be read anyway (an old .doc, a locked file): no card, since nothing would
+/// be read, but a bot that may not or "Never" still refuses first.
+pub async fn barred(app: &App, thread: &Thread, shown: &str) -> Result<(), String> {
+    crate::team::may_also(app, thread, Action::DocumentsRead, "read_file")?;
+    if app.mode(Action::DocumentsRead) == Mode::Never {
+        app.gate(&thread.id, Action::DocumentsRead, shown, "").await?;
+    }
+    Ok(())
+}
+
 fn locked(name: &str) -> String {
     format!(
         "{name} is password-protected, so Dune Bot can't read it (it never tries passwords). The user can open it, save a copy without the password, and ask again."
@@ -155,7 +197,8 @@ impl Ask {
         let Some(kind) = kind else { return String::new() };
         let mut d = kind.label().to_string();
         if let (Some(unit), Some(p)) = (kind.unit(), self.pages_text()) {
-            d.push_str(&format!(", {unit}s {p}"));
+            let one = self.pages.is_some_and(|(a, b)| b == Some(a));
+            d.push_str(&format!(", {unit}{} {p}", if one { "" } else { "s" }));
         }
         if self.start > 0 {
             d.push_str(&format!(", from character {}", self.start));
@@ -326,7 +369,12 @@ async fn read_with(path: &Path, shown: &str, kind: Kind, size: u64, ask: &Ask, l
     }
     let (p, a, l) = (path.to_path_buf(), ask.clone(), lim.clone());
     let got = guarded(lim.hard, move || -> Result<Result<Got, Fail>, String> {
-        let bytes = std::fs::read(&p).map_err(|e| format!("Can't read {}: {e}", p.display()))?;
+        // At most the limit, whatever the size was when it was checked (a card may have waited).
+        let mut bytes = Vec::new();
+        std::fs::File::open(&p).and_then(|f| f.take(l.file + 1).read_to_end(&mut bytes)).map_err(|e| format!("Can't read {}: {e}", p.display()))?;
+        if bytes.len() as u64 > l.file {
+            return Ok(Err(Fail::TooBig));
+        }
         Ok(extract(&bytes, kind, &a, &l))
     })
     .await;

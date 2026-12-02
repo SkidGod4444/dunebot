@@ -55,10 +55,14 @@ pub enum Action {
     ClipboardRead,
     /// Putting text on the clipboard: only when the user asked to copy something (asked.rs).
     ClipboardWrite,
+    /// The text of a PDF, Word, PowerPoint or OpenDocument file (read_file, tools/documents.rs; every
+    /// system). Its own permission, Ask by default (the user's choice, 2026-12-02: a tax return or a
+    /// bank statement isn't read without a card); "Read a file" still decides text files.
+    DocumentsRead,
 }
 
 impl Action {
-    pub const ALL: [Action; 29] = [
+    pub const ALL: [Action; 30] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -88,6 +92,7 @@ impl Action {
         Action::BrowserRead,
         Action::ClipboardRead,
         Action::ClipboardWrite,
+        Action::DocumentsRead,
     ];
 
     pub fn key(self) -> &'static str {
@@ -121,6 +126,7 @@ impl Action {
             Action::BrowserRead => "browser-read",
             Action::ClipboardRead => "clipboard-read",
             Action::ClipboardWrite => "clipboard-write",
+            Action::DocumentsRead => "documents-read",
         }
     }
 
@@ -155,6 +161,7 @@ impl Action {
             Action::BrowserRead => "Read your browser's front tab",
             Action::ClipboardRead => "Read your clipboard",
             Action::ClipboardWrite => "Copy to your clipboard",
+            Action::DocumentsRead => "Read PDFs and Word files",
         }
     }
 
@@ -187,6 +194,8 @@ impl Action {
             // Read like an account (only when the user names it, asked.rs), and a copy only when the
             // user asked for one: neither asks by default (2026-12-02); a copy can be set to Ask.
             Action::ClipboardRead | Action::ClipboardWrite => Mode::Always,
+            // A card names the file first; "for this chat" covers the rest of that chat (2026-12-02).
+            Action::DocumentsRead => Mode::Ask,
         }
     }
 
@@ -210,7 +219,7 @@ impl Action {
     /// Beta (the user's choice, 2026-12-02): new, and so far tried only on test machines (CI's),
     /// not on a real computer. Permissions marks these rows "Beta". Each new feature adds its
     /// actions here; one comes off when it has been tried for real.
-    pub const BETA: &'static [Action] = &[Action::ClipboardRead, Action::ClipboardWrite];
+    pub const BETA: &'static [Action] = &[Action::ClipboardRead, Action::ClipboardWrite, Action::DocumentsRead];
 
     pub fn beta(self) -> bool {
         Self::BETA.contains(&self)
@@ -235,10 +244,10 @@ impl Action {
         )
     }
 
-    /// What a new bot starts without: changes in the user's accounts, their Messages, and running
-    /// their Shortcuts (which may do either).
+    /// What a new bot starts without: changes in the user's accounts, their Messages, running
+    /// their Shortcuts (which may do either), and their PDFs and Word files.
     pub fn new_bots_lack(self) -> bool {
-        self.is_account_change() || matches!(self, Action::MessagesRead | Action::ShortcutsRun)
+        self.is_account_change() || matches!(self, Action::MessagesRead | Action::ShortcutsRun | Action::DocumentsRead)
     }
 
     /// Asks every time: no "Always" in Permissions and no "for this chat" on the card (the user's

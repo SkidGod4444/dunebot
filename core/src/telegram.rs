@@ -247,7 +247,9 @@ pub fn actions_on(app: &App) -> bool {
 pub fn switch_for(action: crate::policy::Action) -> Option<&'static str> {
     use crate::policy::Action as A;
     match action {
-        A::ReadFile | A::ListFolder | A::SearchChats | A::FindLocation => Some(FILES),
+        // PDFs and Word files are files: refused with that switch off, and each asks with it on (but
+        // only the computer can say yes: `answers_from_phone`).
+        A::ReadFile | A::ListFolder | A::SearchChats | A::FindLocation | A::DocumentsRead => Some(FILES),
         A::RunCommand
         | A::WriteFile
         | A::LookScreen
@@ -269,6 +271,12 @@ pub fn switch_for(action: crate::policy::Action) -> Option<&'static str> {
         A::Point | A::NotesRead | A::MailRead | A::MessagesRead | A::AppleCalendarRead | A::RemindersRead | A::ShortcutsRead | A::BrowserRead
         | A::ClipboardRead => None,
     }
+}
+
+/// Whether the phone may answer this action's card. A document's card (a tax return, a bank
+/// statement) needs the OK at the computer (the user's choice, 2026-12-02).
+pub fn answers_from_phone(action: crate::policy::Action) -> bool {
+    action != crate::policy::Action::DocumentsRead
 }
 
 pub fn switch_on(app: &App, key: &str) -> bool {
@@ -845,7 +853,7 @@ impl Relay {
                             // The phone answers a card only when the switch for its action is on
                             // (switch_for); any other card needs the computer.
                             let action = m.meta.get("action").and_then(Value::as_str).and_then(crate::policy::Action::from_key);
-                            let buttons = action.and_then(switch_for).is_some_and(|k| switch_on(app, k));
+                            let buttons = action.filter(|a| answers_from_phone(*a)).and_then(switch_for).is_some_and(|k| switch_on(app, k));
                             let text = if buttons { card_text(m) } else { format!("{}\n\nThis needs your OK at the computer.", card_text(m).trim_end_matches("Allow it?").trim_end()) };
                             app.phone.post(Op::Card { chat, approval: id.to_string(), text, buttons });
                             self.cards.insert(id.to_string(), false);
@@ -1492,6 +1500,36 @@ mod tests {
         assert!(ledger.iter().any(|r| r.action == "clipboard-read" && r.decision == "blocked (not asked)"));
         assert!(ledger.iter().any(|r| r.action == "clipboard-write" && r.decision == "blocked (from your phone)" && r.detail == "14 characters"));
         assert!(!ledger.iter().any(|r| r.detail.contains("copy this line")));
+        done(&app, &dir);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_document_from_the_phone_needs_the_file_switch_and_the_computer() {
+        let (app, mock, dir) = paired("documents").await;
+        let elsewhere = std::env::temp_dir().join(format!("dunebot-phone-doc-{}", crate::app::new_id()));
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        let pdf = elsewhere.join("lease.pdf");
+        std::fs::write(&pdf, include_bytes!("../../scripts/fixtures/documents/plain.pdf")).unwrap();
+        app.set_mode("documents-read", "always").unwrap();
+        // "Read my files from my phone" off: refused, nothing asked, even on Always.
+        let got = ask(&app, &mock, &format!("read {}", pdf.display())).await;
+        assert!(got.iter().any(|t| t.contains("doesn't read files")) && !got.iter().any(|t| t.contains("Pune")), "{got:?}");
+        // On: it asks every time, and only the computer can say yes (the card names the file, no text).
+        app.phone.set_switch(&app, "files", true).unwrap();
+        mock.message(ME, ME, "private", Some(&format!("read {}", pdf.display())));
+        until("the card on the phone", 10, || mock.texts_to(ME).iter().any(|t| t.contains("Read PDFs and Word files"))).await;
+        let card = mock.sent().into_iter().rev().find(|(m, b)| m == "sendMessage" && b["text"].as_str().is_some_and(|t| t.contains("Read PDFs and Word files"))).unwrap().1;
+        let text = card["text"].as_str().unwrap();
+        assert!(card.get("reply_markup").is_none() && text.ends_with("This needs your OK at the computer.") && text.contains("lease.pdf") && !text.contains("Pune"), "{card}");
+        let t = setting(&app, THREAD).unwrap();
+        let pending = app.db(|d| d.messages(&t)).unwrap().into_iter().rev().find(|m| m.role == "approval").unwrap();
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        app.respond(pending.meta["approvalId"].as_str().unwrap(), "once").unwrap();
+        until("the turn to end", 20, || !app.busy.lock().unwrap().contains(&t)).await;
+        let ledger = app.db(|d| d.ledger_list(30)).unwrap();
+        assert!(ledger.iter().any(|r| r.action == "documents-read" && r.decision == "blocked (from your phone)"), "{ledger:?}");
+        assert!(ledger.iter().any(|r| r.action == "documents-read" && r.decision == "approved once" && r.detail.contains("asked because it came from your phone")), "{ledger:?}");
+        let _ = std::fs::remove_dir_all(&elsewhere);
         done(&app, &dir);
     }
 }
