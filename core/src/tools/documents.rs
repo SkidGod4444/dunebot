@@ -98,7 +98,9 @@ pub enum Found {
 pub fn sniff(head: &[u8], path: &Path) -> Found {
     let e = ext(path);
     let name = name_of(path);
-    if head[..head.len().min(1024)].windows(5).any(|w| w == b"%PDF-") {
+    // A PDF whatever its name, but only when it starts like one: a text file that mentions "%PDF-"
+    // is still a text file (a .pdf name is enough on its own, below).
+    if head.starts_with(b"%PDF-") {
         return Found::Doc(Kind::Pdf);
     }
     if head.starts_with(&OLE) {
@@ -147,8 +149,9 @@ pub async fn gate(app: &App, thread: &Thread, shown: &str, detail: &str) -> Resu
     app.gate(&thread.id, Action::DocumentsRead, shown, detail).await
 }
 
-/// A document that can't be read anyway (an old .doc, a locked file): no card, since nothing would
-/// be read, but a bot that may not or "Never" still refuses first.
+/// A document that can't be read anyway (an old .doc, a locked file): no card of its own, since
+/// nothing would be read, but a bot that may not or "Never" still refuses first (then read_file
+/// asks "Read a file", as for any file).
 pub async fn barred(app: &App, thread: &Thread, shown: &str) -> Result<(), String> {
     crate::team::may_also(app, thread, Action::DocumentsRead, "read_file")?;
     if app.mode(Action::DocumentsRead) == Mode::Never {

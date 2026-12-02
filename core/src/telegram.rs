@@ -1524,11 +1524,12 @@ mod tests {
         let t = setting(&app, THREAD).unwrap();
         let pending = app.db(|d| d.messages(&t)).unwrap().into_iter().rev().find(|m| m.role == "approval").unwrap();
         tokio::time::sleep(Duration::from_millis(600)).await;
-        app.respond(pending.meta["approvalId"].as_str().unwrap(), "once").unwrap();
+        // (Declined: reading it would take one of the two places documents tests share.)
+        app.respond(pending.meta["approvalId"].as_str().unwrap(), "deny").unwrap();
         until("the turn to end", 20, || !app.busy.lock().unwrap().contains(&t)).await;
         let ledger = app.db(|d| d.ledger_list(30)).unwrap();
         assert!(ledger.iter().any(|r| r.action == "documents-read" && r.decision == "blocked (from your phone)"), "{ledger:?}");
-        assert!(ledger.iter().any(|r| r.action == "documents-read" && r.decision == "approved once" && r.detail.contains("asked because it came from your phone")), "{ledger:?}");
+        assert!(ledger.iter().any(|r| r.action == "documents-read" && r.decision == "declined" && r.detail.contains("asked because it came from your phone")), "{ledger:?}");
         let _ = std::fs::remove_dir_all(&elsewhere);
         done(&app, &dir);
     }

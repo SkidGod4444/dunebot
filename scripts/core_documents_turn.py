@@ -30,6 +30,8 @@ os.makedirs(os.path.join(docs, ".ssh"))
 shutil.copy(os.path.join(fixtures, "plain.pdf"), os.path.join(docs, ".ssh", "lease.pdf"))
 with open(os.path.join(docs, "notes.txt"), "w", encoding="utf-8", newline="\n") as f:
     f.write("plain words in a text file\n")
+with open(os.path.join(docs, "about.md"), "w", encoding="utf-8", newline="\n") as f:
+    f.write("A PDF starts with %PDF-1.7, then its objects.\n")
 # A zip bomb: a .docx whose text unpacks to 70 MB (over the 64 MB limit) from well under 1 MB.
 buf = io.BytesIO()
 with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -90,6 +92,10 @@ chat = c.chat()
 every_card = []
 
 # ---------- its own permission, Ask by default ----------
+tool, status, out = c.send(chat, "read .ssh/lease.pdf")
+check("on Ask, an off-limits place is refused before any card", status == "failed" and "a private folder (.ssh)" in out and not c.shown, f"{c.shown} {out!r}")
+tool, status, out = c.send(chat, "read about.md")
+check("a text file that mentions %PDF- is still a text file, no card", status == "done" and out.startswith("A PDF starts with") and not c.shown, f"{c.shown} {out!r}")
 modes = {m["action"]: m for m in c.call("settings.get")["modes"]}
 row = modes.get("documents-read", {})
 check("its own permission: \"Read PDFs and Word files\", Ask, beta, every system", row.get("label") == "Read PDFs and Word files" and row.get("mode") == "ask"

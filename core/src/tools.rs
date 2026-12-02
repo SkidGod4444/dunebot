@@ -782,6 +782,7 @@ async fn read_file(app: &App, thread: &Thread, args: &Value) -> Result<String, S
         }
         documents::Found::Refused(why) => {
             documents::barred(app, thread, &shown).await?;
+            app.gate(&thread.id, Action::ReadFile, &shown, "").await?;
             return Err(why);
         }
         documents::Found::Other => {}

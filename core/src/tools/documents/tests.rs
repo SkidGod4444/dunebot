@@ -174,6 +174,7 @@ fn damaged_and_old_files_say_so_plainly() {
     assert_eq!(sniff(fixture!("old.doc"), &p("sheet.xls")), Found::Other);
     // By what's inside, whatever the name; a text file named like a document is read as text.
     assert_eq!(sniff(fixture!("plain.pdf"), &p("lease")), Found::Doc(Kind::Pdf));
+    assert_eq!(sniff(b"A PDF starts with %PDF-1.7, then its objects.\n", &p("about.md")), Found::Other, "a text file that mentions it");
     assert_eq!(sniff(fixture!("report.docx"), &p("CV.DOCX")), Found::Doc(Kind::Word));
     assert_eq!(sniff(fixture!("deck.pptx"), &p("deck.pptx")), Found::Doc(Kind::Slides));
     assert_eq!(sniff(fixture!("notes.odt"), &p("notes.odt")), Found::Doc(Kind::Odt));
