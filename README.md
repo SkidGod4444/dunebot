@@ -196,8 +196,9 @@ voice local even with keys saved.
   (`core/src/lookonly.rs`): a document named to a program (`cat`, `strings`, `pdftotext`,
   `textutil`, `pandoc`, `unzip -p`), found by its ending or, when the file is there, by its first
   bytes (so a renamed one counts); a pattern that picks one (`*.pdf`); one named in a script
-  (`python3 -c "…"`); names handed on (`$(ls)`, `xargs`, `find -exec`); and a search that shows
-  binary files as text (`grep -a -r`, `rg -uuu`) through a folder holding one. When the command's
+  (`python3 -c "…"`); names handed on (`$(ls)`, `xargs`, `find -exec`); and a recursive search
+  (`grep -r`, `rg`) through a folder holding a PDF, or any document when it shows binary files as
+  text (`grep -a -r`, `rg -uuu`). In an off-limits place only names count. When the command's
   own card shows anyway, that card says which documents it reads, so there's one card. Never and a
   bot without it refuse; the phone follows `read_file`'s rules. Not caught: a program or script that
   finds a document by itself, or a copy that no longer looks like one.

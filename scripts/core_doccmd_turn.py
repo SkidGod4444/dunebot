@@ -25,6 +25,9 @@ shutil.copy(os.path.join(fixtures, "report.docx"), os.path.join(docs, "CV.docx")
 shutil.copy(os.path.join(fixtures, "plain.pdf"), os.path.join(docs, "scan.bin"))
 with open(os.path.join(docs, "notes.txt"), "w", encoding="utf-8", newline="\n") as f:
     f.write("plain words in a text file\n")
+os.makedirs(os.path.join(docs, ".ssh"))
+shutil.copy(os.path.join(fixtures, "plain.pdf"), os.path.join(docs, ".ssh", "lease.pdf"))
+SSH = os.path.join(".ssh", "lease.pdf")
 
 class Core:
     def __init__(self):
@@ -88,6 +91,10 @@ check("a command naming a PDF asks first: one card naming it and what reads it; 
       and c.shown[0]["detail"] == f"a PDF, read by a command ({CAT})" and status == "failed" and "declined" in out and "Pune" not in out, f"{c.shown} {status} {out[:120]!r}")
 tool, status, out = c.send(chat, f"run {CAT} notes.txt")
 check("a text file runs with no card", status == "done" and "plain words in a text file" in out and not c.shown, f"{c.shown} {out!r}")
+tool, status, out = c.send(chat, f"run {CAT} {SSH}")
+every_card += c.shown
+check("a document in an off-limits place still asks (by its name; nothing there is looked inside)", len(c.shown) == 1 and c.shown[0]["action"] == "documents-read"
+      and c.shown[0]["target"].endswith(SSH) and status == "failed", f"{c.shown}")
 tool, status, out = c.send(chat, f"run {CAT} scan.bin")
 every_card += c.shown
 check("a PDF under another name is found by what's in it", len(c.shown) == 1 and c.shown[0]["action"] == "documents-read" and c.shown[0]["target"].endswith("scan.bin")
@@ -105,6 +112,8 @@ if not WIN:
     every_card += c.shown
     check("a search showing binary files as text, in a folder holding documents, asks", len(c.shown) == 1 and c.shown[0]["action"] == "documents-read"
           and c.shown[0]["detail"] == "the PDF or Word files in a folder it goes through, read by a command (grep)" and status == "failed", f"{c.shown}")
+    tool, status, out = c.send(other, "run grep -r Pune .")
+    check("so does a plain recursive search where a PDF is (grep shows an uncompressed PDF's lines)", len(c.shown) == 1 and c.shown[0]["action"] == "documents-read" and status == "failed", f"{c.shown}")
     tool, status, out = c.send(other, "run strings $(ls *.pdf)")
     check("names handed on to another program ask", len(c.shown) == 1 and c.shown[0]["action"] == "documents-read" and status == "failed", f"{c.shown}")
     tool, status, out = c.send(other, "run ls -l lease.pdf CV.docx")
@@ -140,6 +149,8 @@ for mode in ["always", "ask"]:
     tool, status, out = c.send(fresh, f"run {CAT} lease.pdf")
     check(f"documents on Never, commands on {mode}: refused, no card", status == "failed" and '"Read PDFs and Word files" is turned off' in out and not c.shown, f"{c.shown} {out!r}")
 c.call("settings.set", action="run-command", mode="always")
+tool, status, out = c.send(fresh, f"run {CAT} {SSH}")
+check("documents on Never: one in an off-limits place is refused too", status == "failed" and '"Read PDFs and Word files" is turned off' in out and not c.shown, f"{c.shown} {out!r}")
 tool, status, out = c.send(fresh, f"run {CAT} notes.txt")
 check("documents on Never: a text file still runs", status == "done" and "plain words" in out, f"{out!r}")
 c.call("settings.set", action="documents-read", mode="ask")
