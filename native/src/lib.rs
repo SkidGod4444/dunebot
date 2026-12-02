@@ -2241,3 +2241,29 @@ pub fn calendar_create_event(
 pub fn calendar_create_reminder(title: String, list: String, due: Vec<i64>, notes: String) -> napi::bindgen_prelude::AsyncTask<CalendarTask> {
     napi::bindgen_prelude::AsyncTask::new(CalendarTask(Some(CalendarJob::CreateReminder { title, list, due, notes })))
 }
+
+mod selection;
+
+/// Reads the selected text on a worker thread (`max`: characters at most); resolves JSON text.
+pub struct SelectionTask(u32);
+
+impl napi::Task for SelectionTask {
+    type Output = String;
+    type JsValue = String;
+
+    fn compute(&mut self) -> napi::Result<String> {
+        Ok(selection::selected(self.0.clamp(1, 200_000) as usize))
+    }
+
+    fn resolve(&mut self, _env: napi::Env, output: String) -> napi::Result<String> {
+        Ok(output)
+    }
+}
+
+/// The text the user has selected in the app in front (macOS: or the app right behind Dune Bot's
+/// window), up to `max` characters, as JSON: {status, text?, length?, more?, app?}. Never a password
+/// field's, and nothing when the system can't say whether the field is one (native/src/selection.rs).
+#[napi]
+pub fn selected_text(max: u32) -> napi::bindgen_prelude::AsyncTask<SelectionTask> {
+    napi::bindgen_prelude::AsyncTask::new(SelectionTask(max))
+}

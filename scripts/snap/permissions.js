@@ -43,5 +43,6 @@
     clipboardWrite: rows.includes("Copy to your clipboard"),
     quickReminders: rows.includes("Set reminders for you"),
     documentsRead: rows.includes("Read PDFs and Word files"),
+    selectionRead: rows.includes("Read what you've selected"),
   };
 })();

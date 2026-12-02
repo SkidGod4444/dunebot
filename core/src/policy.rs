@@ -66,10 +66,12 @@ pub enum Action {
     OutlookMailWrite,
     /// Adding or changing an event in the user's Outlook calendar, with nobody invited.
     OutlookCalendarWrite,
+    /// The text the user has selected in the app they're in (tools/selection.rs): every system.
+    SelectionRead,
 }
 
 impl Action {
-    pub const ALL: [Action; 33] = [
+    pub const ALL: [Action; 34] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -103,6 +105,7 @@ impl Action {
         Action::DocumentsRead,
         Action::OutlookMailWrite,
         Action::OutlookCalendarWrite,
+        Action::SelectionRead,
     ];
 
     pub fn key(self) -> &'static str {
@@ -140,6 +143,7 @@ impl Action {
             Action::DocumentsRead => "documents-read",
             Action::OutlookMailWrite => "outlook-mail-write",
             Action::OutlookCalendarWrite => "outlook-calendar-write",
+            Action::SelectionRead => "selection-read",
         }
     }
 
@@ -178,6 +182,7 @@ impl Action {
             Action::DocumentsRead => "Read PDFs and Word files",
             Action::OutlookMailWrite => "Draft or change email in Outlook",
             Action::OutlookCalendarWrite => "Add or change Outlook calendar events",
+            Action::SelectionRead => "Read what you've selected",
         }
     }
 
@@ -201,6 +206,8 @@ impl Action {
             Action::SlackWrite | Action::GmailWrite | Action::NotionWrite | Action::CalendarWrite | Action::XPost => Mode::Ask,
             // Notes are read like an account: only when the user names them in the chat (asked.rs).
             Action::NotesRead | Action::MailRead | Action::AppleCalendarRead | Action::RemindersRead | Action::ShortcutsRead | Action::BrowserRead => Mode::Always,
+            // The text the user highlighted, read only once they point at it (asked.rs): no card.
+            Action::SelectionRead => Mode::Always,
             // Every run asks (once_only): the user's choice, 2026-12-01.
             Action::ShortcutsRun => Mode::Ask,
             Action::NotesWrite | Action::MailDraft | Action::AppleCalendarWrite | Action::RemindersWrite => Mode::Ask,
@@ -241,7 +248,7 @@ impl Action {
     /// Beta (the user's choice, 2026-12-02): new, and so far tried only on test machines (CI's),
     /// not on a real computer. Permissions marks these rows "Beta". Each new feature adds its
     /// actions here; one comes off when it has been tried for real.
-    pub const BETA: &'static [Action] = &[Action::ClipboardRead, Action::ClipboardWrite, Action::QuickReminders, Action::DocumentsRead, Action::OutlookMailWrite, Action::OutlookCalendarWrite];
+    pub const BETA: &'static [Action] = &[Action::ClipboardRead, Action::ClipboardWrite, Action::QuickReminders, Action::DocumentsRead, Action::OutlookMailWrite, Action::OutlookCalendarWrite, Action::SelectionRead];
 
     pub fn beta(self) -> bool {
         Self::BETA.contains(&self)

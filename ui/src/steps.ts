@@ -21,6 +21,7 @@ const WORDS: Record<string, Words> = {
   set_quick_reminder: { now: "Setting a reminder", done: "Set a reminder", failed: "Couldn't set the reminder" },
   list_quick_reminders: { now: "Looking at your reminders", done: "Looked at your reminders", failed: "Couldn't see your reminders" },
   cancel_quick_reminder: { now: "Cancelling a reminder", done: "Cancelled a reminder", failed: "Couldn't cancel the reminder" },
+  read_selection: { now: "Reading what you selected", done: "Read what you selected", failed: "Couldn't read what you selected" },
 };
 
 /** A shortcut as the keyboard shows it: ⇧⌘T on macOS, Ctrl+Shift+T elsewhere (where cmd means Ctrl). */

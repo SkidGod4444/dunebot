@@ -231,6 +231,7 @@ const FAILED: Record<string, string> = {
   drag: "Couldn't drag",
   type_text: "Couldn't type",
   press_keys: "Couldn't press keys",
+  read_selection: "Couldn't read what you selected",
 };
 
 /** What a failed step was, for "Teach a fix" (kept with the fix; the chat doesn't show steps). */
@@ -266,6 +267,7 @@ const ASK: Record<string, string> = {
   "documents-read": "read this document",
   "outlook-mail-write": "save this draft in Outlook (not sent)",
   "outlook-calendar-write": "add or change this Outlook event",
+  "selection-read": "read the text you've selected",
 };
 
 const ALL_IN_CHAT: Record<string, string> = {
@@ -290,6 +292,7 @@ const ALL_IN_CHAT: Record<string, string> = {
   "documents-read": "Allow document reads in this chat",
   "outlook-mail-write": "Allow Outlook drafts in this chat",
   "outlook-calendar-write": "Allow Outlook calendar changes in this chat",
+  "selection-read": "Allow reading your selection in this chat",
 };
 
 /** What the card asks, in words: the table above, else the core's label ("Post on X" → "post on X"). */

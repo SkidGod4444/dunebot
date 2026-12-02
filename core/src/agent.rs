@@ -433,6 +433,10 @@ pub async fn send(app: Arc<App>, thread_id: &str, text: &str, spoken: bool, orig
     }
     app.cancelled.lock().unwrap().remove(&thread.id);
     crate::asked::begin(&thread.id, origin, text);
+    // Only the bar sends `spoken` (typed or said): its "this" points at the user's selection.
+    if spoken {
+        crate::asked::from_bar(&thread.id, text);
+    }
     // A Hindi or Hinglish question: its answer is read aloud in Hinglish (speak_stream.rs).
     app.sarvam.set_question(text);
     let msg = app.add_message(&thread.id, "user", text, json!({}))?;
@@ -606,6 +610,8 @@ async fn echo_turn(app: &Arc<App>, thread: &Thread, text: &str, turn: &mut Turn)
         "fdoc" => Some(("read_file", serde_json::from_str(rest).unwrap_or_else(|_| json!({})))),
         "look" => Some(("look_at_screen", json!({}))),
         "where" => Some(("find_location", json!({}))),
+        // The user's selection (tools/selection.rs): `rsel` (a word that doesn't point at it).
+        "rsel" => Some(("read_selection", json!({}))),
         // Apple Notes (macapps/notes.rs): `notes <words>`, `note <id>`, `newnote <title> | <text>`.
         "notes" => Some(("search_notes", json!({ "query": rest }))),
         "note" if !rest.is_empty() => Some(("read_note", json!({ "id": rest }))),

@@ -104,6 +104,8 @@ pub struct App {
     calendars: Mutex<HashMap<String, oneshot::Sender<Value>>>,
     /// Clicks asked of the app (it holds macOS's Accessibility permission), by request id.
     inputs: Mutex<HashMap<String, oneshot::Sender<Result<String, String>>>>,
+    /// The user's selection, asked of the app (tools/selection.rs), by request id.
+    selections: Mutex<HashMap<String, oneshot::Sender<Value>>>,
     /// Each chat's latest picture of the screen: where it lies on the screen, so a click can be given
     /// as a point in it.
     pub shots: Mutex<HashMap<String, crate::tools::Shot>>,
@@ -150,6 +152,7 @@ impl App {
             captures: Mutex::new(HashMap::new()),
             locations: Mutex::new(HashMap::new()),
             calendars: Mutex::new(HashMap::new()),
+            selections: Mutex::new(HashMap::new()),
             inputs: Mutex::new(HashMap::new()),
             shots: Mutex::new(HashMap::new()),
             connectors: Default::default(),
@@ -240,6 +243,30 @@ impl App {
     pub fn clipboard_result(&self, p: &Value) -> anyhow::Result<Value> {
         let id = p.get("requestId").and_then(Value::as_str).unwrap_or("");
         let tx = self.clipboards.lock().unwrap().remove(id).ok_or_else(|| anyhow!("no such clipboard request"))?;
+        let _ = tx.send(p.clone());
+        Ok(json!({ "ok": true }))
+    }
+
+    /// Asks the app for the text the user has selected in the app they're in (it holds macOS's
+    /// Accessibility permission; tools/selection.rs). The answer has `status` and, when read, `text`,
+    /// `length` and `app`. Nothing here logs the text.
+    pub async fn selection(&self) -> Result<Value, String> {
+        let id = new_id();
+        let (tx, rx) = oneshot::channel();
+        self.selections.lock().unwrap().insert(id.clone(), tx);
+        self.out.event("selection.request", json!({ "requestId": id }));
+        let answer = tokio::time::timeout(std::time::Duration::from_secs(15), rx).await;
+        self.selections.lock().unwrap().remove(&id);
+        match answer {
+            Ok(Ok(v)) => Ok(v),
+            _ => Err("Dune Bot couldn't read the selection: the app didn't answer.".into()),
+        }
+    }
+
+    /// The app's answer to `selection.request`. Single use; an unknown id is refused.
+    pub fn selection_result(&self, p: &Value) -> anyhow::Result<Value> {
+        let id = p.get("requestId").and_then(Value::as_str).unwrap_or("");
+        let tx = self.selections.lock().unwrap().remove(id).ok_or_else(|| anyhow!("no such selection request"))?;
         let _ = tx.send(p.clone());
         Ok(json!({ "ok": true }))
     }

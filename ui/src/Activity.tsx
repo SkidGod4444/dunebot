@@ -29,6 +29,7 @@ const DONE_WHAT: Record<string, string> = {
   schedule: "Schedule",
   settings: "Setting",
   "quick-reminders": "Reminder",
+  "selection-read": "Selection",
 };
 const DECIDED: Record<string, string> = {
   "allowed (auto: nothing risky)": "Allowed: not risky",

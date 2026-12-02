@@ -195,6 +195,7 @@ pub fn list() -> Value {
     }
     tools.as_array_mut().expect("a list").extend(teach::list());
     tools.as_array_mut().expect("a list").extend(clipboard::list());
+    tools.as_array_mut().expect("a list").extend(selection::list());
     tools
 }
 
@@ -202,6 +203,8 @@ pub fn list() -> Value {
 mod teach;
 /// The clipboard, on every system: read_clipboard and write_clipboard (tools/clipboard.rs).
 pub mod clipboard;
+/// The text the user has selected in the app they're in (tools/selection.rs).
+mod selection;
 
 /// The text of PDFs and Word, PowerPoint and OpenDocument files, for read_file (tools/documents.rs).
 mod documents;
@@ -240,6 +243,7 @@ pub async fn call(app: &Arc<App>, thread: &Thread, name: &str, args: &Value) -> 
         "type_text" => type_text(app, thread, args).await,
         "press_keys" => press_keys(app, thread, args).await,
         _ if clipboard::owns(name) => clipboard::call(app, thread, name, args).await,
+        _ if selection::owns(name) => selection::read(app, thread).await,
         // The user's accounts (connectors/): each read only when the user asked for it in this chat.
         _ if crate::connectors::owns(name) => crate::connectors::call(app, thread, name, args).await,
         // Apple Notes (macapps/): read only when the user asked for their notes in this chat.

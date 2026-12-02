@@ -100,10 +100,12 @@ pub enum MacApp {
     Browser,
     /// The clipboard (tools/clipboard.rs): not a Mac app, on every system, but read under the same rule.
     Clipboard,
+    /// The text the user has selected in the app they're in (tools/selection.rs; every system).
+    Selection,
 }
 
 impl MacApp {
-    pub const ALL: [MacApp; 8] = [MacApp::Notes, MacApp::Mail, MacApp::Messages, MacApp::Calendar, MacApp::Reminders, MacApp::Shortcuts, MacApp::Browser, MacApp::Clipboard];
+    pub const ALL: [MacApp; 9] = [MacApp::Notes, MacApp::Mail, MacApp::Messages, MacApp::Calendar, MacApp::Reminders, MacApp::Shortcuts, MacApp::Browser, MacApp::Clipboard, MacApp::Selection];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -115,6 +117,7 @@ impl MacApp {
             MacApp::Shortcuts => "Shortcuts",
             MacApp::Browser => "browser tab",
             MacApp::Clipboard => "clipboard",
+            MacApp::Selection => "selected text",
         }
     }
 
@@ -207,6 +210,37 @@ impl MacApp {
                     })
                     || words.windows(2).any(|p| matches!(p[0], "copy" | "कॉपी") && matches!(p[1], "किया" | "किए" | "kiya" | "kiye" | "kia"))
             }
+            // The text the user highlighted, named (the user's choice, 2026-12-02): "what I selected",
+            // "the highlighted text", "translate my selection", "चुना हुआ". "This", "that" and "these"
+            // count only from the bar or the user's voice (`from_bar`).
+            MacApp::Selection => words.iter().any(|w| SELECTION_WORDS.contains(w)),
+        }
+    }
+}
+
+/// Words that name the user's selection, wherever they wrote or said them.
+const SELECTION_WORDS: &[&str] = &["selected", "selection", "highlighted", "highlight", "marked", "चुना", "चुने", "चुनी", "सेलेक्ट", "सिलेक्ट", "हाइलाइट"];
+
+/// From the bar or the user's voice, these point at what they selected ("explain this"). Not when the
+/// next word is the browser's ("this page", "this tab", "this site": MacApp::Browser).
+fn points_at_selection(words: &[&str]) -> bool {
+    const THIS: &[&str] = &["this", "that", "these", "ये", "यह", "इसे", "इसको"];
+    const BROWSER: &[&str] = &["page", "tab", "tabs", "site", "webpage", "website", "web", "browser", "पेज", "टैब", "साइट", "वेबसाइट"];
+    words.iter().enumerate().any(|(i, w)| THIS.contains(w) && !words.get(i + 1).is_some_and(|n| BROWSER.contains(n)))
+}
+
+/// A message of the user's came from the bar, typed or said (agent::send's `spoken`; the app sends
+/// nothing else with it): there, "this", "that" and "these" point at the text they selected in the
+/// app they were in, so it may be read for the rest of the conversation. Called after `begin`.
+pub fn from_bar(thread_id: &str, text: &str) {
+    let lower = text.to_lowercase();
+    if !points_at_selection(&words_of(&lower)) {
+        return;
+    }
+    let mut turns = TURNS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(chat) = turns.get_mut(thread_id).filter(|t| t.origin == Origin::User) {
+        if !chat.apps.contains(&MacApp::Selection) {
+            chat.apps.push(MacApp::Selection);
         }
     }
 }
@@ -840,6 +874,67 @@ mod tests {
         begin("t-clip-phone2", Origin::Phone, "copy the address");
         assert!(check_clipboard_write("t-clip-phone2").is_ok());
         for t in [id, "t-clip-write3", "t-clip-sched2", "t-clip-bot2", "t-clip-phone2"] {
+            forget(t);
+        }
+    }
+
+    #[test]
+    fn the_selection_is_named_or_pointed_at_from_the_bar() {
+        for said in ["explain what I selected", "translate the highlighted text", "rewrite my selection to sound friendlier", "Highlight: what does it mean?", "the MARKED part", "चुना हुआ हिस्सा समझाओ", "सेलेक्ट किया text translate करो"] {
+            assert!(named_apps(said).contains(&MacApp::Selection), "{said}");
+        }
+        // Anywhere: "this" alone names nothing ("make a note of this" in a chat window).
+        for said in ["explain this", "select a font for the title", "what's this page about?", "selecting the right plan"] {
+            assert!(!named_apps(said).contains(&MacApp::Selection), "{said}");
+        }
+        // From the bar or by voice: "this", "that", "these" point at it; "this page" is the browser tab.
+        for said in ["explain this", "what does that mean?", "translate these", "इसे हिंदी में समझाओ", "ये क्या है"] {
+            assert!(points_at_selection(&words_of(&said.to_lowercase())), "{said}");
+        }
+        for said in ["summarise this page", "what's this site?", "close this tab", "this web page", "my current tab", "what's the weather", "ये पेज क्या है"] {
+            assert!(!points_at_selection(&words_of(&said.to_lowercase())), "{said}");
+        }
+        assert_eq!(named_apps("summarise this page"), vec![MacApp::Browser]);
+    }
+
+    #[test]
+    fn the_selection_reads_under_the_same_rule() {
+        let id = "t-selection";
+        // A chat window: "this" isn't enough.
+        begin(id, Origin::User, "explain this");
+        assert!(may_read_app(id, MacApp::Selection, false).is_err());
+        // The bar or the user's voice: it is.
+        begin(id, Origin::User, "explain this");
+        from_bar(id, "explain this");
+        assert!(may_read_app(id, MacApp::Selection, false).is_ok());
+        // And for the rest of the conversation.
+        begin(id, Origin::User, "shorter please");
+        assert!(may_read_app(id, MacApp::Selection, false).is_ok());
+        forget(id);
+        // The bar's "this page" is the browser tab, not the selection.
+        begin(id, Origin::User, "summarise this page");
+        from_bar(id, "summarise this page");
+        assert!(may_read_app(id, MacApp::Selection, false).is_err() && may_read_app(id, MacApp::Browser, false).is_ok());
+        forget(id);
+        // Named in a chat window.
+        begin(id, Origin::User, "translate the highlighted text");
+        assert!(may_read_app(id, MacApp::Selection, false).is_ok());
+        forget(id);
+        // Never a schedule's or a bot's words, even "from the bar".
+        begin("t-sel-sched", Origin::Schedule, "explain the selected text");
+        from_bar("t-sel-sched", "explain this");
+        assert!(may_read_app("t-sel-sched", MacApp::Selection, true).unwrap_err().contains("schedule"));
+        begin("t-sel-bot", Origin::Bot, "explain the selected text");
+        from_bar("t-sel-bot", "explain this");
+        assert!(may_read_app("t-sel-bot", MacApp::Selection, true).unwrap_err().contains("Another bot"));
+        // The phone: only with its reading switch on, and only named ("this" from the phone isn't the bar).
+        begin("t-sel-phone", Origin::Phone, "what did I select? explain the selected text");
+        assert!(may_read_app("t-sel-phone", MacApp::Selection, false).unwrap_err().contains("from your phone is off"));
+        assert!(may_read_app("t-sel-phone", MacApp::Selection, true).is_ok());
+        begin("t-sel-phone2", Origin::Phone, "explain this");
+        from_bar("t-sel-phone2", "explain this");
+        assert!(may_read_app("t-sel-phone2", MacApp::Selection, true).is_err());
+        for t in ["t-sel-sched", "t-sel-bot", "t-sel-phone", "t-sel-phone2"] {
             forget(t);
         }
     }

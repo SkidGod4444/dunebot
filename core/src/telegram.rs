@@ -283,7 +283,7 @@ pub fn switch_for(action: crate::policy::Action) -> Option<&'static str> {
         // Reading Notes or Mail from the phone follows the accounts' switch (phone.reads, asked.rs), like Gmail.
         // Messages are never read from the phone (asked.rs). The clipboard: the same reading switch.
         A::Point | A::NotesRead | A::MailRead | A::MessagesRead | A::AppleCalendarRead | A::RemindersRead | A::ShortcutsRead | A::BrowserRead
-        | A::ClipboardRead => None,
+        | A::ClipboardRead | A::SelectionRead => None,
         // A quick reminder from the phone needs no switch, like the teaching ring: it only shows the
         // user's own words back to them (remind.rs; never from a schedule's or another bot's chat).
         A::QuickReminders => None,
