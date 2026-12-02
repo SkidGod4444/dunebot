@@ -229,7 +229,8 @@ check("another bot's chat: refused, nothing saved", tool == "set_quick_reminder"
 # ---------- Permissions ----------
 modes = {m["action"]: m for m in c.call("settings.get")["modes"]}
 row = modes.get("quick-reminders", {})
-check("Permissions: the row, every system, Always by default", row.get("label") == "Set reminders for you" and row.get("mode") == "always" and row.get("mac") is False, f"{row}")
+check("Permissions: the row, every system, Always by default, Beta", row.get("label") == "Set reminders for you" and row.get("mode") == "always" and row.get("mac") is False
+      and row.get("beta") is True, f"{row}")
 c.call("settings.set", action="quick-reminders", mode="never")
 tool, status, out = c.send(chat, nudge(text="Never mind", in_minutes=5))
 check("Never: refused, nothing saved", status == "failed" and "turned off" in out and len(saved()) == before, f"{out[:120]!r}")

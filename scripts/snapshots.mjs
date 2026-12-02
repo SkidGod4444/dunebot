@@ -396,12 +396,13 @@ for (const theme of ["light", "dark"])
       if (!res || rows.some((k) => res[k] !== mac)) problems.push(`${name} ${theme}: the Mac apps' rows (Notes, Mail, Messages, Calendar, Reminders, Shortcuts, browser) should be ${mac ? "shown" : "hidden"} (${JSON.stringify(res)})`);
       else note += mac ? " Notes, Mail, Messages, Calendar, Reminders, Shortcuts and browser rows shown" : " no Mac app rows";
       const b = res?.beta;
-      if (!b || JSON.stringify(b.want) !== JSON.stringify(b.got) || b.forced?.join() !== "Read a file" || !b.note || b.after?.length !== b.got.length)
+      if (!b || JSON.stringify(b.want) !== JSON.stringify(b.got) || b.forced?.slice().sort().join() !== [...b.got, "Read a file"].sort().join() || !b.note || b.after?.length !== b.got.length)
         problems.push(`${name} ${theme}: every beta row (and only those) should show "Beta" and its line (${JSON.stringify(b)})`);
       else note += `; Beta on ${b.got.length ? b.got.join(", ") : "no row yet"} (and drawn when marked)`;
-      // Quick reminders on every system.
-      if (res && res.quickReminders !== true) problems.push(`${name} ${theme}: the quick reminders row should be shown on every system (${JSON.stringify(res)})`);
-      else if (res) note += "; quick reminders row shown";
+      // Quick reminders on every system, marked Beta.
+      if (res && (res.quickReminders !== true || !res.beta?.got?.includes("Set reminders for you")))
+        problems.push(`${name} ${theme}: the quick reminders row should be shown on every system, marked Beta (${JSON.stringify(res)})`);
+      else if (res) note += "; quick reminders row shown, Beta";
     }
     if (name === "settings-updates") {
       // The switch saves "off" and "on"; a newer version shows with a link to the releases page; and

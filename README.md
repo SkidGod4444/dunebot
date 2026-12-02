@@ -249,7 +249,7 @@ voice local even with keys saved.
   address, and to pass the coordinates on (`wttr.in/LAT,LON`, which runs under Auto). The place goes
   to the agent and is kept with the chat's hidden step record; the activity log and the logs get
   none. When the system says no, the agent asks you instead.
-- **Quick reminders** (`set_quick_reminder`, `list_quick_reminders`, `cancel_quick_reminder`,
+- **Quick reminders** (Beta; `set_quick_reminder`, `list_quick_reminders`, `cancel_quick_reminder`,
   `core/src/remind.rs`; every system): "remind me in 20 minutes to stretch", "at 5 pm tell me to call
   Mum", "what reminders have I set?", "cancel the stretch one". At the time Dune Bot shows a system
   notification titled "Reminder you set", with your words, and sends it to your phone too when one is
