@@ -1,5 +1,5 @@
 //! Whether the user asked for Dune Bot to read one of their accounts (Slack, Gmail, Notion,
-//! Calendar, X). The user's rule: "don't make it read until asked to do so by me, so it can't be
+//! Calendar, X, Microsoft 365). The user's rule: "don't make it read until asked to do so by me, so it can't be
 //! tricked". So only the user's own words count: the messages they typed or said. Once they name
 //! an account in a chat, it may be read for the rest of that conversation (their choice,
 //! 2026-11-19: so "summarise the second one" works). A chat the user leaves for `QUIET` and comes
@@ -39,10 +39,12 @@ pub enum Source {
     Notion,
     Calendar,
     X,
+    /// Outlook mail and calendar, and OneDrive (connectors/microsoft.rs).
+    Microsoft,
 }
 
 impl Source {
-    pub const ALL: [Source; 5] = [Source::Slack, Source::Gmail, Source::Notion, Source::Calendar, Source::X];
+    pub const ALL: [Source; 6] = [Source::Slack, Source::Gmail, Source::Notion, Source::Calendar, Source::X, Source::Microsoft];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -51,6 +53,7 @@ impl Source {
             Source::Notion => "notion",
             Source::Calendar => "calendar",
             Source::X => "x",
+            Source::Microsoft => "microsoft",
         }
     }
 
@@ -61,6 +64,7 @@ impl Source {
             Source::Notion => "Notion",
             Source::Calendar => "Calendar",
             Source::X => "X",
+            Source::Microsoft => "Microsoft 365",
         }
     }
 
@@ -76,6 +80,9 @@ impl Source {
             Source::Notion => &["notion", "नोशन"],
             Source::Calendar => &["calendar", "calender", "meeting", "meetings", "agenda", "schedule", "कैलेंडर", "मीटिंग"],
             Source::X => &["twitter", "tweet", "tweets", "x.com", "ट्विटर"],
+            // Only the names nothing else has; "Outlook" and "Microsoft" need a word beside them
+            // (`microsoft_named`).
+            Source::Microsoft => &["hotmail", "onedrive", "m365", "हॉटमेल", "वनड्राइव", "आउटलुक"],
         }
     }
 }
@@ -213,7 +220,34 @@ pub fn named(text: &str) -> Vec<Source> {
             out.push(Source::X);
         }
     }
+    if !out.contains(&Source::Microsoft) && microsoft_named(&words) {
+        out.push(Source::Microsoft);
+    }
     out
+}
+
+/// Outlook, OneDrive and the user's work email by name. "Outlook" and "Microsoft" are everyday words
+/// too ("the outlook for Q3", "Microsoft Word"), so each counts only beside a word that points at the
+/// account: "in Outlook", "my Outlook calendar", "Microsoft 365", "my Microsoft account". And "my
+/// work email", "work calendar", "office mail" (Gmail's and Calendar's words open those too: the
+/// agent reads whichever the user has). An address ("sam@outlook.com") names nothing.
+fn microsoft_named(words: &[&str]) -> bool {
+    const BEFORE_OUTLOOK: &[&str] = &["my", "in", "on", "from", "check", "open", "search", "microsoft", "mera", "meri", "mere", "मेरा", "मेरे", "मेरी"];
+    const AFTER_OUTLOOK: &[&str] = &[
+        "mail", "mails", "email", "emails", "inbox", "calendar", "calender", "account", "app", "drafts", "folder", "pe", "par", "mein", "me", "में", "पर",
+    ];
+    const AFTER_MICROSOFT: &[&str] = &[
+        "365", "account", "mail", "email", "emails", "inbox", "calendar", "calender", "outlook", "onedrive", "drive", "files", "अकाउंट", "ईमेल", "मेल", "कैलेंडर",
+    ];
+    const WORK: &[&str] = &["work", "office", "ऑफिस"];
+    const WORK_THINGS: &[&str] = &["email", "emails", "e-mail", "e-mails", "mail", "mails", "inbox", "calendar", "calender", "ईमेल", "मेल", "कैलेंडर"];
+    words.windows(2).any(|p| {
+        (p[1] == "outlook" && BEFORE_OUTLOOK.contains(&p[0]))
+            || (p[0] == "outlook" && AFTER_OUTLOOK.contains(&p[1]))
+            || (matches!(p[0], "microsoft" | "माइक्रोसॉफ्ट") && AFTER_MICROSOFT.contains(&p[1]))
+            || (p[0] == "office" && p[1] == "365")
+            || (WORK.contains(&p[0]) && WORK_THINGS.contains(&p[1]))
+    }) || words.windows(3).any(|p| matches!(p[0], "my" | "in" | "on" | "from") && p[1] == "one" && p[2] == "drive")
 }
 
 fn is_mark(c: char) -> bool {
@@ -609,6 +643,70 @@ mod tests {
         assert!(may_read("t-bot", Source::Gmail, true).unwrap_err().contains("Another bot"));
         assert!(may_read("t-never-started", Source::Notion, true).is_err());
         assert_eq!(origin("t-never-started"), Origin::Bot);
+    }
+
+    #[test]
+    fn names_microsoft_365_in_the_users_words() {
+        let ms = |t: &str| named(t).contains(&Source::Microsoft);
+        for yes in [
+            "what did Priya send me in Outlook this week?",
+            "check my outlook",
+            "Outlook calendar for tomorrow?",
+            "what's on my work calendar tomorrow?",
+            "check my work email",
+            "any new mail in my Hotmail?",
+            "find the Q3 budget on OneDrive and summarise it",
+            "search my one drive for the lease",
+            "my Microsoft 365 calendar",
+            "is my Microsoft account connected?",
+            "office mail mein kya aaya",
+            "outlook pe dekho priya ka mail",
+            "मेरा आउटलुक देखो",
+            "वनड्राइव में बजट ढूंढो",
+        ] {
+            assert!(ms(yes), "{yes}");
+        }
+        for no in [
+            "what's the outlook for Q3?",
+            "the market outlook is grim",
+            "how do I use Microsoft Word?",
+            "join the Microsoft Teams call",
+            "email sam@outlook.com about lunch",
+            "write to priya@hotmail.co.uk",
+            "one drive to the airport is enough",
+            "any new emails?",
+            "what's on my calendar tomorrow",
+            "ms find {\"query\": \"budget\"}",
+        ] {
+            assert!(!ms(no), "{no}");
+        }
+        // Gmail's words still open Gmail: "my work email" opens both, and the agent reads whichever
+        // the user has (the way "my calendar" reaches Google's and Apple's).
+        assert_eq!(named("check my work email"), vec![Source::Gmail, Source::Microsoft]);
+        assert_eq!(named("what's on my work calendar"), vec![Source::Calendar, Source::Microsoft]);
+        assert_eq!(named("in Outlook"), vec![Source::Microsoft]);
+    }
+
+    #[test]
+    fn microsoft_365_reads_under_the_same_rule() {
+        begin("t-ms", Origin::User, "hi");
+        assert!(may_read("t-ms", Source::Microsoft, false).unwrap_err().contains("hasn't asked for their Microsoft 365"));
+        begin("t-ms", Origin::User, "what did Priya send me in Outlook?");
+        assert!(may_read("t-ms", Source::Microsoft, false).is_ok());
+        assert!(may_read("t-ms", Source::Gmail, false).is_err(), "Outlook names Outlook only");
+        begin("t-ms-sched", Origin::Schedule, "check my outlook every morning");
+        assert!(may_read("t-ms-sched", Source::Microsoft, true).unwrap_err().contains("schedule"));
+        begin("t-ms-bot", Origin::Bot, "check my outlook");
+        assert!(may_read("t-ms-bot", Source::Microsoft, true).unwrap_err().contains("Another bot"));
+        begin("t-ms-phone", Origin::Phone, "check my outlook");
+        assert!(may_read("t-ms-phone", Source::Microsoft, false).unwrap_err().contains("from your phone is off"));
+        assert!(may_read("t-ms-phone", Source::Microsoft, true).is_ok());
+        // The refusal's own example opens it.
+        begin("t-ms-again", Origin::User, "check my Microsoft 365");
+        assert!(may_read("t-ms-again", Source::Microsoft, false).is_ok());
+        for t in ["t-ms", "t-ms-sched", "t-ms-bot", "t-ms-phone", "t-ms-again"] {
+            forget(t);
+        }
     }
 
     #[test]

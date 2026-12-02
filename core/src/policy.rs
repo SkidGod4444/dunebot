@@ -50,10 +50,14 @@ pub enum Action {
     ShortcutsRun,
     /// The address and title of the front tab in the user's browser (macapps/browser.rs).
     BrowserRead,
+    /// Saving or changing a draft in the user's Outlook (connectors/microsoft.rs). Never sending.
+    OutlookMailWrite,
+    /// Adding or changing an event in the user's Outlook calendar, with nobody invited.
+    OutlookCalendarWrite,
 }
 
 impl Action {
-    pub const ALL: [Action; 27] = [
+    pub const ALL: [Action; 29] = [
         Action::RunCommand,
         Action::WriteFile,
         Action::ReadFile,
@@ -81,6 +85,8 @@ impl Action {
         Action::ShortcutsRead,
         Action::ShortcutsRun,
         Action::BrowserRead,
+        Action::OutlookMailWrite,
+        Action::OutlookCalendarWrite,
     ];
 
     pub fn key(self) -> &'static str {
@@ -112,6 +118,8 @@ impl Action {
             Action::ShortcutsRead => "shortcuts-read",
             Action::ShortcutsRun => "shortcuts-run",
             Action::BrowserRead => "browser-read",
+            Action::OutlookMailWrite => "outlook-mail-write",
+            Action::OutlookCalendarWrite => "outlook-calendar-write",
         }
     }
 
@@ -144,6 +152,8 @@ impl Action {
             Action::ShortcutsRead => "See your Shortcuts",
             Action::ShortcutsRun => "Run your Shortcuts",
             Action::BrowserRead => "Read your browser's front tab",
+            Action::OutlookMailWrite => "Draft or change email in Outlook",
+            Action::OutlookCalendarWrite => "Add or change Outlook calendar events",
         }
     }
 
@@ -173,6 +183,8 @@ impl Action {
             // The user chose opt-in (2026-11-30, "users may decide to enable or disable"): texts hold
             // one-time codes and bank alerts, and reading them needs Full Disk Access.
             Action::MessagesRead => Mode::Never,
+            // Like Gmail's and Google Calendar's.
+            Action::OutlookMailWrite | Action::OutlookCalendarWrite => Mode::Ask,
         }
     }
 
@@ -190,6 +202,8 @@ impl Action {
                 | Action::MailDraft
                 | Action::AppleCalendarWrite
                 | Action::RemindersWrite
+                | Action::OutlookMailWrite
+                | Action::OutlookCalendarWrite
         )
     }
 

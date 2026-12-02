@@ -145,9 +145,19 @@ pub struct Loopback {
 }
 
 /// Opens the loopback listener: Slack's fixed port (as `localhost`, on IPv4 and, when free, IPv6),
-/// or `want` (the port a stored registration names) if it's free, or any free port.
+/// or `want` (the port a stored registration names) if it's free, or any free port (Microsoft's as
+/// `localhost` too, on IPv4 and, when free, IPv6: a browser may try either for that name).
 pub async fn bind(redirect: Redirect, want: Option<u16>) -> Result<Loopback, String> {
     match redirect {
+        Redirect::Localhost => {
+            let v4 = TcpListener::bind(("127.0.0.1", 0)).await.map_err(|e| format!("no loopback port ({e})"))?;
+            let port = v4.local_addr().map_err(|e| e.to_string())?.port();
+            let mut listeners = vec![v4];
+            if let Ok(v6) = TcpListener::bind(("::1", port)).await {
+                listeners.push(v6);
+            }
+            Ok(Loopback { listeners, port, redirect_uri: format!("http://localhost:{port}/callback") })
+        }
         Redirect::Fixed(port) => {
             let v4 = TcpListener::bind(("127.0.0.1", port))
                 .await
