@@ -240,6 +240,18 @@ voice local even with keys saved.
   on), never an incognito window in Chrome or Brave, never a browser that isn't open. Safari
   doesn't say whether a window is private, so a private Safari window's address and title can be
   read. An address can hold a sign-in token, so it goes only to the agent: never the activity log.
+- **Outlook and OneDrive** (Microsoft 365, every system, **Beta**: `outlook_…` and `onedrive_…`,
+  `core/src/connectors/microsoft.rs`): connect it in Permissions › Connectors, and Microsoft asks in
+  your browser which account. Personal accounts (Outlook.com, Hotmail) are the target for now: a
+  work or school account may need its admins to approve Dune Bot first, and the row says so. Read
+  only when you name it in the chat
+  ("in Outlook", "my Hotmail", "on OneDrive", "my work email"): mail, the calendar, OneDrive's files
+  (text files, and Excel on a work or school account), fenced as data. **Draft or change email in
+  Outlook** and **Add or change Outlook calendar events** ask first, with the whole draft or event
+  on the card. It never sends mail (it saves drafts, and never asks Microsoft for Mail.Send), never
+  invites anyone, never changes an event with people invited, and never changes OneDrive. It needs
+  a Microsoft app registration's client ID: built in (`DUNEBOT_MICROSOFT_CLIENT_ID` at build time)
+  or pasted in Settings; until then it says it isn't set up.
 - **Finding where you are** (`find_location`) asks the system: macOS Location Services, Windows'
   location service, and on Linux the desktop's Location portal (GeoClue; on GNOME, Settings ›
   Privacy › Location Services must be on). Without GPS the place comes from the Wi-Fi networks
@@ -425,6 +437,8 @@ python3 -I scripts/core_calendar_turn.py core/target/debug/dunebot-core "$(mktem
 python3 -I scripts/core_shortcuts_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
 python3 -I scripts/core_browser_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # the browser tab, the stand-in osascript playing three browsers
+python3 -I scripts/core_microsoft_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+                                      # Outlook and OneDrive, the script playing Microsoft (any system)
                                       # Shortcuts with a stand-in shortcuts command (macOS, Linux)
 node scripts/check_shortcuts.mjs [Dunebot.app]  # one real run of your own "Dune Bot test" shortcut (macOS)
 node scripts/check_calendar.mjs [Dunebot.app]   # a real read through a built app (macOS): counts only
