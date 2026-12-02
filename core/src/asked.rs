@@ -567,16 +567,16 @@ mod tests {
 
     #[test]
     fn a_shortcut_runs_when_the_users_words_name_it() {
-        begin("t-lights", Origin::User, "turn on the lights please");
-        assert!(may_run_shortcut("t-lights", "Lights On", false).is_ok());
-        assert!(may_run_shortcut("t-lights", "lights on", false).is_ok());
-        let no = may_run_shortcut("t-lights", "Focus", false).unwrap_err();
+        begin("t-words-lights", Origin::User, "turn on the lights please");
+        assert!(may_run_shortcut("t-words-lights", "Lights On", false).is_ok());
+        assert!(may_run_shortcut("t-words-lights", "lights on", false).is_ok());
+        let no = may_run_shortcut("t-words-lights", "Focus", false).unwrap_err();
         assert!(no.contains("don't name the shortcut \"Focus\""), "{no}");
         // A name with no words isn't named by any message.
-        assert!(may_run_shortcut("t-lights", "🔦", false).is_err());
+        assert!(may_run_shortcut("t-words-lights", "🔦", false).is_err());
         // An earlier message in the conversation counts; "shortcut" opens every one.
-        begin("t-lights", Origin::User, "and then focus");
-        assert!(may_run_shortcut("t-lights", "Focus", false).is_ok() && may_run_shortcut("t-lights", "Lights On", false).is_ok());
+        begin("t-words-lights", Origin::User, "and then focus");
+        assert!(may_run_shortcut("t-words-lights", "Focus", false).is_ok() && may_run_shortcut("t-words-lights", "Lights On", false).is_ok());
         begin("t-sc", Origin::User, "run my morning shortcut");
         assert!(may_run_shortcut("t-sc", "🔦", false).is_ok());
         // Never a schedule's or a bot's words.
