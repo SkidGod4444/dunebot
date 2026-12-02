@@ -22,6 +22,8 @@ impl Place {
         let data = root.join("data");
         std::fs::create_dir_all(root.join("sub")).unwrap();
         std::fs::create_dir_all(root.join("textonly/deeper")).unwrap();
+        std::fs::create_dir_all(root.join("wordonly")).unwrap();
+        std::fs::create_dir_all(root.join(".ssh")).unwrap();
         std::fs::create_dir_all(&data).unwrap();
         let files: &[(&str, &[u8])] = &[
             ("lease.pdf", fixture!("plain.pdf")),
@@ -42,6 +44,10 @@ impl Place {
             ("graph.dot", b"digraph { a -> b }\n"),
             ("textonly/a.txt", b"rent\n"),
             ("textonly/deeper/b.md", b"# rent\n"),
+            ("wordonly/CV.docx", fixture!("report.docx")),
+            // An off-limits place (policy::denied): named, never looked inside.
+            (".ssh/lease.pdf", fixture!("plain.pdf")),
+            (".ssh/scan.bin", fixture!("plain.pdf")),
         ];
         for (name, bytes) in files {
             std::fs::write(root.join(name), bytes).unwrap();
@@ -59,6 +65,7 @@ impl Place {
         policy::resolve(name, &self.root).display().to_string()
     }
 
+    #[cfg(not(windows))]
     fn docs(&self, cmd: &str) -> Option<Documents> {
         documents(cmd, &self.root, &self.data)
     }
@@ -225,15 +232,25 @@ mod sh {
     }
 
     #[test]
-    fn a_search_showing_binary_files_as_text_is_caught_where_documents_are() {
+    fn a_recursive_search_is_caught_where_documents_are() {
         let p = Place::new("search");
         for cmd in ["grep -a -r rent .", "grep -ar rent", "grep -r --binary-files=text rent .", "rg -uuu rent", "rg --binary rent .", "rg -a rent", "egrep -R -a rent ."] {
             let d = p.docs(cmd).unwrap_or_else(|| panic!("{cmd}"));
             assert_eq!(d.what, "the PDF or Word files in a folder it goes through", "{cmd}");
         }
         assert_eq!(p.docs("grep -a -r rent .").unwrap().target, p.at("."));
-        // Binary files left out (grep says only "Binary file matches"), or no document under it.
-        for quiet in ["grep -r rent .", "rg rent", "rg -uu rent", "grep -a rent notes.txt", "grep -a -r rent textonly", "rg -uuu rent textonly"] {
+        // Without -a, a PDF still counts: one with no NUL byte early on (an uncompressed one, like
+        // this made-up one) is text to grep and rg, and they show its lines.
+        for cmd in ["grep -r rent .", "rg rent", "rg -uu rent .", "grep -Rn rent ./"] {
+            assert!(p.docs(cmd).is_some(), "{cmd}");
+        }
+        // The walk goes by names: a PDF renamed .txt in a folder isn't seen there.
+        assert_eq!(p.docs("grep -r rent sub"), None);
+        // A Word file is a zip: binary to grep and rg unless they're told to show it as text.
+        assert_eq!(p.docs("grep -r rent wordonly"), None);
+        assert!(p.docs("grep -a -r rent wordonly").is_some());
+        // No document under it, or not a recursive search.
+        for quiet in ["grep -a rent notes.txt", "grep -a -r rent textonly", "rg -uuu rent textonly", "grep rent notes.txt", "rg rent textonly"] {
             assert_eq!(p.docs(quiet), None, "{quiet}");
         }
     }
@@ -266,15 +283,23 @@ mod sh {
             "unzip -l photos.zip",
             "cat photos.zip",
             "git log --oneline",
+            r#"git commit -m "Update report.pdf""#,
+            r#"gh pr create --title "Fix lease.pdf export" --body "See CV.docx""#,
         ] {
             assert_eq!(p.docs(quiet), None, "{quiet}");
         }
     }
 
     #[test]
-    fn the_app_folder_is_left_to_the_command_rules() {
-        let p = Place::new("data");
+    fn in_an_off_limits_place_a_document_counts_by_name_and_nothing_is_looked_inside() {
+        let p = Place::new("offlimits");
         std::fs::write(p.data.join("secret.bin"), fixture!("plain.pdf")).unwrap();
+        std::fs::write(p.data.join("x.pdf"), fixture!("plain.pdf")).unwrap();
+        assert_eq!(p.docs("cat .ssh/lease.pdf").unwrap().target, p.at(".ssh/lease.pdf"));
+        assert!(p.docs("cat .ssh/*.pdf").is_some());
+        assert_eq!(p.docs(&format!("cat {}", p.data.join("x.pdf").display())).unwrap().what, "a PDF");
+        // Not opened there, so a renamed one isn't found (the command's own rules still apply).
+        assert_eq!(p.docs("cat .ssh/scan.bin"), None);
         assert_eq!(p.docs(&format!("cat {}", p.data.join("secret.bin").display())), None);
     }
 }

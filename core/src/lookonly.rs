@@ -1098,10 +1098,12 @@ fn check_path(w: &Word, k: Kind, cwds: &[Option<PathBuf>], data_dir: &Path) -> C
 // Caught: a document named in a program's arguments or after `<` (by its ending, or by what's in it
 // when the file exists, so a renamed one counts), one named inside a script handed to `sh -c`,
 // `python3 -c` and the like, a pattern that picks one (`*.pdf`, or `*` in a folder holding one),
-// names handed on to another program (`$(ls)`, xargs, find -exec), and a search through a folder
-// holding documents with binary files shown as text (grep -a -r, rg -uuu or --text). Not caught: a
-// script or program that finds a document by itself, and one copied or unpacked under another name
-// that the copy no longer looks like (an old .doc whose parts list is past its first 64 KB).
+// names handed on to another program (`$(ls)`, xargs, find -exec), and a recursive search through
+// a folder holding a PDF (grep -r, rg), or any document when it shows binary files as text (grep -a
+// -r, rg -uuu or --text). In an off-limits place only names count: nothing there is looked inside.
+// Not caught: a script or program that finds a document by itself, and one copied or unpacked under
+// another name that the copy no longer looks like (an old .doc whose parts list is past its first
+// 64 KB).
 
 /// What a command reads, for the card and the activity log: where, never what's in it.
 #[derive(Debug, PartialEq)]
@@ -1133,6 +1135,11 @@ const SCRIPT_OPTIONS: &[&str] = &["-c", "-e", "-E", "-p", "--eval", "--command",
 
 /// Options whose value is a file a program writes, not one it reads (`pandoc a.md -o a.pdf`).
 const OUTPUT_OPTIONS: &[&str] = &["--output", "--output-document", "--outdir", "--out", "-output", "--outfile"];
+
+/// Options whose value is a message, not a name (`git commit -m "Update report.pdf"`); `-m` only
+/// for the programs in MESSAGE_M.
+const MESSAGE_OPTIONS: &[&str] = &["--message", "--title", "--body", "--subject"];
+const MESSAGE_M: &[&str] = &["git", "hg", "svn", "jj"];
 
 /// Programs whose `-o` (wget: `-O`) takes the file they write.
 const OUTPUT_O: &[&str] = &["curl", "wget", "pandoc", "sort", "cc", "gcc", "clang", "rustc", "go"];
@@ -1296,9 +1303,10 @@ impl Seen {
         for w in &s.inputs {
             self.word(&Arg { text: &w.text, glob: w.glob, exact: !w.var && !w.subst, script: false }, here);
         }
-        for root in search_roots(&name, args, hands_on) {
+        let (roots, as_text) = search_roots(&name, args, hands_on);
+        for root in roots {
             let p = policy::resolve(&root, here);
-            if p.is_dir() && !self.off_limits(&p) && holds_documents(&p) {
+            if p.is_dir() && holds_documents(&p, as_text) {
                 let shown = p.display().to_string();
                 if !self.folders.contains(&shown) {
                     self.folders.push(shown);
@@ -1340,12 +1348,11 @@ impl Seen {
         if a.exact && !a.glob {
             let p = policy::resolve(t, here);
             if p.is_file() {
-                if self.off_limits(&p) {
-                    return;
-                }
                 let kind = kind_of(t).filter(|(_, sure)| *sure).map(|(k, _)| k);
                 let kind = match kind {
                     Some(k) => Some(k),
+                    // An off-limits place (policy::denied) is never looked inside: its name decides.
+                    None if self.off_limits(&p) => None,
                     None if self.looks < MAX_LOOKS => {
                         self.looks += 1;
                         docs::is_document_file(&p).then(|| kind_of(t).map_or("a document", |(k, _)| k))
@@ -1360,8 +1367,7 @@ impl Seen {
         }
         if t.starts_with('-') && !a.script {
             // --input=lease.pdf: the value (not an output's: --output=lease.pdf).
-            if let Some((opt, v)) = t.split_once('=').filter(|(o, v)| !v.is_empty() && !OUTPUT_OPTIONS.contains(o)) {
-                let _ = opt;
+            if let Some((_, v)) = t.split_once('=').filter(|(o, v)| !v.is_empty() && !OUTPUT_OPTIONS.contains(o) && !MESSAGE_OPTIONS.contains(o)) {
                 self.word(&Arg { text: v, glob: a.glob, exact: a.exact, script: false }, here);
             }
             return;
@@ -1429,11 +1435,10 @@ impl Seen {
         alternatives.iter().any(|a| self.folder_picks(&folder, a))
     }
 
-    /// Whether a name pattern picks a document in a folder: by its ending, or by what's in it.
+    /// Whether a name pattern picks a document in a folder: by its ending, or by what's in it (not
+    /// in an off-limits place, where only names count).
     fn folder_picks(&mut self, folder: &Path, pattern: &str) -> bool {
-        if self.off_limits(folder) {
-            return false;
-        }
+        let names_only = self.off_limits(folder);
         let Ok(entries) = std::fs::read_dir(folder) else { return false };
         for e in entries.flatten().take(5000) {
             let name = e.file_name().to_string_lossy().into_owned();
@@ -1443,7 +1448,7 @@ impl Seen {
             if kind_of(&name).is_some_and(|(_, sure)| sure) {
                 return true;
             }
-            if self.looks < MAX_LOOKS && e.path().is_file() {
+            if !names_only && self.looks < MAX_LOOKS && e.path().is_file() {
                 self.looks += 1;
                 if docs::is_document_file(&e.path()) {
                     return true;
@@ -1515,7 +1520,12 @@ fn not_names(name: &str, args: &[Word]) -> Vec<usize> {
             options_done = true;
         } else if options_done || !t.starts_with('-') || t.len() < 2 {
             first_positional.get_or_insert(i);
-        } else if OUTPUT_OPTIONS.contains(&t) || (t == "-o" && OUTPUT_O.contains(&name)) || (t == "-O" && name == "wget") {
+        } else if OUTPUT_OPTIONS.contains(&t)
+            || MESSAGE_OPTIONS.contains(&t)
+            || (t == "-o" && OUTPUT_O.contains(&name))
+            || (t == "-O" && name == "wget")
+            || (t == "-m" && MESSAGE_M.contains(&name))
+        {
             out.push(i + 1);
             i += 1;
         } else if grep && matches!(t, "-e" | "--regexp") {
@@ -1608,13 +1618,15 @@ fn one(p: &[char], c: char) -> Option<(bool, usize)> {
     }
 }
 
-/// Where a search goes through every file as text, if it does: grep -r with -a (or
-/// --binary-files=text), rg with -a, --text, --binary or -uuu, and find handing what it finds to a
-/// program. Their folders (the current one when none is named).
-fn search_roots(name: &str, args: &[Word], hands_on: bool) -> Vec<String> {
+/// The folders a search goes through (the current one when none is named), and whether it reads
+/// every file as text: grep -r (with -a or --binary-files=text: as text), rg (with -a, --text,
+/// --binary or -uuu: as text), and find handing what it finds to a program (as text: the program
+/// may be `strings`). grep and rg show a PDF's lines even without -a when it has no NUL byte early
+/// on, as an uncompressed PDF often doesn't (a .docx, a zip, always has one).
+fn search_roots(name: &str, args: &[Word], hands_on: bool) -> (Vec<String>, bool) {
     if matches!(name, "find" | "fd") {
         if !hands_on {
-            return Vec::new();
+            return (Vec::new(), false);
         }
         let starts: Vec<String> = args
             .iter()
@@ -1624,10 +1636,10 @@ fn search_roots(name: &str, args: &[Word], hands_on: bool) -> Vec<String> {
             .collect();
         // fd's first word is its pattern.
         let starts = if name == "fd" { starts.into_iter().skip(1).collect() } else { starts };
-        return if starts.is_empty() { vec![".".into()] } else { starts };
+        return (if starts.is_empty() { vec![".".into()] } else { starts }, true);
     }
     if !matches!(name, "grep" | "egrep" | "fgrep" | "rg") {
-        return Vec::new();
+        return (Vec::new(), false);
     }
     let (mut recursive, mut text, mut u) = (name == "rg", false, 0);
     let vals = value_options(name);
@@ -1664,15 +1676,17 @@ fn search_roots(name: &str, args: &[Word], hands_on: bool) -> Vec<String> {
         }
         i += 1;
     }
-    if !(recursive && (text || u >= 3)) {
-        return Vec::new();
+    if !recursive {
+        return (Vec::new(), false);
     }
-    if roots.is_empty() { vec![".".into()] } else { roots }
+    (if roots.is_empty() { vec![".".into()] } else { roots }, text || u >= 3)
 }
 
-/// Whether a folder holds a document anywhere under it, by name; a folder too big to look through
-/// in time counts as holding one. Links aren't followed.
-fn holds_documents(dir: &Path) -> bool {
+/// Whether a folder holds a document anywhere under it, by name (searched as text: any kind;
+/// otherwise a PDF, the only kind grep and rg may show as text). Links aren't followed. A folder too
+/// big to look through in time counts as holding one for a search as text; for a plain one it
+/// doesn't (`rg` in a big code folder would otherwise always ask).
+fn holds_documents(dir: &Path, as_text: bool) -> bool {
     let end = Instant::now() + WALK_TIME;
     let mut stack = vec![dir.to_path_buf()];
     let mut seen = 0;
@@ -1681,13 +1695,16 @@ fn holds_documents(dir: &Path) -> bool {
         for e in entries.flatten() {
             seen += 1;
             if seen > MAX_WALK || Instant::now() > end {
-                return true;
+                return as_text;
             }
             let Ok(ft) = e.file_type() else { continue };
             if ft.is_dir() {
                 stack.push(e.path());
-            } else if ft.is_file() && kind_of(&e.file_name().to_string_lossy()).is_some() {
-                return true;
+            } else if ft.is_file() {
+                let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+                if (as_text && kind_of(&name).is_some()) || name.ends_with(".pdf") {
+                    return true;
+                }
             }
         }
     }
