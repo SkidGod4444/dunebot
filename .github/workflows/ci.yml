@@ -241,7 +241,7 @@ jobs:
               gir1.2-gtk-3.0 dbus dbus-daemon libglib2.0-bin libgl1-mesa-dri libegl-mesa0 fonts-dejavu-core \
               gnome-settings-daemon xwayland dconf-cli ibus at-spi2-core gir1.2-atspi-2.0 \
               libnss3 libasound2t64 libgbm1 libxss1 libxshmfence1 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 \
-              libxcomposite1 libxdamage1 libxrandr2 libxtst6 geoclue-2.0 wl-clipboard gir1.2-gtk-4.0 && break
+              libxcomposite1 libxdamage1 libxrandr2 libxtst6 geoclue-2.0 wl-clipboard && break
             echo "install try $try stalled or failed"
           done
           sudo chmod -R a+r ~/apt-debs
