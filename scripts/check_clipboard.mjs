@@ -4,7 +4,7 @@
 // long (cut, counted); text holding a prompt injection (handed over as it is: the core fences it);
 // the clipboard changing while it's read; writing; and log lines with no clipboard text in them.
 //   node scripts/check_clipboard.mjs
-import { readClipboard, writeClipboard, clipboardAnswer, forCore, logLine, MAX_TEXT } from "../electron/clipboard.mjs";
+import { readClipboard, writeClipboard, clipboardAnswer, forCore, logLine, waylandKind, MAX_TEXT } from "../electron/clipboard.mjs";
 
 let failed = 0;
 const check = (name, ok, got) => {
@@ -154,8 +154,26 @@ cb = fake({ "text/plain": SECRET });
 cb.readText = async () => Promise.reject(new Error("the system said no"));
 f = await forCore(cb, { requestId: "r2", op: "read" });
 check("forCore: a read that throws is an error, no text", f.result.status === "error" && f.result.requestId === "r2" && !("text" in f.result) && f.line === "clipboard: read error", f);
-f = await forCore(fake({ "text/plain": "x" }), { requestId: "r3", op: "read" }, { unfocusedWayland: () => true });
-check("forCore: Wayland with no Dune Bot window in front is said", f.result.note === "wayland-unfocused", f);
+// Wayland: a native Wayland app with no window in front isn't shown the clipboard, so it isn't read.
+cb = fake({ "text/plain": SECRET });
+f = await forCore(cb, { requestId: "r3", op: "read" }, { wayland: () => ({ kind: "native", focused: false }) });
+check("forCore: native Wayland, no Dune Bot window in front: not read, said", f.result.status === "unfocused" && f.result.requestId === "r3" && !("text" in f.result) && cb.textReads === 0 && f.line === "clipboard: read unfocused", { f, textReads: cb.textReads });
+f = await forCore(fake({ "text/plain": "in front" }), { requestId: "r4", op: "read" }, { wayland: () => ({ kind: "native", focused: true }) });
+check("forCore: native Wayland, a Dune Bot window in front: read", f.result.text === "in front", f);
+f = await forCore(fake({ "text/plain": "x11" }), { requestId: "r5", op: "read" }, { wayland: () => ({ kind: "xwayland", focused: false }) });
+check("forCore: under XWayland, behind: read (X11 has no such rule)", f.result.text === "x11", f);
+cb = fake({ "text/plain": "old" });
+f = await forCore(cb, { requestId: "r6", op: "write", text: "new" }, { wayland: () => ({ kind: "native", focused: false }) });
+check("forCore: native Wayland, behind, a copy: tried", f.result.status === "ok" && cb.written === "new", f);
+const kinds = [
+  [{ XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-0" }, "", "native"],
+  [{ XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-0" }, "x11", "xwayland"],
+  [{ WAYLAND_DISPLAY: "wayland-0" }, "", "xwayland"],
+  [{ WAYLAND_DISPLAY: "wayland-0" }, "wayland", "native"],
+  [{ XDG_SESSION_TYPE: "x11", DISPLAY: ":0" }, "", null],
+  [{}, "", null],
+];
+check("waylandKind: native by default in a Wayland session (Electron 38+), XWayland when told", kinds.every(([env, oz, want]) => waylandKind(env, oz) === want), kinds.map(([env, oz]) => waylandKind(env, oz)));
 
 // ---------- the log ----------
 const leaked = lines.filter((l) => [SECRET, "meeting", "Ignore your", "😀", "Made%20up", "npm run", "example.com", "first copy"].some((w) => l.includes(w)));

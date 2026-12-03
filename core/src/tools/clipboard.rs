@@ -76,12 +76,16 @@ pub enum Got {
     Unreadable,
 }
 
-/// What the app said, with its note (Wayland: no Dune Bot window was in front).
+/// What the app said.
 #[derive(Debug, PartialEq)]
 pub struct Read {
     pub got: Got,
-    pub unfocused: bool,
 }
+
+/// Wayland shows the clipboard only to the app in front, and no Dune Bot window was, so the app
+/// didn't read it: what it could see would be nothing, or old (electron/clipboard.mjs).
+const UNFOCUSED_READ: &str = "Dune Bot couldn't read the clipboard: on Wayland only the app in front can see it, and no Dune Bot window was in front. This doesn't mean it's empty. Ask the user to paste the text into the chat instead (or to click a Dune Bot window and ask again).";
+const UNFOCUSED_WRITE: &str = "Dune Bot couldn't copy to the clipboard: on Wayland only the app in front can put something there, and no Dune Bot window was in front, so nothing was copied. Put the text in your reply so the user can copy it themselves (or they can click a Dune Bot window and ask again).";
 
 /// Reads the clipboard: hidden items are refused by the app before their text is read.
 pub async fn read(app: &App) -> Result<Read, String> {
@@ -90,16 +94,17 @@ pub async fn read(app: &App) -> Result<Read, String> {
 }
 
 /// Puts `text` on the clipboard. Whether it may is the caller's to decide.
-pub async fn write(app: &App, text: &str) -> Result<bool, String> {
+pub async fn write(app: &App, text: &str) -> Result<(), String> {
     let answer = app.clipboard(json!({ "op": "write", "text": text })).await?;
-    match answer.get("status").and_then(Value::as_str).unwrap_or("error") {
-        "ok" => Ok(unfocused(&answer)),
-        _ => Err(format!("Dune Bot couldn't copy to the clipboard: {}.", why(&answer))),
-    }
+    parse_write(&answer)
 }
 
-fn unfocused(answer: &Value) -> bool {
-    answer.get("note").and_then(Value::as_str) == Some("wayland-unfocused")
+fn parse_write(answer: &Value) -> Result<(), String> {
+    match answer.get("status").and_then(Value::as_str).unwrap_or("error") {
+        "ok" => Ok(()),
+        "unfocused" => Err(UNFOCUSED_WRITE.into()),
+        _ => Err(format!("Dune Bot couldn't copy to the clipboard: {}.", why(answer))),
+    }
 }
 
 /// The app's error, one short line (it names an API, never what's on the clipboard).
@@ -113,6 +118,7 @@ fn parse_read(answer: &Value) -> Result<Read, String> {
     match answer.get("status").and_then(Value::as_str).unwrap_or("error") {
         "ok" => {}
         "changed" => return Err("The clipboard changed while Dune Bot was reading it. Try again.".into()),
+        "unfocused" => return Err(UNFOCUSED_READ.into()),
         // Fail closed: what a password manager marked hidden couldn't be checked, so nothing was read.
         "unchecked" => {
             return Err(format!(
@@ -139,7 +145,7 @@ fn parse_read(answer: &Value) -> Result<Read, String> {
         "unreadable" => Got::Unreadable,
         _ => Got::Other,
     };
-    Ok(Read { got, unfocused: unfocused(answer) })
+    Ok(Read { got })
 }
 
 /// Line ends made "\n"; other control characters (but tabs) dropped.
@@ -163,8 +169,6 @@ fn count(n: usize) -> String {
 // ---------- the tools ----------
 
 const FENCE_END: &str = "[End of clipboard data]";
-const WAYLAND_READ: &str = "On Wayland the desktop shows the clipboard only to the app in front, and no Dune Bot window was: this is what was on it when the user last used Dune Bot's window. If it isn't what they meant, ask them to click Dune Bot's window and ask again.";
-const WAYLAND_WRITE: &str = "On Wayland the desktop may refuse a copy from an app that isn't in front, and no Dune Bot window was: if pasting gives something else, ask the user to click Dune Bot's window and ask again.";
 
 /// The clipboard's text, fenced as data, saying when it was cut.
 fn fenced(text: &str, total: usize) -> String {
@@ -194,7 +198,7 @@ fn told(r: &Read, os: &str) -> Result<String, String> {
         Got::Unreadable if os == "macos" => return Err("The clipboard says it holds text, but none came back. macOS may be keeping Dune Bot from pasting from other apps: the user can allow Dunebot in System Settings → Privacy & Security → Paste from Other Apps, then try again.".into()),
         Got::Unreadable => return Err("The clipboard says it holds text, but none came back. Ask the user to copy it again, then try again.".into()),
     };
-    Ok(if r.unfocused { format!("{said}\n{WAYLAND_READ}") } else { said })
+    Ok(said)
 }
 
 async fn read_tool(app: &App, thread: &Thread) -> Result<String, String> {
@@ -239,9 +243,8 @@ async fn write_tool(app: &App, thread: &Thread, args: &Value) -> Result<String, 
     // With Ask, the card shows the whole text, in its box.
     let shown = format!("The text ({logged}):\n{}", visible(text));
     app.gate_shown(&thread.id, Action::ClipboardWrite, target, &logged, &shown).await?;
-    let unfocused = write(app, text).await?;
-    let said = format!("Copied {logged} to the user's clipboard (it replaced what was there). They can paste it now.");
-    Ok(if unfocused { format!("{said} {WAYLAND_WRITE}") } else { said })
+    write(app, text).await?;
+    Ok(format!("Copied {logged} to the user's clipboard (it replaced what was there). They can paste it now."))
 }
 
 #[cfg(test)]
@@ -293,8 +296,13 @@ mod tests {
         // An answer the core doesn't know is never read as text.
         assert!(got(json!({ "status": "maybe", "text": "never shown" })).unwrap_err().starts_with("Dune Bot couldn't read the clipboard"));
         assert!(got(json!({ "status": "error", "error": "no clipboard\nhere" })).unwrap_err().starts_with("Dune Bot couldn't read the clipboard: no clipboardhere"));
-        let way = told(&got(json!({ "status": "ok", "kind": "text", "text": "hi", "length": 2, "note": "wayland-unfocused" })).unwrap(), "linux").unwrap();
-        assert!(way.ends_with(WAYLAND_READ), "{way}");
+        // Wayland, no Dune Bot window in front: the app didn't read it, and the agent isn't told it's empty.
+        let away = got(json!({ "status": "unfocused" })).unwrap_err();
+        assert!(away.contains("on Wayland only the app in front can see it") && away.contains("paste the text into the chat") && away.contains("doesn't mean it's empty"), "{away}");
+        let away = parse_write(&json!({ "status": "unfocused" })).unwrap_err();
+        assert!(away.contains("nothing was copied") && away.contains("Put the text in your reply"), "{away}");
+        assert!(parse_write(&json!({ "status": "ok", "written": 3 })).is_ok());
+        assert!(parse_write(&json!({ "status": "error", "error": "no" })).unwrap_err().starts_with("Dune Bot couldn't copy to the clipboard: no"));
     }
 
     #[test]

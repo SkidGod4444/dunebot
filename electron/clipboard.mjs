@@ -139,17 +139,38 @@ export async function clipboardAnswer(cb, m) {
   return { status: "error", error: `no such clipboard request: ${String(m?.op).slice(0, 20)}` };
 }
 
+/** How Dune Bot runs on a Wayland desktop, from its environment and Electron's --ozone-platform:
+ *  null (not Wayland), "native" (a Wayland app: Electron's default there since 38, so Dune Bot's), or
+ *  "xwayland" (started with --ozone-platform=x11, or no Wayland session type to pick Wayland by). */
+export function waylandKind(env, ozone = "") {
+  if (env.XDG_SESSION_TYPE !== "wayland" && !env.WAYLAND_DISPLAY) return null;
+  const native = ozone === "wayland" || ((!ozone || ozone === "auto") && env.XDG_SESSION_TYPE === "wayland");
+  return native ? "native" : "xwayland";
+}
+
+/** Whether a request is left untried on Wayland with no Dune Bot window in front. A native Wayland
+ *  app is shown the clipboard only while it's in front: behind, a read gets nothing, or what was
+ *  offered when it was last in front (whose list of kinds may lack a password manager's mark, so
+ *  the mark couldn't be trusted). Measured on GNOME: wayland/test/clipboard_side.mjs. */
+export function waylandRefuses(kind, focused, op) {
+  return kind === "native" && !focused && op === "read";
+}
+
 /** The core's request answered, as main.mjs sends it back (`clipboard.result`), and the log's line.
- *  `unfocusedWayland`: whether this is Wayland with no Dune Bot window in front (it then shows the
- *  clipboard only to the app in front, and takes a copy only from it). */
-export async function forCore(cb, m, { unfocusedWayland = () => false } = {}) {
+ *  `wayland`: how Dune Bot runs on a Wayland desktop and whether one of its windows is in front
+ *  ({ kind: waylandKind(...), focused }), or null elsewhere. */
+export async function forCore(cb, m, { wayland = () => null } = {}) {
+  const w = wayland();
   let answer;
-  try {
-    answer = await clipboardAnswer(cb, m);
-  } catch (err) {
-    answer = { status: "error", error: String(err?.message ?? err).replace(/\s+/g, " ").slice(0, 200) };
+  if (w && waylandRefuses(w.kind, w.focused, m?.op)) {
+    answer = { status: "unfocused" };
+  } else {
+    try {
+      answer = await clipboardAnswer(cb, m);
+    } catch (err) {
+      answer = { status: "error", error: String(err?.message ?? err).replace(/\s+/g, " ").slice(0, 200) };
+    }
   }
-  if (unfocusedWayland()) answer.note = "wayland-unfocused";
   return { result: { requestId: m?.requestId, ...answer }, line: logLine(m?.op, answer) };
 }
 

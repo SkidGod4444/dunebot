@@ -30,7 +30,7 @@ class Core:
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.cards = []; self.decision = "deny"
-        self.requests = []; self.clip = {"status": "ok", "kind": "empty"}; self.written = []
+        self.requests = []; self.clip = {"status": "ok", "kind": "empty"}; self.written = []; self.write_answer = None
         threading.Thread(target=lambda: [self.q.put(json.loads(l)) for l in self.p.stdout], daemon=True).start()
         self.wait(lambda m: m.get("event") == "ready", 10)
     def answer(self, m):
@@ -38,6 +38,7 @@ class Core:
         req = {k: v for k, v in m.items() if k not in ("event", "requestId")}
         self.requests.append(req)
         if req.get("op") == "write":
+            if self.write_answer: return self.write_answer
             self.written.append(req.get("text"))
             return {"status": "ok", "written": len(req.get("text") or "")}
         return self.clip
@@ -127,9 +128,10 @@ check("empty", status == "done" and "it's empty" in out, f"{out!r}")
 c.clip = {"status": "changed"}
 tool, status, out = c.send(chat, "cbread")
 check("changed while read: try again", status == "failed" and "changed while Dune Bot was reading it" in out, f"{out!r}")
-c.clip = {"status": "ok", "kind": "text", "text": "hello", "length": 5, "note": "wayland-unfocused"}
+c.clip = {"status": "unfocused"}
 tool, status, out = c.send(chat, "cbread")
-check("Wayland with no Dune Bot window in front: says it may be older", status == "done" and "On Wayland the desktop shows the clipboard only to the app in front" in out, f"{out[-200:]!r}")
+check("Wayland with no Dune Bot window in front: couldn't read it, paste it in the chat (never \"empty\")", status == "failed" and "on Wayland only the app in front can see it" in out
+      and "paste the text into the chat" in out and "has no text Dune Bot can see" not in out, f"{out!r}")
 
 # ---------- writing: only once the user asked to copy ----------
 w = c.chat()
@@ -142,6 +144,11 @@ c.send(w, "copy that")
 tool, status, out = c.send(w, write(TO_COPY))
 check("asked: the exact text reaches the app, no card (Always)", status == "done" and c.written == [TO_COPY] and not c.cards
       and out.startswith(f"Copied {len(TO_COPY)} characters to the user's clipboard"), f"{status} {out[:160]!r} {c.written}")
+
+c.write_answer = {"status": "unfocused"}
+tool, status, out = c.send(w, write(TO_COPY))
+check("Wayland with no Dune Bot window in front, a copy: nothing copied, the text goes in the reply", status == "failed" and "nothing was copied" in out and "Put the text in your reply" in out, f"{out!r}")
+c.write_answer = None; c.written = []
 
 modes = {m["action"]: m for m in c.call("settings.get")["modes"]}
 check("Permissions: both rows on every system, Always by default, marked Beta", all(modes.get(k, {}).get("mode") == "always" and modes[k].get("mac") is False and modes[k].get("beta") is True for k in ["clipboard-read", "clipboard-write"])
