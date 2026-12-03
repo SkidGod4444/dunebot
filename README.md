@@ -278,6 +278,8 @@ voice local even with keys saved.
   macOS asks whether to allow pasting from other apps, it names Dunebot. On Wayland the desktop
   shows the clipboard only to the app in front, so with no Dune Bot window there Dune Bot doesn't
   read it: the agent is told it couldn't (not that it's empty), and to ask for the text in the chat.
+  A copy then isn't tried either (GNOME drops it, while Electron says it copied): the agent is told
+  nothing was copied, and puts the text in its answer.
 - **Outlook and OneDrive** (Microsoft 365, every system, **Beta**: `outlook_…` and `onedrive_…`,
   `core/src/connectors/microsoft.rs`): connect it in Permissions › Connectors, and Microsoft asks in
   your browser which account. Personal accounts (Outlook.com, Hotmail) are the target for now: a

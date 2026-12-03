@@ -151,9 +151,10 @@ export function waylandKind(env, ozone = "") {
 /** Whether a request is left untried on Wayland with no Dune Bot window in front. A native Wayland
  *  app is shown the clipboard only while it's in front: behind, a read gets nothing, or what was
  *  offered when it was last in front (whose list of kinds may lack a password manager's mark, so
- *  the mark couldn't be trusted). Measured on GNOME: wayland/test/clipboard_side.mjs. */
-export function waylandRefuses(kind, focused, op) {
-  return kind === "native" && !focused && op === "read";
+ *  the mark couldn't be trusted). And GNOME (mutter) drops a copy from an app that isn't in front,
+ *  while Electron still says it copied. Measured on GNOME: wayland/test/clipboard_side.mjs. */
+export function waylandRefuses(kind, focused) {
+  return kind === "native" && !focused;
 }
 
 /** The core's request answered, as main.mjs sends it back (`clipboard.result`), and the log's line.
@@ -162,7 +163,7 @@ export function waylandRefuses(kind, focused, op) {
 export async function forCore(cb, m, { wayland = () => null } = {}) {
   const w = wayland();
   let answer;
-  if (w && waylandRefuses(w.kind, w.focused, m?.op)) {
+  if (w && waylandRefuses(w.kind, w.focused)) {
     answer = { status: "unfocused" };
   } else {
     try {

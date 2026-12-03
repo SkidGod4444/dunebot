@@ -164,7 +164,9 @@ f = await forCore(fake({ "text/plain": "x11" }), { requestId: "r5", op: "read" }
 check("forCore: under XWayland, behind: read (X11 has no such rule)", f.result.text === "x11", f);
 cb = fake({ "text/plain": "old" });
 f = await forCore(cb, { requestId: "r6", op: "write", text: "new" }, { wayland: () => ({ kind: "native", focused: false }) });
-check("forCore: native Wayland, behind, a copy: tried", f.result.status === "ok" && cb.written === "new", f);
+check("forCore: native Wayland, behind, a copy: not tried, said (GNOME would drop it)", f.result.status === "unfocused" && cb.written === null && f.line === "clipboard: write unfocused", { f, written: cb.written });
+f = await forCore(fake({}), { requestId: "r7", op: "write", text: "new" }, { wayland: () => ({ kind: "native", focused: true }) });
+check("forCore: native Wayland, in front, a copy: tried", f.result.status === "ok", f);
 const kinds = [
   [{ XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-0" }, "", "native"],
   [{ XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-0" }, "x11", "xwayland"],
