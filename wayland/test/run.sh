@@ -52,4 +52,12 @@ if [ -n "${DUNEBOT_WL_LOCATION:-}" ]; then
   sudo -n journalctl -u geoclue -b --no-pager > "$OUT/geoclue.log" 2>&1
   [ "$LOCATION_TEST" = 0 ] || grep -v avahi "$OUT/geoclue.log" | tail -15
 fi
-exit $(( HELPER_TEST || APP_TEST || LOCATION_TEST ))
+# The clipboard on this desktop through the core, natively and under XWayland, with Dune Bot's window
+# in front and not (DUNEBOT_WL_CLIPBOARD_CORE: the core; one CI job builds it). wl-copy, wl-paste and a
+# GTK 4 window are the other app; made-up text only.
+CLIPBOARD_TEST=0
+if [ -n "${DUNEBOT_WL_CLIPBOARD_CORE:-}" ]; then
+  node "$HERE/clipboard_side.mjs" "$DUNEBOT_WL_CLIPBOARD_CORE" "$OUT" | tee "$OUT/clipboard.log"
+  CLIPBOARD_TEST=${PIPESTATUS[0]}
+fi
+exit $(( HELPER_TEST || APP_TEST || LOCATION_TEST || CLIPBOARD_TEST ))
