@@ -130,8 +130,8 @@ tool, status, out = c.send(chat, "cbread")
 check("changed while read: try again", status == "failed" and "changed while Dune Bot was reading it" in out, f"{out!r}")
 c.clip = {"status": "ok", "kind": "text", "text": "Made-up own copy", "length": 16, "ownCopy": True}
 tool, status, out = c.send(chat, "cbread")
-check("Wayland, a read of exactly Dune Bot's own unconfirmed copy: fenced, and says it may not be what's there now", status == "done" and "\nMade-up own copy\n" in out
-      and "may not be what's on the clipboard now" in out and "paste it into the chat" in out, f"{out!r}")
+check("Wayland, a read of exactly Dune Bot's own unconfirmed copy: refused as maybe stale, paste it in the chat", status == "failed" and "Made-up own copy" not in out
+      and "may not be what's on the clipboard now" in out and "paste the text into the chat" in out, f"{out!r}")
 c.clip = {"status": "unfocused"}
 tool, status, out = c.send(chat, "cbread")
 check("Wayland with no Dune Bot window in front: couldn't read it, paste it in the chat (never \"empty\")", status == "failed" and "on Wayland only the app in front can see it" in out

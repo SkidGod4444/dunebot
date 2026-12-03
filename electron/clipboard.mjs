@@ -187,7 +187,7 @@ export async function forCore(cb, m, { wayland = () => null } = {}) {
     answer.unsure = true;
     unconfirmedCopy = typeof m.text === "string" ? m.text : null;
   }
-  // A read of exactly that text may be Chromium's own copy, not what's on the clipboard.
+  // A read of exactly that text may be Chromium's own copy, not what's on the clipboard: the core refuses it.
   if (w?.kind === "native" && m?.op !== "write" && answer.kind === "text" && unconfirmedCopy !== null && answer.length === clip(unconfirmedCopy, Infinity).length && unconfirmedCopy.startsWith(answer.text ?? "\0")) answer.ownCopy = true;
   return { result: { requestId: m?.requestId, ...answer }, line: logLine(m?.op, answer) };
 }

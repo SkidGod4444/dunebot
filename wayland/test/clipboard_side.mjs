@@ -428,7 +428,7 @@ async function driver() {
     await toFront(DUNE);
     r = await bot({ op: "turn", text: "cbread" });
     fact("read_clipboard in front, after that: what the agent was told", r);
-    check(r.output.includes(theirs) || r.output.includes("may not be what's on the clipboard now"), "read_clipboard in front after an unconfirmed copy: what the other app copied, or said it may be Dune Bot's own copy", r);
+    check(r.output.includes(theirs) || (r.status === "failed" && r.output.includes("may not be what's on the clipboard now") && !r.output.includes(t)), "read_clipboard in front after an unconfirmed copy: what the other app copied, or refused as maybe Dune Bot's own copy", r);
 
     // 5. Through the core: the other app in front (as after asking from the bar, or doing something else).
     t = tag("text while behind");

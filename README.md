@@ -281,8 +281,9 @@ voice local even with keys saved.
   A copy then isn't tried either (GNOME drops it, while Electron says it copied): the agent is told
   nothing was copied, and puts the text in its answer. In front, GNOME takes a copy only after a key
   press or click in a Dune Bot window, which Dune Bot can't see, so the agent is told the copy is
-  unconfirmed and puts the text in its answer too; a later read of exactly that text says it may be
-  Dune Bot's own copy, not what's on the clipboard now. Under XWayland (`--ozone-platform=x11`)
+  unconfirmed and puts the text in its answer too. A later read that gives back exactly that text
+  is refused as maybe stale (Chromium hands a dropped copy back as if it were there), with the same
+  "paste it into the chat". Under XWayland (`--ozone-platform=x11`)
   none of this applies.
 - **Outlook and OneDrive** (Microsoft 365, every system, **Beta**: `outlook_…` and `onedrive_…`,
   `core/src/connectors/microsoft.rs`): connect it in Permissions › Connectors, and Microsoft asks in
