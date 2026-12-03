@@ -667,6 +667,12 @@ fn clip(s: &str, max: usize) -> String {
 }
 
 async fn run_command(app: &App, thread: &Thread, args: &Value) -> Result<String, String> {
+    // Listen for Stop from the start: notify_waiters reaches only those already listening, and the
+    // checks below (the documents' walk, a card) take time. A Stop before this is in `cancelled`.
+    let stop = app.stop_signal(&thread.id);
+    let stopped = stop.notified();
+    tokio::pin!(stopped);
+    stopped.as_mut().enable();
     let command = arg(args, "command")?.trim();
     if command.is_empty() {
         return Err("The command is empty.".into());
@@ -743,12 +749,14 @@ async fn run_command(app: &App, thread: &Thread, args: &Value) -> Result<String,
             }
         }
     }
+    if app.cancelled.lock().unwrap_or_else(|e| e.into_inner()).contains(&thread.id) {
+        return Err("The user stopped this command.".into());
+    }
     let child = cmd.spawn().map_err(|e| format!("Could not start the command: {e}"))?;
     let group = KillGroup(child.id());
-    let stop = app.stop_signal(&thread.id);
     let waited = tokio::select! {
         r = tokio::time::timeout(Duration::from_secs(secs), child.wait_with_output()) => r,
-        _ = stop.notified() => return Err("The user stopped this command.".into()),
+        _ = &mut stopped => return Err("The user stopped this command.".into()),
     };
     if waited.is_ok() {
         std::mem::forget(group);

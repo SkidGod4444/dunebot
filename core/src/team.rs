@@ -879,7 +879,9 @@ mod tests {
         let lead = r.bot("Lead", "Plans").await;
         let ops = r.bot("Ops", "Runs commands carefully").await;
         let chat = r.chat(&lead.id);
-        r.say(&chat, "ask Ops run sleep 31").await;
+        // Windows' cmd has no `sleep`: there the command failed at once, and the test passed only
+        // when Stop won that race. ping waits about 31 s on every system.
+        r.say(&chat, if cfg!(windows) { "ask Ops run ping -n 32 127.0.0.1" } else { "ask Ops run sleep 31" }).await;
         until("Ops's command", 10, || {
             r.chats_of(&ops).first().is_some_and(|t| r.app.db(|d| d.messages(&t.id)).unwrap().iter().any(|m| m.role == "tool" && m.meta["status"] == "running"))
         })
