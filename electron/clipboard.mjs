@@ -160,6 +160,11 @@ export function waylandRefuses(kind, focused) {
   return kind === "native" && !focused;
 }
 
+/** Dune Bot's last copy on native Wayland, which it couldn't confirm took. When the copy is dropped
+ *  (no key press or click in its window yet), Chromium still hands that text back to Dune Bot's own
+ *  reads, even with its window in front and something else on the clipboard (seen on GNOME). */
+let unconfirmedCopy = null;
+
 /** The core's request answered, as main.mjs sends it back (`clipboard.result`), and the log's line.
  *  `wayland`: how Dune Bot runs on a Wayland desktop and whether one of its windows is in front
  *  ({ kind: waylandKind(...), focused }), or null elsewhere. */
@@ -178,7 +183,12 @@ export async function forCore(cb, m, { wayland = () => null } = {}) {
   // Native Wayland, in front: GNOME takes the copy only after a key press or click in a Dune Bot window
   // (Chromium logs "No serial found for selection" and drops it otherwise), and Electron says it copied
   // either way: the core is told it's unconfirmed.
-  if (w?.kind === "native" && m?.op === "write" && answer.status === "ok") answer.unsure = true;
+  if (w?.kind === "native" && m?.op === "write" && answer.status === "ok") {
+    answer.unsure = true;
+    unconfirmedCopy = typeof m.text === "string" ? m.text : null;
+  }
+  // A read of exactly that text may be Chromium's own copy, not what's on the clipboard.
+  if (w?.kind === "native" && m?.op !== "write" && answer.kind === "text" && unconfirmedCopy !== null && answer.length === clip(unconfirmedCopy, Infinity).length && unconfirmedCopy.startsWith(answer.text ?? "\0")) answer.ownCopy = true;
   return { result: { requestId: m?.requestId, ...answer }, line: logLine(m?.op, answer) };
 }
 

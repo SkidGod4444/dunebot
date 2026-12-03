@@ -170,6 +170,17 @@ f = await forCore(fake({}), { requestId: "r7", op: "write", text: "new" }, { way
 check("forCore: native Wayland, in front, a copy: tried, said unconfirmed", f.result.status === "ok" && f.result.unsure === true && f.line === "clipboard: wrote 3 characters (unconfirmed: Wayland)", f);
 f = await forCore(fake({}), { requestId: "r8", op: "write", text: "new" }, { wayland: () => ({ kind: "xwayland", focused: true }) });
 check("forCore: under XWayland, a copy: not said unconfirmed", f.result.status === "ok" && !f.result.unsure, f);
+// Native Wayland: a read of exactly Dune Bot's own unconfirmed copy is flagged (Chromium hands a dropped copy back).
+const native = { wayland: () => ({ kind: "native", focused: true }) };
+await forCore(fake({}), { requestId: "r9", op: "write", text: "Dune Bot's command" }, native);
+f = await forCore(fake({ "text/plain": "Dune Bot's command" }), { requestId: "r10", op: "read" }, native);
+check("forCore: native, a read of exactly its own unconfirmed copy: flagged", f.result.text === "Dune Bot's command" && f.result.ownCopy === true, f);
+f = await forCore(fake({ "text/plain": "something the user copied" }), { requestId: "r11", op: "read" }, native);
+check("forCore: native, a read of something else: not flagged", f.result.text === "something the user copied" && !f.result.ownCopy, f);
+f = await forCore(fake({ "text/plain": "Dune Bot's command" }), { requestId: "r12", op: "read" }, { wayland: () => ({ kind: "xwayland", focused: true }) });
+check("forCore: under XWayland: not flagged (X11 copies take)", !f.result.ownCopy, f);
+f = await forCore(fake({ "text/plain": "Dune Bot's" }), { requestId: "r13", op: "read" }, native);
+check("forCore: native, only the start of its copy: not flagged", !f.result.ownCopy, f);
 const kinds = [
   [{ XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-0" }, "", "native"],
   [{ XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-0" }, "x11", "xwayland"],

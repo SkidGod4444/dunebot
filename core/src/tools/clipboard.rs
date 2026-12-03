@@ -76,11 +76,15 @@ pub enum Got {
     Unreadable,
 }
 
-/// What the app said.
+/// What the app said. `own_copy`: the text is exactly Dune Bot's own last copy, which it couldn't
+/// confirm took (native Wayland): Chromium hands a dropped copy back as if it were on the clipboard.
 #[derive(Debug, PartialEq)]
 pub struct Read {
     pub got: Got,
+    pub own_copy: bool,
 }
+
+const OWN_COPY: &str = "This is exactly the text Dune Bot itself last copied, and on Wayland Dune Bot can't confirm that copy took: it may not be what's on the clipboard now. If the user copied something since, ask them to paste it into the chat.";
 
 /// Wayland shows the clipboard only to the app in front, and no Dune Bot window was, so the app
 /// didn't read it: what it could see would be nothing, or old (electron/clipboard.mjs).
@@ -150,7 +154,7 @@ fn parse_read(answer: &Value) -> Result<Read, String> {
         "unreadable" => Got::Unreadable,
         _ => Got::Other,
     };
-    Ok(Read { got })
+    Ok(Read { got, own_copy: answer.get("ownCopy").and_then(Value::as_bool).unwrap_or(false) })
 }
 
 /// Line ends made "\n"; other control characters (but tabs) dropped.
@@ -203,7 +207,7 @@ fn told(r: &Read, os: &str) -> Result<String, String> {
         Got::Unreadable if os == "macos" => return Err("The clipboard says it holds text, but none came back. macOS may be keeping Dune Bot from pasting from other apps: the user can allow Dunebot in System Settings → Privacy & Security → Paste from Other Apps, then try again.".into()),
         Got::Unreadable => return Err("The clipboard says it holds text, but none came back. Ask the user to copy it again, then try again.".into()),
     };
-    Ok(said)
+    Ok(if r.own_copy { format!("{said}\n{OWN_COPY}") } else { said })
 }
 
 async fn read_tool(app: &App, thread: &Thread) -> Result<String, String> {
@@ -303,6 +307,10 @@ mod tests {
         // An answer the core doesn't know is never read as text.
         assert!(got(json!({ "status": "maybe", "text": "never shown" })).unwrap_err().starts_with("Dune Bot couldn't read the clipboard"));
         assert!(got(json!({ "status": "error", "error": "no clipboard\nhere" })).unwrap_err().starts_with("Dune Bot couldn't read the clipboard: no clipboardhere"));
+        // Native Wayland: a read of exactly Dune Bot's own unconfirmed copy says it may not be what's there.
+        let own = told(&got(json!({ "status": "ok", "kind": "text", "text": "mine", "length": 4, "ownCopy": true })).unwrap(), "linux").unwrap();
+        assert!(own.starts_with("[From the user's clipboard") && own.contains("\nmine\n") && own.ends_with(OWN_COPY), "{own}");
+        assert!(!told(&got(json!({ "status": "ok", "kind": "text", "text": "theirs", "length": 6 })).unwrap(), "linux").unwrap().contains(OWN_COPY));
         // Wayland, no Dune Bot window in front: the app didn't read it, and the agent isn't told it's empty.
         let away = got(json!({ "status": "unfocused" })).unwrap_err();
         assert!(away.contains("on Wayland only the app in front can see it") && away.contains("paste the text into the chat") && away.contains("doesn't mean it's empty"), "{away}");

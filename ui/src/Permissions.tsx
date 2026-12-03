@@ -127,7 +127,7 @@ export function Permissions() {
           )}
           {r.action === "clipboard-write" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              Puts text on your clipboard, replacing what's there, only when you ask in a chat ("copy that", "put the command on my clipboard"), so a web page or a file can't plant something there. Never for a schedule or another bot, and from your phone only with "Let my phone run actions" on. On Ask, the card shows the whole text first. On Wayland it copies only while a Dune Bot window is in front; otherwise it says so, and the text is in its answer for you to copy.
+              Puts text on your clipboard, replacing what's there, only when you ask in a chat ("copy that", "put the command on my clipboard"), so a web page or a file can't plant something there. Never for a schedule or another bot, and from your phone only with "Let my phone run actions" on. On Ask, the card shows the whole text first. On Wayland it copies only while a Dune Bot window is in front, and can't confirm the copy took, so the text is in its answer too.
             </p>
           )}
           {r.action === "quick-reminders" && r.mode !== "never" && (
