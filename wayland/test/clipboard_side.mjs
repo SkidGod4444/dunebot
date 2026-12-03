@@ -136,13 +136,15 @@ async function driver() {
   const have = (cmd) => spawnSync("sh", ["-c", `command -v ${cmd}`]).status === 0;
   if (!check(CORE && fs.existsSync(CORE) && ELECTRON && fs.existsSync(ELECTRON) && have("wl-copy") && have("wl-paste"), "the core, a Linux Electron, wl-copy and wl-paste", { CORE, ELECTRON })) finish();
 
-  /** Shell.Eval: the script must end with JSON.stringify(...). */
+  /** Shell.Eval: the script must end with JSON.stringify(...). `lastRaw`: gdbus's answer when it can't be read. */
+  let lastRaw = "";
   const ev = (js) => {
     const r = spawnSync("gdbus", ["call", "--session", "--dest", "org.gnome.Shell", "--object-path", "/org/gnome/Shell", "--method", "org.gnome.Shell.Eval", js], { encoding: "utf8", timeout: 10_000 });
     const m = (r.stdout ?? "").trim().match(/^\(true, '(.*)'\)$/s);
     try {
-      return m ? JSON.parse(m[1]) : undefined;
+      return JSON.parse(m[1]);
     } catch {
+      lastRaw = `${(r.stdout ?? "").trim()} ${(r.stderr ?? "").trim()}`.slice(0, 300);
       return undefined;
     }
   };
@@ -177,6 +179,15 @@ async function driver() {
     return r.status === 0 ? r.stdout : { status: r.status, error: (r.stderr || r.error?.message || "").trim().slice(0, 120) };
   };
 
+  // run.sh's app side ends by locking the screen: unlock it (as the user would), so windows can come to the front.
+  const locked = () => ev("JSON.stringify(Main.screenShield.locked)");
+  fact("the screen was locked when this began", locked());
+  for (let i = 0; i < 50 && locked() !== false; i++) {
+    ev("Main.screenShield.deactivate(false); JSON.stringify(true)");
+    await sleep(200);
+  }
+  if (!check(locked() === false, "the screen is unlocked", { locked: locked(), lastRaw })) finish();
+
   // The other app's window (GTK 4): in front when Dune Bot's isn't; offers text with a password mark.
   const other = spawn("python3", ["-I", path.join(HERE, "clip_other.py")], { stdio: ["pipe", "pipe", fs.openSync(path.join(OUT, "clipboard-other.err"), "w")], env: { ...process.env, GDK_BACKEND: "wayland" } });
   const otherLines = [];
@@ -189,7 +200,7 @@ async function driver() {
     return otherLines.slice(n).join(" ");
   };
   for (let i = 0; i < 100 && !titles().includes("other-app"); i++) await sleep(200);
-  if (!check(titles().includes("other-app"), "the other app's window is up", { titles: titles(), lines: otherLines })) finish();
+  if (!check(titles().includes("other-app"), "the other app's window is up", { titles: titles(), lines: otherLines, lastRaw })) finish();
 
   const display = ev("JSON.stringify(imports.gi.GLib.getenv('DISPLAY'))");
   const secrets = [];
