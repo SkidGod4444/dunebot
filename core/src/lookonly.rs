@@ -1143,7 +1143,7 @@ const WRAPPERS: &[&str] = &["sudo", "doas", "time", "nohup", "nice", "env", "com
 
 /// Programs that search folders: they leave out binary files (a file with a NUL byte early on)
 /// unless told to show them as text.
-const SEARCHERS: &[&str] = &["grep", "egrep", "fgrep", "rg", "ag", "ack", "git grep"];
+const SEARCHERS: &[&str] = &["grep", "egrep", "fgrep", "rg", "ag", "ack", "git grep", "rga", "pdfgrep"];
 
 /// The options after which comes a script, not a name (`sh -c '…'`, `python3 -c "…"`).
 const SCRIPT_OPTIONS: &[&str] = &["-c", "-e", "-E", "-p", "--eval", "--command", "-Command", "-command", "/c", "/C"];
@@ -1171,17 +1171,24 @@ pub fn documents(cmd: &str, cwd: &Path, data_dir: &Path) -> Option<Documents> {
     let parsed = if cfg!(windows) { None } else { Parser::new(cmd).parse().ok() };
     match parsed {
         Some(segs) => {
-            let passes = segs.iter().any(|s| {
-                let n = program(s);
-                RUNS_ON_NAMES.contains(&n.as_str())
-                    || (n == "find" && s.words.iter().any(|w| matches!(w.text.as_str(), "-exec" | "-execdir" | "-ok" | "-okdir")))
-            });
-            seen.handed = handed(&segs);
+            // Names handed on by xargs or find -exec, and those a `$(…)` gives the command around
+            // it, count only when they go to a program that shows content (`| xargs cat`, not
+            // `| xargs rm`; `cat $(ls)`, not `cp $(ls) backup/`).
+            let passed = handed(&segs);
             // `cd` moves where the names after it are looked for (close enough: a cd that fails
             // leaves the folder, and a later name is still caught by its ending).
             let mut here = cwd.to_path_buf();
-            for s in &segs {
-                seen.segment(s, &here, passes);
+            for (i, s) in segs.iter().enumerate() {
+                let hands = if s.nested {
+                    // The command around it: the parser gives the inner ones first.
+                    segs[i + 1..].iter().find(|t| !t.nested).and_then(|t| {
+                        let (n, a) = split(&t.words);
+                        reads_as(&n, a)
+                    })
+                } else {
+                    passed
+                };
+                seen.segment(s, &here, hands);
                 if program(s) == "cd" && !s.nested {
                     if let Some(w) = s.words.get(1).filter(|w| !w.var && !w.subst && !w.glob && w.text != "-") {
                         here = policy::resolve(&w.text, &here);
@@ -1234,17 +1241,29 @@ fn receiver<'a>(name: &str, args: &'a [Word]) -> Option<&'a [Word]> {
     }
 }
 
-/// What a folder's files handed on by find or xargs are read as: as text, unless the program they
-/// go to is a search that leaves binary files out.
-fn handed(segs: &[Segment]) -> Shows {
+/// What the names xargs or find -exec hands on are read as; None when nothing hands them on, or
+/// the program they go to doesn't show content (`xargs rm`, `-exec chmod`).
+fn handed(segs: &[Segment]) -> Option<Shows> {
     segs.iter()
         .find_map(|s| {
             let (n, args) = split(&s.words);
             let words = receiver(&n, args)?;
             let (r, rest) = split(words);
-            Some(if SEARCHERS.contains(&r.as_str()) { search_flags(&r, rest).shows } else { Shows::Text })
+            Some(reads_as(&r, rest))
         })
-        .unwrap_or(Shows::Text)
+        .flatten()
+}
+
+/// How a program reads the files it's given: None when it doesn't show their content; a search's
+/// own way; otherwise as text.
+fn reads_as(name: &str, args: &[Word]) -> Option<Shows> {
+    if name.is_empty() || quiet(name, args) {
+        None
+    } else if SEARCHERS.contains(&name) {
+        Some(search_flags(name, args).shows)
+    } else {
+        Some(Shows::Text)
+    }
 }
 
 /// A command's program, as its name alone ("/usr/bin/grep" → "grep", "TYPE.EXE" → "type"), past
@@ -1367,8 +1386,6 @@ struct Seen {
     /// The programs that read them.
     by: Vec<String>,
     looks: usize,
-    /// What a folder's files handed on by find or xargs are read as.
-    handed: Shows,
     /// Where this line copies or moves a document to.
     copies: Vec<PathBuf>,
 }
@@ -1388,10 +1405,11 @@ impl Seen {
         policy::denied(p, &self.data_dir).is_some()
     }
 
-    fn segment(&mut self, s: &Segment, here: &Path, passes: bool) {
+    /// `hands`: the names this one finds go on to a program that shows content (`cat $(ls)`,
+    /// `find … | xargs cat`), which reads them so.
+    fn segment(&mut self, s: &Segment, here: &Path, hands: Option<Shows>) {
         let (name, args) = split(&s.words);
-        // The names this one finds go on to another program: `cat $(ls)`, `find … | xargs cat`.
-        let hands_on = passes || s.nested;
+        let hands_on = hands.is_some();
         let quiet = quiet(&name, args);
         self.copy(&name, args, here);
         let before = self.count();
@@ -1423,7 +1441,7 @@ impl Seen {
         for w in &s.inputs {
             self.word(&Arg { text: &w.text, glob: w.glob, exact: !w.var && !w.subst, script: false }, here);
         }
-        self.searches(&name, args, hands_on, here);
+        self.searches(&name, args, hands, here);
         // The program that reads them: not one that only hands their names on (`$(ls)`, find).
         if self.count() > before && !name.is_empty() && !quiet && !self.by.contains(&name) {
             self.by.push(name);
@@ -1462,9 +1480,12 @@ impl Seen {
 
     /// A search through folders (grep -r, rg, git grep; find handing on what it finds): each folder
     /// holding a document it would show as text.
-    fn searches(&mut self, name: &str, args: &[Word], hands_on: bool, here: &Path) {
+    fn searches(&mut self, name: &str, args: &[Word], hands: Option<Shows>, here: &Path) {
         let (roots, shows) = if matches!(name, "find" | "fd") {
-            if !hands_on {
+            let Some(shows) = hands else { return };
+            // `-name '*.rs'`: only files of another kind go on.
+            let names: Vec<&str> = args.windows(2).filter(|w| matches!(w[0].text.as_str(), "-name" | "-iname")).map(|w| w[1].text.as_str()).collect();
+            if !names.is_empty() && names.iter().all(|n| n.rsplit_once('.').is_some_and(|(_, ext)| !ext.contains(['*', '?', '[', '{'])) && kind_of(n).is_none()) {
                 return;
             }
             let starts: Vec<String> = args
@@ -1475,7 +1496,7 @@ impl Seen {
                 .collect();
             // fd's first word is its pattern.
             let starts = if name == "fd" { starts.into_iter().skip(1).collect() } else { starts };
-            (starts, self.handed)
+            (starts, shows)
         } else if SEARCHERS.contains(&name) {
             let f = search_flags(name, args);
             if !f.recursive {
@@ -1570,7 +1591,7 @@ impl Seen {
                     self.word(&Arg { text: &w.text, glob: w.glob, exact: !w.var, script }, cwd);
                 }
             }
-            self.searches(&name, args, false, cwd);
+            self.searches(&name, args, None, cwd);
             if self.count() > before && !quiet && !self.by.contains(&name) {
                 self.by.push(name);
             }
@@ -1892,17 +1913,21 @@ struct SearchFlags {
 /// What a search's options say. grep goes through folders with -r; rg, ag, ack and git grep always
 /// do. Shown as text only with grep's or git grep's -a, --text or --binary-files=text, or rg's -a
 /// or --text: rg's --binary and -uuu print "binary file matches" and no lines, so they leave binary
-/// files out as plain rg does. The window is where each looks for a NUL byte: grep and rg read
-/// 32 KB first (rg 64 KB: 32 KB asks more, never less), git grep 8,000 bytes, ack (Perl's -B) the
-/// first block; ag's is like grep's.
+/// files out as plain rg does. The window is where each looks for a NUL byte, checked on made-up
+/// files (2026-12-03): macOS's grep 32 KB, rg 64 KB (32 KB here: asks more, never less), git grep
+/// 8,000 bytes. Not checked (not installed): ack (Perl's -B, the first block: 512 here) and ag
+/// (taken as grep's). rga and pdfgrep read documents' text; rg --pre and git grep --textconv run a
+/// program on each file that may: all as text.
 fn search_flags(name: &str, args: &[Word]) -> SearchFlags {
     let window = match name {
         "git grep" => 8000,
         "ack" => 512,
         _ => 32 * 1024,
     };
-    let mut f = SearchFlags { recursive: !matches!(name, "grep" | "egrep" | "fgrep"), shows: Shows::Plain(window), roots: Vec::new() };
-    let mut text = false;
+    let grep_like = matches!(name, "grep" | "egrep" | "fgrep" | "pdfgrep");
+    let mut f = SearchFlags { recursive: !grep_like, shows: Shows::Plain(window), roots: Vec::new() };
+    // rga and pdfgrep read the text inside documents.
+    let mut text = matches!(name, "rga" | "pdfgrep");
     let vals = search_values(name);
     let skip = not_names(name, args);
     let mut options_done = false;
@@ -1917,12 +1942,17 @@ fn search_flags(name: &str, args: &[Word]) -> SearchFlags {
         } else if t.starts_with("--") {
             match t {
                 "--recursive" | "--dereference-recursive" | "--directories=recurse" => f.recursive = true,
-                "--text" | "--binary-files=text" => text = true,
+                // rg --pre runs a program (pdftotext) on each file; git grep --textconv may too.
+                "--text" | "--binary-files=text" | "--textconv" => text = true,
+                _ if t.starts_with("--pre=") => text = true,
                 "--binary-files" => {
                     text |= args.get(i + 1).is_some_and(|v| v.text == "text");
                     i += 1;
                 }
-                _ if vals.contains(&t) => i += 1,
+                _ if vals.contains(&t) => {
+                    text |= t == "--pre";
+                    i += 1;
+                }
                 _ => {}
             }
         } else if vals.contains(&t) {
@@ -1930,7 +1960,7 @@ fn search_flags(name: &str, args: &[Word]) -> SearchFlags {
             i += 1;
         } else {
             let cluster = &t[1..];
-            f.recursive |= matches!(name, "grep" | "egrep" | "fgrep") && cluster.contains(['r', 'R']);
+            f.recursive |= grep_like && cluster.contains(['r', 'R']);
             text |= matches!(name, "grep" | "egrep" | "fgrep" | "rg" | "git grep") && cluster.contains('a');
         }
         i += 1;
@@ -1947,6 +1977,11 @@ fn search_values(name: &str) -> &'static [&'static str] {
         "ag" => &["-A", "-B", "-C", "-G", "-g", "-m", "--depth", "--ignore", "--file-search-regex", "--color-match", "--pager"],
         "ack" => &["-A", "-B", "-C", "-m", "-g", "--type", "--ignore-dir", "--ignore-file", "--match", "--output", "--pager"],
         "git grep" => &["-e", "-f", "-A", "-B", "-C", "-m", "--max-depth", "--threads", "-O", "--open-files-in-pager", "--max-count"],
+        "rg" | "rga" => &[
+            "-e", "-f", "-m", "-A", "-B", "-C", "-g", "-t", "-T", "-j", "-M", "--regexp", "--file", "--max-count", "--glob", "--iglob", "--type",
+            "--type-not", "--threads", "--max-depth", "--max-columns", "--sort", "--sortr", "--color", "--colors", "--pre", "--pre-glob",
+        ],
+        "pdfgrep" => &["-e", "-f", "-m", "-A", "-B", "-C", "--regexp", "--file", "--max-count", "--include", "--exclude", "--password", "--page-range"],
         n => value_options(n),
     }
 }

@@ -35,7 +35,7 @@ impl Place {
         std::fs::create_dir_all(root.join("textonly/deeper")).unwrap();
         std::fs::create_dir_all(root.join("wordonly")).unwrap();
         std::fs::create_dir_all(root.join(".ssh")).unwrap();
-        for d in ["squeezed", "open", "late", "early"] {
+        for d in ["squeezed", "open", "late", "early", "past32k", "within32k", "code/src"] {
             std::fs::create_dir_all(root.join(d)).unwrap();
         }
         std::fs::create_dir_all(&data).unwrap();
@@ -70,6 +70,13 @@ impl Place {
             ("late/late.pdf", &late_nul(9000)),
             // At 1,000: past ack's first block, inside git grep's 8,000.
             ("early/early.pdf", &late_nul(1000)),
+            // Either side of grep's 32 KB.
+            ("past32k/a.pdf", &late_nul(40_000)),
+            ("within32k/a.pdf", &late_nul(20_000)),
+            // A code folder holding a PDF and a Word file.
+            ("code/src/main.rs", b"fn main() {}\n"),
+            ("code/spec.pdf", UNCOMPRESSED),
+            ("code/notes.docx", fixture!("report.docx")),
         ];
         for (name, bytes) in files {
             std::fs::write(root.join(name), bytes).unwrap();
@@ -313,9 +320,48 @@ mod sh {
         assert_eq!(p.docs("rg rent late"), None);
         assert!(p.docs("ack rent early").is_some());
         assert_eq!(p.docs("git grep rent early"), None);
+        assert!(p.docs("grep -r rent past32k").is_some());
+        assert_eq!(p.docs("grep -r rent within32k"), None);
+        // (rg looks at 64 KB: this asks for it where rg itself would leave the file out.)
+        assert!(p.docs("rg rent past32k").is_some());
+        // Programs that read documents' text, or run one on each file.
+        for cmd in ["rga rent squeezed", "pdfgrep -r rent squeezed", "rg --pre pdftotext rent squeezed", "rg --pre=pdftotext rent squeezed", "git grep --textconv rent squeezed"] {
+            assert!(p.docs(cmd).is_some(), "{cmd}");
+        }
         // A document named to grep counts, compressed or not.
         assert!(p.docs("grep rent squeezed/made.pdf").is_some());
         assert!(p.docs("rg rent squeezed/*.pdf").is_some());
+    }
+
+    #[test]
+    fn names_handed_to_a_program_that_shows_nothing_dont_count() {
+        let p = Place::new("handed-quiet");
+        for quiet in [
+            "find . -type f | xargs wc -l",
+            "wc -l $(find . -name '*.rs')",
+            "find . -name '*.pdf' -exec rm {} \\;",
+            "find . -name '*.pdf' -exec chmod 600 {} +",
+            "find . -type f -exec ls -l {} +",
+            "find . -name '*.pdf' -exec cp {} sub \\;",
+            "ls | xargs rm",
+            "ls | xargs -0 sudo rm -f",
+            "cp $(ls *.pdf) sub",
+            "rm $(find . -name '*.docx')",
+            // find picking only another kind: what it hands on isn't a document.
+            "find code -name '*.rs' -exec cat {} +",
+            "find code -name '*.rs' | xargs cat",
+        ] {
+            assert_eq!(p.docs(quiet), None, "{quiet}");
+        }
+        for cmd in ["find . -type f | xargs cat", "strings $(ls *.pdf)", "cat $(find code -name '*.pdf')", "find code -name '*.rs' -o -name '*.pdf' -exec cat {} +"] {
+            assert!(p.docs(cmd).is_some(), "{cmd}");
+        }
+        // A code folder holding an uncompressed PDF and a Word file: plain rg asks for the PDF;
+        // with only the Word file left, it doesn't.
+        assert!(p.docs("rg main code").is_some());
+        std::fs::remove_file(p.root.join("code/spec.pdf")).unwrap();
+        assert_eq!(p.docs("rg main code"), None);
+        assert_eq!(p.docs("grep -rn main code"), None);
     }
 
     #[test]
