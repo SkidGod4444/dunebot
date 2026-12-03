@@ -9,6 +9,17 @@ macro_rules! fixture {
     };
 }
 
+/// A made-up uncompressed PDF: its words are plain text in the file.
+const UNCOMPRESSED: &[u8] = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\nBT (made-up rent words) Tj ET\n%%EOF\n";
+
+/// A made-up PDF whose first NUL byte is at `at`.
+fn late_nul(at: usize) -> Vec<u8> {
+    let mut v = b"%PDF-1.4\n(made-up rent words) Tj\n".to_vec();
+    v.resize(at, b'a');
+    v.extend_from_slice(b"\0\0 stream\n");
+    v
+}
+
 /// A folder of made-up files, removed when the test ends.
 struct Place {
     root: PathBuf,
@@ -24,6 +35,9 @@ impl Place {
         std::fs::create_dir_all(root.join("textonly/deeper")).unwrap();
         std::fs::create_dir_all(root.join("wordonly")).unwrap();
         std::fs::create_dir_all(root.join(".ssh")).unwrap();
+        for d in ["squeezed", "open", "late", "early"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
         std::fs::create_dir_all(&data).unwrap();
         let files: &[(&str, &[u8])] = &[
             ("lease.pdf", fixture!("plain.pdf")),
@@ -48,6 +62,14 @@ impl Place {
             // An off-limits place (policy::denied): named, never looked inside.
             (".ssh/lease.pdf", fixture!("plain.pdf")),
             (".ssh/scan.bin", fixture!("plain.pdf")),
+            // For folder searches. A compressed PDF (made-up, a NUL byte at 272): binary to grep
+            // and rg. An uncompressed one: no NUL byte, so they show its lines.
+            ("squeezed/made.pdf", fixture!("made-by-macos.pdf")),
+            ("open/plain.pdf", UNCOMPRESSED),
+            // Its first NUL byte at 9,000: past git grep's 8,000, inside grep's 32 KB.
+            ("late/late.pdf", &late_nul(9000)),
+            // At 1,000: past ack's first block, inside git grep's 8,000.
+            ("early/early.pdf", &late_nul(1000)),
         ];
         for (name, bytes) in files {
             std::fs::write(root.join(name), bytes).unwrap();
@@ -113,7 +135,15 @@ fn word_by_word_a_command_reading_a_document_is_caught() {
     assert_eq!(p.loose("findstr /c:rent scan.bin").unwrap().what, "a document");
     assert_eq!(p.loose("more < report.docx").unwrap().what, "a Word document");
     assert!(p.loose(r#"python -c "print(open('report.docx','rb').read())""#).is_some());
-    assert!(p.loose("copy lease.pdf elsewhere.txt").is_some());
+    // Copying shows nothing; reading the copy in the same line is still caught.
+    assert_eq!(p.loose("copy lease.pdf elsewhere.txt"), None);
+    assert!(p.loose("copy /y lease.pdf elsewhere.txt & type elsewhere.txt").is_some());
+    // Folder searches: a compressed PDF only when shown as text.
+    assert_eq!(p.loose("rg rent squeezed"), None);
+    assert!(p.loose("rg -a rent squeezed").is_some());
+    assert!(p.loose("rg rent open").is_some());
+    assert!(p.loose("git grep rent -- late").is_some());
+    assert_eq!(p.loose("grep -r rent late"), None);
     assert!(p.loose("TYPE.EXE *.pdf").is_some());
     assert!(p.loose("dir | findstr lease.pdf").is_some(), "a pipe: the words after it count");
     for quiet in ["dir *.pdf", "dir lease.pdf", "type notes.txt", "where pdftotext", "del lease.pdf", "echo lease.pdf", "start https://example.com/a.pdf"] {
@@ -149,10 +179,19 @@ mod sh {
             "python3 parse.py < lease.pdf",
             "base64 -i lease.pdf",
             "cp lease.pdf copy.txt && cat copy.txt",
+            "cp -p lease.pdf sub && strings sub/lease.pdf",
+            "sudo cat lease.pdf",
+            "git show HEAD:lease.pdf",
+            "git diff lease.pdf",
+            "unzip -p report.docx",
+            "unzip -o report.docx",
+            "grep rent squeezed/made.pdf",
         ] {
             assert!(p.docs(cmd).is_some(), "{cmd}");
         }
         assert_eq!(p.docs("strings report.docx").unwrap().what, "a Word document");
+        assert_eq!(p.docs("sudo -u me cat lease.pdf").unwrap().detail, "a PDF, read by a command (cat)");
+        assert_eq!(p.docs("cp lease.pdf copy.txt && cat copy.txt").unwrap().target, p.at("copy.txt"));
         assert_eq!(p.docs("cat lease.pdf report.docx").unwrap().what, "2 documents");
     }
 
@@ -232,16 +271,79 @@ mod sh {
     }
 
     #[test]
+    fn a_folder_search_counts_a_document_only_when_it_would_show_text() {
+        let p = Place::new("narrow");
+        // A compressed PDF: binary to them (they print "binary file matches" at most, no lines).
+        for quiet in [
+            "rg rent squeezed",
+            "rg --binary rent squeezed",
+            "rg -uuu rent squeezed",
+            "grep -r rent squeezed",
+            "grep -R -n rent squeezed",
+            "git grep rent -- squeezed",
+            "ag rent squeezed",
+            "ack rent squeezed",
+            "find squeezed -type f -exec grep rent {} +",
+            "find squeezed -type f | xargs grep -l rent",
+            "sudo rg rent squeezed",
+        ] {
+            assert_eq!(p.docs(quiet), None, "{quiet}");
+        }
+        // Shown as text: any document.
+        for cmd in [
+            "rg -a rent squeezed",
+            "rg --text rent squeezed",
+            "grep -a -r rent squeezed",
+            "grep -r --binary-files=text rent squeezed",
+            "git grep -a rent -- squeezed",
+            "git grep --text rent squeezed",
+            "find squeezed -type f -exec grep -a rent {} +",
+            "find squeezed -type f -exec strings {} +",
+            "find squeezed -type f | xargs cat",
+        ] {
+            assert!(p.docs(cmd).is_some(), "{cmd}");
+        }
+        // An uncompressed PDF: they show its lines, so it counts without -a.
+        for cmd in ["rg rent open", "grep -r rent open", "git grep rent open", "ag rent open", "ack rent open", "find open -type f -exec grep rent {} +"] {
+            assert!(p.docs(cmd).is_some(), "{cmd}");
+        }
+        // Each looks for a NUL byte as far as the program does.
+        assert_eq!(p.docs("git grep rent late").unwrap().detail, "the PDF or Word files in a folder it goes through, read by a command (git grep)");
+        assert_eq!(p.docs("grep -r rent late"), None);
+        assert_eq!(p.docs("rg rent late"), None);
+        assert!(p.docs("ack rent early").is_some());
+        assert_eq!(p.docs("git grep rent early"), None);
+        // A document named to grep counts, compressed or not.
+        assert!(p.docs("grep rent squeezed/made.pdf").is_some());
+        assert!(p.docs("rg rent squeezed/*.pdf").is_some());
+    }
+
+    #[test]
+    fn a_plain_search_looks_inside_at_most_64_pdfs() {
+        let p = Place::new("caps");
+        let many = p.root.join("many");
+        std::fs::create_dir_all(many.join("deeper")).unwrap();
+        for i in 0..65 {
+            std::fs::write(many.join(format!("{i}.pdf")), late_nul(300)).unwrap();
+        }
+        // An uncompressed one, but below the 65 compressed ones the walk reads first.
+        std::fs::write(many.join("deeper/open.pdf"), UNCOMPRESSED).unwrap();
+        assert_eq!(p.docs("rg rent many"), None);
+        assert!(p.docs("rg rent many/deeper").is_some());
+        assert!(p.docs("rg -a rent many").is_some());
+    }
+
+    #[test]
     fn a_recursive_search_is_caught_where_documents_are() {
         let p = Place::new("search");
-        for cmd in ["grep -a -r rent .", "grep -ar rent", "grep -r --binary-files=text rent .", "rg -uuu rent", "rg --binary rent .", "rg -a rent", "egrep -R -a rent ."] {
+        for cmd in ["grep -a -r rent .", "grep -ar rent", "grep -r --binary-files=text rent .", "rg -a rent", "egrep -R -a rent ."] {
             let d = p.docs(cmd).unwrap_or_else(|| panic!("{cmd}"));
             assert_eq!(d.what, "the PDF or Word files in a folder it goes through", "{cmd}");
         }
         assert_eq!(p.docs("grep -a -r rent .").unwrap().target, p.at("."));
         // Without -a, a PDF still counts: one with no NUL byte early on (an uncompressed one, like
         // this made-up one) is text to grep and rg, and they show its lines.
-        for cmd in ["grep -r rent .", "rg rent", "rg -uu rent .", "grep -Rn rent ./"] {
+        for cmd in ["grep -r rent .", "rg rent", "rg -uu rent .", "rg -uuu rent", "rg --binary rent .", "grep -Rn rent ./"] {
             assert!(p.docs(cmd).is_some(), "{cmd}");
         }
         // The walk goes by names: a PDF renamed .txt in a folder isn't seen there.
@@ -269,6 +371,24 @@ mod sh {
             "mdfind -name lease.pdf",
             "mv lease.pdf old-lease.pdf",
             "rm -f scan.bin",
+            // Copying, linking, sizes, dates, modes, git's bookkeeping, a zip's list of parts.
+            "cp lease.pdf backup.pdf",
+            "cp -R . /tmp/elsewhere",
+            "ln -s lease.pdf link.pdf",
+            "du -h lease.pdf",
+            "touch lease.pdf",
+            "chmod 600 lease.pdf report.docx",
+            "git add lease.pdf",
+            "git -C . mv lease.pdf old.pdf",
+            "git rm --cached report.docx",
+            "git status --short lease.pdf",
+            "unzip -l report.docx",
+            "unzip -lv report.docx",
+            "zipinfo report.docx",
+            "sudo ls -l lease.pdf",
+            "sudo -u nobody cp lease.pdf /tmp/x.pdf",
+            "time stat lease.pdf",
+            "env LANG=C ls lease.pdf",
             "open lease.pdf",
             "echo lease.pdf",
             "cat notes.txt",
