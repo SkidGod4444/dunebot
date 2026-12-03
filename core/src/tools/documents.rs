@@ -160,6 +160,50 @@ pub async fn barred(app: &App, thread: &Thread, shown: &str) -> Result<(), Strin
     Ok(())
 }
 
+/// Whether the file at `path` is a document by what's in it, whatever it's called (for commands: a
+/// document renamed is still one). Its first kilobyte; for an old Office file the names in its
+/// first 64 KB; for a zip the list of its parts. Anything that can't be read isn't one.
+pub fn is_document_file(path: &Path) -> bool {
+    let Ok(mut f) = std::fs::File::open(path) else { return false };
+    let mut head = Vec::new();
+    if (&mut f).take(1024).read_to_end(&mut head).is_err() {
+        return false;
+    }
+    if !matches!(sniff(&head, path), Found::Other) {
+        return true;
+    }
+    if head.starts_with(&OLE) {
+        // An old Office file. Word's and PowerPoint's own parts, or a locked .docx or .pptx, say
+        // it's a document; Excel's say it isn't; with neither in the first 64 KB, it's one unless
+        // its name says it's another kind (an installer, an Outlook message, a workbook).
+        let _ = (&mut f).take(63 * 1024).read_to_end(&mut head);
+        let has = |n: &str| {
+            let n: Vec<u8> = n.encode_utf16().flat_map(u16::to_le_bytes).collect();
+            head.windows(n.len()).any(|w| w == n.as_slice())
+        };
+        if ["WordDocument", "PowerPoint Document", "EncryptedPackage"].iter().any(|n| has(n)) {
+            return true;
+        }
+        if ["Workbook", "Book"].iter().any(|n| has(n)) {
+            return false;
+        }
+        let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+        return !matches!(ext.as_str(), "xls" | "xlt" | "xla" | "msi" | "msp" | "msm" | "msg" | "db" | "pub" | "vsd" | "mpp");
+    }
+    if !head.starts_with(b"PK") || f.metadata().map_or(true, |m| m.len() > 200 * 1024 * 1024) {
+        return false;
+    }
+    let Ok(mut z) = zip::ZipArchive::new(f) else { return false };
+    let names: Vec<String> = z.file_names().flatten().map(|n| n.into_owned()).collect();
+    if names.iter().any(|n| n == "word/document.xml" || n == "ppt/presentation.xml") {
+        return true;
+    }
+    let mut kind = String::new();
+    names.iter().any(|n| n == "mimetype")
+        && z.by_name("mimetype").is_ok_and(|m| m.take(100).read_to_string(&mut kind).is_ok())
+        && kind.starts_with("application/vnd.oasis.opendocument.text")
+}
+
 fn locked(name: &str) -> String {
     format!(
         "{name} is password-protected, so Dune Bot can't read it (it never tries passwords). The user can open it, save a copy without the password, and ask again."
