@@ -182,13 +182,14 @@ async function driver() {
     return r.status === 0 ? r.stdout : { status: r.status, error: (r.stderr || r.error?.message || "").trim().slice(0, 120) };
   };
 
-  // run.sh's app side ends by locking the screen: unlock it (as the user would), so windows can come to the front.
+  // If the screen is locked (the app side locks it), unlock it, so windows can come to the front. A headless
+  // shell may have no lock screen at all.
   const two = ev("1 + 1");
   if (!check(two === 2, "GNOME's Shell.Eval answers", { two, lastRaw })) finish();
-  const locked = () => ev("Main.screenShield.locked");
+  const locked = () => ev("Main.screenShield ? Main.screenShield.locked : false");
   fact("the screen was locked when this began", locked());
   for (let i = 0; i < 50 && locked() !== false; i++) {
-    ev("Main.screenShield.deactivate(false); true");
+    ev("if (Main.screenShield) Main.screenShield.deactivate(false); true");
     await sleep(200);
   }
   if (!check(locked() === false, "the screen is unlocked", { locked: locked(), lastRaw })) finish();
