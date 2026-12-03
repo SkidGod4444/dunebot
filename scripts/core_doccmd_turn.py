@@ -28,6 +28,14 @@ with open(os.path.join(docs, "notes.txt"), "w", encoding="utf-8", newline="\n") 
 os.makedirs(os.path.join(docs, ".ssh"))
 shutil.copy(os.path.join(fixtures, "plain.pdf"), os.path.join(docs, ".ssh", "lease.pdf"))
 SSH = os.path.join(".ssh", "lease.pdf")
+# For folder searches: a compressed PDF (made-up; a NUL byte early on, so grep and rg leave it out)
+# and an uncompressed one (no NUL byte: they show its lines).
+for d in ["squeezed", "open"]:
+    os.makedirs(os.path.join(docs, d))
+shutil.copy(os.path.join(fixtures, "made-by-macos.pdf"), os.path.join(docs, "squeezed", "made.pdf"))
+with open(os.path.join(docs, "open", "plain.pdf"), "wb") as f:
+    f.write(b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\nBT (made-up rent words) Tj ET\n%%EOF\n")
+CP = "copy" if WIN else "cp"
 
 class Core:
     def __init__(self):
@@ -179,6 +187,24 @@ c.cards = []
 c.send(b, f"ask Helper run {CAT} \"{os.path.join(docs, 'lease.pdf')}\"")
 rows = [r for r in ledger("documents-read") if r[2] == "blocked (not this bot's)"]
 check("a bot not let read documents is refused, with no card", rows and rows[-1][3] == "Helper may not read PDF and Word files" and not c.cards, f"{rows} {c.cards}")
+
+def bot_runs(cmd):
+    """The bot runs `cmd`: whether it was refused for documents, and whether the command went ahead."""
+    blocked = len([r for r in ledger("documents-read") if r[2] == "blocked (not this bot's)"])
+    c.cards = []
+    c.send(b, f"ask Helper run {cmd}")
+    refused = len([r for r in ledger("documents-read") if r[2] == "blocked (not this bot's)"]) > blocked
+    ran = any(r[1] == cmd and r[2].startswith("allowed") for r in ledger("run-command"))
+    return refused, ran, c.cards
+squeezed, opened = os.path.join(docs, "squeezed"), os.path.join(docs, "open")
+refused, ran, cards = bot_runs(f'rg rent "{squeezed}"')
+check("the bot's rg through a folder with a compressed PDF runs (rg leaves it out)", not refused and ran and not cards, f"{refused} {ran} {cards}")
+refused, ran, cards = bot_runs(f'rg rent "{opened}"')
+check("through a folder with an uncompressed PDF it's refused (rg would show its lines)", refused and not ran and not cards, f"{refused} {ran} {cards}")
+refused, ran, cards = bot_runs(f'rg -a rent "{squeezed}"')
+check("and with -a, a compressed one too", refused and not ran, f"{refused} {ran}")
+refused, ran, cards = bot_runs(f'{CP} "{os.path.join(docs, "lease.pdf")}" "{os.path.join(docs, "copy.pdf")}"')
+check("the bot may copy a document (copying shows nothing)", not refused and ran, f"{refused} {ran}")
 c.close()
 
 # ---------- the activity log and the core's log ----------
