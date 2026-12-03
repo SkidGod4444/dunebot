@@ -165,11 +165,16 @@ async function driver() {
     }
     return false;
   };
+  /** A keyboard, as every desktop has (a headless shell has none): made before any app starts. */
+  const keyboard = () => ev("const C = imports.gi.Clutter; if (!global._cbK) global._cbK = C.get_default_backend().get_default_seat().create_virtual_device(C.InputDeviceType.KEYBOARD_DEVICE); C.get_default_backend().get_default_seat().list_devices().map(d => d.get_device_type())");
   /** A key pressed in the window in front (a lowercase "a"), as when the user types. */
   const pressKey = async () => {
-    ev("const C = imports.gi.Clutter; const G = imports.gi.GLib; if (!global._cbK) global._cbK = C.get_default_backend().get_default_seat().create_virtual_device(C.InputDeviceType.KEYBOARD_DEVICE); let t = G.get_monotonic_time(); global._cbK.notify_keyval(t, C.KEY_a, C.KeyState.PRESSED); global._cbK.notify_keyval(t + 20000, C.KEY_a, C.KeyState.RELEASED); true");
+    keyboard();
+    ev("const C = imports.gi.Clutter; const G = imports.gi.GLib; let t = G.get_monotonic_time(); global._cbK.notify_keyval(t, C.KEY_a, C.KeyState.PRESSED); global._cbK.notify_keyval(t + 20000, C.KEY_a, C.KeyState.RELEASED); true");
     await sleep(400);
   };
+  /** What the desktop itself holds on the clipboard: its list of kinds, straight from GNOME (no app's view). */
+  const held = () => ev("global.display.get_selection().get_mimetypes(imports.gi.Meta.SelectionType.SELECTION_CLIPBOARD)");
   const wlErr = fs.openSync(path.join(OUT, "clipboard-wl.err"), "a");
   /** wl-copy (it stays behind to hand the text over, so nothing of it is waited on but its start). */
   const wlCopy = async (text, type) => {
@@ -194,6 +199,16 @@ async function driver() {
   }
   if (!check(locked() === false, "the screen is unlocked", { locked: locked(), lastRaw })) finish();
 
+  // A fresh shell starts in its overview, which holds the keyboard: leave it, as the user does.
+  for (let i = 0; i < 50 && ev("Main.overview.visible") !== false; i++) {
+    ev("Main.overview.hide(); true");
+    await sleep(200);
+  }
+  check(ev("Main.overview.visible") === false, "GNOME's overview is closed");
+  fact("the desktop's input devices, with a keyboard added", keyboard());
+  await sleep(500);
+  fact("what the desktop holds on the clipboard at the start", held());
+
   // The other app's window (GTK 4): in front when Dune Bot's isn't; offers text with a password mark.
   const other = spawn("python3", ["-I", path.join(HERE, "clip_other.py")], { stdio: ["pipe", "pipe", fs.openSync(path.join(OUT, "clipboard-other.err"), "w")], env: { ...process.env, GDK_BACKEND: "wayland" } });
   const otherLines = [];
@@ -210,6 +225,7 @@ async function driver() {
   if (!check(titles().includes("other-app"), "the other app's window is up", { titles: titles(), lines: otherLines, lastRaw })) finish();
 
   const display = ev("imports.gi.GLib.getenv('DISPLAY')");
+  const xauth = ev("imports.gi.GLib.getenv('XAUTHORITY')");
   const secrets = [];
   for (const m of ["wayland", "x11"]) {
     mode = m === "wayland" ? "native Wayland" : "XWayland";
@@ -217,8 +233,8 @@ async function driver() {
       fact("XWayland in this session", "none (GNOME gave no DISPLAY): not run");
       continue;
     }
-    const env = { ...process.env, ...(m === "x11" ? { DISPLAY: display } : {}) };
-    const p = spawn(ELECTRON, [`--ozone-platform=${m}`, "--no-sandbox", "--disable-gpu", self, `--mode=${m}`, `--core=${CORE}`], { stdio: ["pipe", "pipe", fs.openSync(path.join(OUT, `clipboard-electron-${m}.err`), "w")], env });
+    const env = { ...process.env, ...(m === "x11" ? { DISPLAY: display, ...(xauth ? { XAUTHORITY: xauth } : {}) } : {}) };
+    const p = spawn(ELECTRON, [`--ozone-platform=${m}`, "--no-sandbox", "--disable-gpu", "--enable-logging=stderr", self, `--mode=${m}`, `--core=${CORE}`], { stdio: ["pipe", "pipe", fs.openSync(path.join(OUT, `clipboard-electron-${m}.err`), "w")], env });
     kids.push(p);
     const waiting = new Map();
     let up;
@@ -256,25 +272,27 @@ async function driver() {
     await toFront("other-app");
     fact("Dune Bot thinks it's in front, when the other app is", (await bot({ op: "focused" })).focused);
     let t = tag("copy, behind, no key yet");
-    fact("a copy from behind, before any key in its window: wl-paste gets it", { wrote: await raw("raw-write", t), pasted: wlPaste() === t });
+    fact("a copy from behind, before any key in its window: wl-paste gets it", { wrote: await raw("raw-write", t), held: held(), pasted: wlPaste() === t });
     check(await toFront(DUNE), "Dune Bot's window can be put in front", { front: front() });
     fact("Dune Bot thinks it's in front, when it is", (await bot({ op: "focused" })).focused);
     t = tag("copy, in front, no key yet");
-    fact("a copy in front, before any key: wl-paste gets it", { wrote: await raw("raw-write", t), pasted: wlPaste() === t });
+    fact("a copy in front, before any key: wl-paste gets it", { wrote: await raw("raw-write", t), held: held(), pasted: wlPaste() === t });
     await toFront(DUNE);
     await pressKey();
     t = tag("copy, in front, after a key");
     await raw("raw-write", t);
+    fact("…the desktop then holds", held());
     const inFront = wlPaste();
     check(inFront === t, "a copy in front, after a key in its window: wl-paste gets it", inFront);
     await toFront("other-app");
     t = tag("copy, behind, after a key");
-    fact("a copy from behind, after a key in its window: wl-paste gets it", { wrote: await raw("raw-write", t), pasted: wlPaste() === t });
+    fact("a copy from behind, after a key in its window: wl-paste gets it", { wrote: await raw("raw-write", t), held: held(), pasted: wlPaste() === t });
 
     // 2. Reads straight through Electron: another app copies; Dune Bot behind, then in front.
     await toFront("other-app");
     t = tag("text from wl-copy");
     check(await wlCopy(t), "wl-copy puts text on the clipboard");
+    fact("…the desktop then holds", held());
     await toFront("other-app");
     let a = await raw("raw-read");
     fact("a read from behind: what came back", { kind: a?.kind, current: a?.text === t, text: a?.text?.slice(0, 60), timedOut: a?.timedOut });
@@ -287,7 +305,8 @@ async function driver() {
     secrets.push(pw);
     await toFront("other-app");
     fact("the other app (GTK 4) offers text with the mark", await otherSets("secret", pw));
-    fact("what the desktop lists for it (wl-paste)", wlPaste("--list-types"));
+    fact("what the desktop holds for it", held());
+    fact("what wl-paste lists for it", wlPaste("--list-types"));
     await toFront("other-app");
     a = await raw("raw-read");
     fact("a read from behind, of the password's offer", { kind: a?.kind, password: a?.text === pw, text: a?.text === pw ? "(the password)" : a?.text?.slice(0, 60), timedOut: a?.timedOut });
@@ -344,12 +363,15 @@ async function driver() {
     const got = wlPaste();
     fact("write_clipboard from behind: what the agent was told, and wl-paste", { r, pasted: got === t });
     check(r.status !== "done" || got === t, "write_clipboard from behind: if it says copied, it was", { r, got });
+    if (m === "wayland") check(r.status === "failed" && r.output.includes("nothing was copied") && r.output.includes("Put the text in your reply"), "write_clipboard from behind (native): says nothing was copied, the text goes in the reply", r);
 
     const end = await bot({ op: "finish", secrets: [...secrets] });
     check(Array.isArray(end.leaked) && end.leaked.length === 0, "the made-up passwords never reached the core's log or the app's", end);
     fact("the app's log", end.appLog);
     await sleep(800);
     p.kill();
+    const elog = fs.readFileSync(path.join(OUT, `clipboard-electron-${m}.err`), "utf8").split("\n").filter((l) => /clipboard|selection|serial/i.test(l));
+    fact("Chromium's log lines about the clipboard", elog.slice(0, 12).map((l) => l.slice(0, 200)));
   }
   other.kill();
   // The app's side runs next on this desktop: nothing of this left on the clipboard.

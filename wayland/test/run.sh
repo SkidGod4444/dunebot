@@ -33,14 +33,6 @@ if [ "${DUNEBOT_WL_ONLY:-}" != app ]; then
   DUNEBOT_WL_DEBUG=1 python3 -I "$HERE/drive.py" "$HELPER" "$OUT"
   HELPER_TEST=$?
 fi
-# The clipboard on this desktop through the core, natively and under XWayland, with Dune Bot's window
-# in front and not (DUNEBOT_WL_CLIPBOARD_CORE: the core; one CI job builds it). wl-copy, wl-paste and a
-# GTK 4 window are the other app; made-up text only. Before the app's side: the shell ends with it.
-CLIPBOARD_TEST=0
-if [ -n "${DUNEBOT_WL_CLIPBOARD_CORE:-}" ]; then
-  node "$HERE/clipboard_side.mjs" "$DUNEBOT_WL_CLIPBOARD_CORE" "$OUT" | tee "$OUT/clipboard.log"
-  CLIPBOARD_TEST=${PIPESTATUS[0]}
-fi
 # The app's side (electron/wayland.mjs, input.mjs, gnome-keys.mjs) on the same desktop, with GNOME's
 # media-keys service up so the shortcuts it adds can be pressed for real.
 /usr/libexec/gsd-media-keys > "$OUT/gsd.log" 2>&1 &
@@ -59,5 +51,19 @@ if [ -n "${DUNEBOT_WL_LOCATION:-}" ]; then
   cat "$OUT/location-box.log"
   sudo -n journalctl -u geoclue -b --no-pager > "$OUT/geoclue.log" 2>&1
   [ "$LOCATION_TEST" = 0 ] || grep -v avahi "$OUT/geoclue.log" | tail -15
+fi
+# The clipboard on this desktop through the core, natively and under XWayland, with Dune Bot's window
+# in front and not (DUNEBOT_WL_CLIPBOARD_CORE: the core; one CI job builds it). wl-copy, wl-paste and a
+# GTK 4 window are the other app; made-up text only. In a fresh GNOME session of its own: the shell
+# above ends with the app's side, and nothing of this is left for the others.
+CLIPBOARD_TEST=0
+if [ -n "${DUNEBOT_WL_CLIPBOARD_CORE:-}" ]; then
+  pkill -x gnome-shell 2>/dev/null
+  for _ in $(seq 1 20); do pgrep -x gnome-shell > /dev/null || break; sleep 0.5; done
+  gnome-shell --headless --wayland --virtual-monitor 1280x800 --unsafe-mode --wayland-display=wayland-clip > "$OUT/shell-clipboard.log" 2>&1 &
+  for _ in $(seq 1 80); do [ -S "$XDG_RUNTIME_DIR/wayland-clip" ] && break; sleep 0.5; done
+  sleep 4
+  WAYLAND_DISPLAY=wayland-clip node "$HERE/clipboard_side.mjs" "$DUNEBOT_WL_CLIPBOARD_CORE" "$OUT" | tee "$OUT/clipboard.log"
+  CLIPBOARD_TEST=${PIPESTATUS[0]}
 fi
 exit $(( HELPER_TEST || APP_TEST || LOCATION_TEST || CLIPBOARD_TEST ))

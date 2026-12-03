@@ -3,7 +3,7 @@
 puts made-up text on the clipboard when told, alone or with a password manager's mark
 (x-kde-passwordManagerHint = secret, in the same offer, as KeePassXC and Firefox put it). Its window
 is also what's in front when Dune Bot's isn't. Commands on stdin, one a line: "text <words>" or
-"secret <words>"; it answers "SET <command> <True|False>". Wayland takes a copy only from the app in
+"secret <words>"; it answers "SET <command> <True|False> still-own=<True|False>" half a second later. Wayland takes a copy only from the app in
 front, so the test puts this window in front first.
 
 usage: clip_other.py     (Wayland; prints READY)
@@ -43,7 +43,9 @@ def on_line(_channel, _condition):
         return False
     cmd, _, rest = line.rstrip("\n").partition(" ")
     if cmd in ("text", "secret"):
-        print(f"SET {cmd} {clip.set_content(provider(rest, cmd == 'secret'))}", flush=True)
+        ok = clip.set_content(provider(rest, cmd == "secret"))
+        # The desktop may refuse it (GTK then hears its offer was cancelled, and it's no longer its own).
+        GLib.timeout_add(500, lambda: print(f"SET {cmd} {ok} still-own={clip.is_local()}", flush=True) and False)
     return True
 
 
