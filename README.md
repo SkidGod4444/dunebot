@@ -196,9 +196,13 @@ voice local even with keys saved.
   (`core/src/lookonly.rs`): a document named to a program (`cat`, `strings`, `pdftotext`,
   `textutil`, `pandoc`, `unzip -p`), found by its ending or, when the file is there, by its first
   bytes (so a renamed one counts); a pattern that picks one (`*.pdf`); one named in a script
-  (`python3 -c "…"`); names handed on (`$(ls)`, `xargs`, `find -exec`); and a recursive search
-  (`grep -r`, `rg`) through a folder holding a PDF, or any document when it shows binary files as
-  text (`grep -a -r`, `rg -uuu`). In an off-limits place only names count. When the command's
+  (`python3 -c "…"`); names handed on (`$(ls)`, `xargs`, `find -exec`); and a folder search
+  (`grep -r`, `rg`, `ag`, `ack`, `git grep`) only where it would show a document's text: any
+  document when told to show binary files as text (`grep -a`, `rg -a`/`--text`), otherwise a PDF
+  with no NUL byte early on (an uncompressed one; grep and rg leave the rest out). Programs that
+  don't show a file's content don't count (`cp`, `mv`, `ls`, `stat`, `touch`, `chmod`, `rm`,
+  `git add`/`mv`/`rm`/`status`, `unzip -l`, also after `sudo`); a copy read later in the same line,
+  or in a later command by what's in it, still counts. In an off-limits place only names count. When the command's
   own card shows anyway, that card says which documents it reads, so there's one card. Never and a
   bot without it refuse; the phone follows `read_file`'s rules. Not caught: a program or script that
   finds a document by itself, or a copy that no longer looks like one.

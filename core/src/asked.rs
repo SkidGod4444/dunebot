@@ -675,8 +675,8 @@ mod tests {
         begin("t-lights", Origin::Schedule, "every night at 11: run my Lights off shortcut");
         assert!(may_read_app("t-lights", MacApp::Shortcuts, false).unwrap_err().contains("schedule"));
         // A schedule that doesn't name it doesn't read it.
-        begin("t-other", Origin::Schedule, "summarise the news");
-        assert!(may_read_app("t-other", MacApp::Calendar, false).unwrap_err().contains("only when its own text names it"));
+        begin("t-news", Origin::Schedule, "summarise the news");
+        assert!(may_read_app("t-news", MacApp::Calendar, false).unwrap_err().contains("only when its own text names it"));
         // The schedule's naming isn't the user's: their next turn in that chat must name it itself.
         begin("t-agenda", Origin::User, "thanks, go on");
         assert!(may_read_app("t-agenda", MacApp::Calendar, false).unwrap_err().contains("hasn't asked"));
