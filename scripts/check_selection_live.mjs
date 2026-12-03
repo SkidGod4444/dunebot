@@ -50,7 +50,8 @@ if (!process.versions.electron) {
   let worst = 0;
   for (const run of runs) {
     console.log(`\n— ${run.name}`);
-    const r = spawnSync(run.cmd, run.args, { stdio: "inherit", timeout: 200_000, env: { ...process.env, ...run.env } });
+    // 10 min: each of Windows' four windows may take up to 120 s to open on a fresh runner.
+    const r = spawnSync(run.cmd, run.args, { stdio: "inherit", timeout: 600_000, env: { ...process.env, ...run.env } });
     worst = Math.max(worst, r.status ?? 1);
   }
   process.exit(worst);
@@ -328,9 +329,17 @@ $w.Add_ContentRendered({
     const ready = path.join(os.tmpdir(), `dunebot-selection-live-${kind}-${step}.ready`);
     fs.rmSync(ready, { force: true });
     const p = spawn("powershell.exe", ["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", ps1, step, ready], { stdio: "inherit" });
-    const end = Date.now() + 40_000;
-    while (!fs.existsSync(ready) && Date.now() < end) await wait(250);
-    if (!fs.existsSync(ready)) throw new Error(`the ${kind} ${step} window didn't open`);
+    // 120 s: the first window on a fresh runner compiles Front's C# (Add-Type), and once took over
+    // 40 s with no error (main's CI, 2026-12-03). How long each took is printed, to see the margin.
+    const started = Date.now();
+    const end = started + 120_000;
+    while (!fs.existsSync(ready) && Date.now() < end && p.exitCode === null) await wait(250);
+    if (!fs.existsSync(ready)) {
+      const how = p.exitCode === null ? "within 120 s" : `(PowerShell ended, code ${p.exitCode})`;
+      p.kill();
+      throw new Error(`the ${kind} ${step} window didn't open ${how}`);
+    }
+    note(`the ${kind} ${step} window opened in ${((Date.now() - started) / 1000).toFixed(1)} s`);
     await wait(800);
     return p;
   };
