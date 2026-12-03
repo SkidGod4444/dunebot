@@ -26,7 +26,7 @@ import { dockFollower } from "./dock.mjs";
 import { appMenuTemplate } from "./app-menu.mjs";
 import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
-import { forCore as clipboardForCoreAnswer } from "./clipboard.mjs";
+import { forCore as clipboardForCoreAnswer, waylandKind } from "./clipboard.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
 import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
 import { place as placeCaption, corner as captionCorner, covers, inside, heading, WIN_W as CAPTION_W, WIN_H as CAPTION_H } from "./caption-place.mjs";
@@ -1548,9 +1548,11 @@ async function calendarForCore(m) {
 // Electron's clipboard, here so a Mac's "paste from other apps" prompt names Dunebot. The core has
 // decided it may (the user asked, in their own words); electron/clipboard.mjs never reads what a
 // password manager marked hidden. The log gets kinds and lengths, never the text.
+// How Dune Bot runs on a Wayland desktop (natively, Electron's default there, or under XWayland): a
+// native Wayland app is shown the clipboard only while one of its windows is in front.
+const clipboardWayland = process.platform === "linux" ? waylandKind(process.env, app.commandLine.getSwitchValue("ozone-platform")) : null;
 async function clipboardForCore(m) {
-  // Wayland tells only the app in front what's on the clipboard, and takes a copy only from it.
-  const { result, line } = await clipboardForCoreAnswer(clipboard, m, { unfocusedWayland: () => wayland && !BrowserWindow.getFocusedWindow() });
+  const { result, line } = await clipboardForCoreAnswer(clipboard, m, { wayland: () => (clipboardWayland ? { kind: clipboardWayland, focused: !!BrowserWindow.getFocusedWindow() } : null) });
   log(line);
   call("clipboard.result", result).catch((e) => log(`clipboard: answer not taken: ${e.message}`));
 }

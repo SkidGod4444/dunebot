@@ -45,7 +45,9 @@ async function bytes(item, type) {
   }
 }
 
-/** Whether a password manager marked it hidden. A mark whose value can't be read counts as hidden. */
+/** Whether a password manager marked it hidden. A mark whose value can't be read counts as hidden, and so
+ *  does KDE's hint with no value: an app that can't hand it over (GTK 4 offers types without a "/" but
+ *  sends them empty, seen on GNOME) may still have meant "secret". */
 export async function isHidden(item) {
   const types = item.types;
   if (MAC_HIDDEN.some((t) => types.includes(t)) || types.includes(WIN_EXCLUDE)) return true;
@@ -56,7 +58,8 @@ export async function isHidden(item) {
   }
   if (types.includes(KDE_HINT)) {
     const b = await bytes(item, KDE_HINT);
-    if (!b || new TextDecoder().decode(b).replace(/\0/g, "").trim().toLowerCase() === "secret") return true;
+    const value = b && new TextDecoder().decode(b).replace(/\0/g, "").trim().toLowerCase();
+    if (!value || value === "secret") return true;
   }
   return false;
 }
@@ -139,24 +142,60 @@ export async function clipboardAnswer(cb, m) {
   return { status: "error", error: `no such clipboard request: ${String(m?.op).slice(0, 20)}` };
 }
 
+/** How Dune Bot runs on a Wayland desktop, from its environment and Electron's --ozone-platform:
+ *  null (not Wayland), "native" (a Wayland app: Electron's default there since 38, so Dune Bot's), or
+ *  "xwayland" (started with --ozone-platform=x11, or no Wayland session type to pick Wayland by). */
+export function waylandKind(env, ozone = "") {
+  if (env.XDG_SESSION_TYPE !== "wayland" && !env.WAYLAND_DISPLAY) return null;
+  const native = ozone === "wayland" || ((!ozone || ozone === "auto") && env.XDG_SESSION_TYPE === "wayland");
+  return native ? "native" : "xwayland";
+}
+
+/** Whether a request is left untried on Wayland with no Dune Bot window in front. A native Wayland
+ *  app is shown the clipboard only while it's in front: behind, a read gets nothing, or what was
+ *  offered when it was last in front (whose list of kinds may lack a password manager's mark, so
+ *  the mark couldn't be trusted). And GNOME (mutter) drops a copy from an app that isn't in front,
+ *  while Electron still says it copied. Measured on GNOME: wayland/test/clipboard_side.mjs. */
+export function waylandRefuses(kind, focused) {
+  return kind === "native" && !focused;
+}
+
+/** Dune Bot's last copy on native Wayland, which it couldn't confirm took. When the copy is dropped
+ *  (no key press or click in its window yet), Chromium still hands that text back to Dune Bot's own
+ *  reads, even with its window in front and something else on the clipboard (seen on GNOME). */
+let unconfirmedCopy = null;
+
 /** The core's request answered, as main.mjs sends it back (`clipboard.result`), and the log's line.
- *  `unfocusedWayland`: whether this is Wayland with no Dune Bot window in front (it then shows the
- *  clipboard only to the app in front, and takes a copy only from it). */
-export async function forCore(cb, m, { unfocusedWayland = () => false } = {}) {
+ *  `wayland`: how Dune Bot runs on a Wayland desktop and whether one of its windows is in front
+ *  ({ kind: waylandKind(...), focused }), or null elsewhere. */
+export async function forCore(cb, m, { wayland = () => null } = {}) {
+  const w = wayland();
   let answer;
-  try {
-    answer = await clipboardAnswer(cb, m);
-  } catch (err) {
-    answer = { status: "error", error: String(err?.message ?? err).replace(/\s+/g, " ").slice(0, 200) };
+  if (w && waylandRefuses(w.kind, w.focused)) {
+    answer = { status: "unfocused" };
+  } else {
+    try {
+      answer = await clipboardAnswer(cb, m);
+    } catch (err) {
+      answer = { status: "error", error: String(err?.message ?? err).replace(/\s+/g, " ").slice(0, 200) };
+    }
   }
-  if (unfocusedWayland()) answer.note = "wayland-unfocused";
+  // Native Wayland, in front: GNOME takes the copy only after a key press or click in a Dune Bot window
+  // (Chromium logs "No serial found for selection" and drops it otherwise), and Electron says it copied
+  // either way: the core is told it's unconfirmed.
+  if (w?.kind === "native" && m?.op === "write" && answer.status === "ok") {
+    answer.unsure = true;
+    unconfirmedCopy = typeof m.text === "string" ? m.text : null;
+  }
+  // A read of exactly that text may be Chromium's own copy, not what's on the clipboard: the core refuses it.
+  if (w?.kind === "native" && m?.op !== "write" && answer.kind === "text" && unconfirmedCopy !== null && answer.length === clip(unconfirmedCopy, Infinity).length && unconfirmedCopy.startsWith(answer.text ?? "\0")) answer.ownCopy = true;
   return { result: { requestId: m?.requestId, ...answer }, line: logLine(m?.op, answer) };
 }
 
 /** The log's line: kinds, lengths and counts, never what's on the clipboard. */
 export function logLine(op, a) {
   if (a.status !== "ok") return `clipboard: ${op === "write" ? "write" : "read"} ${a.status}`;
-  if (op === "write") return `clipboard: wrote ${a.written} characters`;
+  if (op === "write") return `clipboard: wrote ${a.written} characters${a.unsure ? " (unconfirmed: Wayland)" : ""}`;
   if (a.kind === "text") return `clipboard: read ${a.length} characters${a.length > clip(a.text ?? "", Infinity).length ? " (cut)" : ""}`;
   if (a.kind === "files") return `clipboard: ${a.count} files (not read)`;
   return `clipboard: ${a.kind}${a.kind === "hidden" ? " (not read)" : ""}`;

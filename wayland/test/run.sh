@@ -52,4 +52,18 @@ if [ -n "${DUNEBOT_WL_LOCATION:-}" ]; then
   sudo -n journalctl -u geoclue -b --no-pager > "$OUT/geoclue.log" 2>&1
   [ "$LOCATION_TEST" = 0 ] || grep -v avahi "$OUT/geoclue.log" | tail -15
 fi
-exit $(( HELPER_TEST || APP_TEST || LOCATION_TEST ))
+# The clipboard on this desktop through the core, natively and under XWayland, with Dune Bot's window
+# in front and not (DUNEBOT_WL_CLIPBOARD_CORE: the core; one CI job builds it). wl-copy, wl-paste and a
+# GTK 4 window are the other app; made-up text only. In a fresh GNOME session of its own: the shell
+# above ends with the app's side, and nothing of this is left for the others.
+CLIPBOARD_TEST=0
+if [ -n "${DUNEBOT_WL_CLIPBOARD_CORE:-}" ]; then
+  pkill -x gnome-shell 2>/dev/null
+  for _ in $(seq 1 20); do pgrep -x gnome-shell > /dev/null || break; sleep 0.5; done
+  gnome-shell --headless --wayland --virtual-monitor 1280x800 --unsafe-mode --wayland-display=wayland-clip > "$OUT/shell-clipboard.log" 2>&1 &
+  for _ in $(seq 1 80); do [ -S "$XDG_RUNTIME_DIR/wayland-clip" ] && break; sleep 0.5; done
+  sleep 4
+  WAYLAND_DISPLAY=wayland-clip node "$HERE/clipboard_side.mjs" "$DUNEBOT_WL_CLIPBOARD_CORE" "$OUT" | tee "$OUT/clipboard.log"
+  CLIPBOARD_TEST=${PIPESTATUS[0]}
+fi
+exit $(( HELPER_TEST || APP_TEST || LOCATION_TEST || CLIPBOARD_TEST ))

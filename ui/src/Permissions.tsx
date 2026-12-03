@@ -122,12 +122,12 @@ export function Permissions() {
           )}
           {r.action === "clipboard-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              The text you copied, only when you mention it in a chat ("summarise what I copied", "fix the grammar in my clipboard"). Something a password manager marked hidden is never read, and a picture or files only by their kind and size. Never for a schedule or another bot, and from your phone only with Phone's reading switch on. The activity log keeps only how long it was. If macOS asks whether Dune Bot may paste from other apps, that's this. On Wayland it can see only what was copied while a Dune Bot window was in front.
+              The text you copied, only when you mention it in a chat ("summarise what I copied", "fix the grammar in my clipboard"). Something a password manager marked hidden is never read, and a picture or files only by their kind and size. Never for a schedule or another bot, and from your phone only with Phone's reading switch on. The activity log keeps only how long it was. If macOS asks whether Dune Bot may paste from other apps, that's this. On Wayland it reads the clipboard only while a Dune Bot window is in front; otherwise it says it couldn't, and you can paste the text into the chat.
             </p>
           )}
           {r.action === "clipboard-write" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              Puts text on your clipboard, replacing what's there, only when you ask in a chat ("copy that", "put the command on my clipboard"), so a web page or a file can't plant something there. Never for a schedule or another bot, and from your phone only with "Let my phone run actions" on. On Ask, the card shows the whole text first.
+              Puts text on your clipboard, replacing what's there, only when you ask in a chat ("copy that", "put the command on my clipboard"), so a web page or a file can't plant something there. Never for a schedule or another bot, and from your phone only with "Let my phone run actions" on. On Ask, the card shows the whole text first. On Wayland it copies only while a Dune Bot window is in front, and can't confirm the copy took, so the text is in its answer too.
             </p>
           )}
           {r.action === "quick-reminders" && r.mode !== "never" && (
