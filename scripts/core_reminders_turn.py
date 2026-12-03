@@ -32,8 +32,11 @@ def ms(y, mo, d, h=0, mi=0):
     return int(time.mktime((y, mo, d, h, mi, 0, 0, 0, -1)) * 1000)
 
 def set_clock(t):
-    with open(clock_file, "w") as f:
+    # Whole or not at all: the core reads this file every tick, and an empty read mid-write used to
+    # fall back to the real clock, days past this test's dates (every reminder at once, as missed).
+    with open(clock_file + ".new", "w") as f:
         f.write(str(t))
+    os.replace(clock_file + ".new", clock_file)
 
 def clock(t):
     return f"{t.tm_hour % 12 or 12}:{t.tm_min:02d} {'pm' if t.tm_hour >= 12 else 'am'}"
