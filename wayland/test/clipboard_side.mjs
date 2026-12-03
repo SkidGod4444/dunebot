@@ -128,7 +128,10 @@ async function driver() {
     facts.push({ mode, what, value });
     console.log(`fact ${mode}: ${what}: ${String(JSON.stringify(value)).slice(0, 300)}`);
   };
+  const kids = []; // what this started: gone before the app's side runs
   const finish = () => {
+    for (const k of kids) k.kill();
+    if (failed) spawnSync("wl-copy", ["--clear"], { stdio: "ignore", timeout: 10_000 });
     fs.writeFileSync(path.join(OUT, "clipboard-facts.json"), JSON.stringify(facts, null, 1));
     console.log(failed ? `clipboard: ${failed} FAILED` : "clipboard: ALL PASS");
     process.exit(failed ? 1 : 0);
@@ -193,6 +196,7 @@ async function driver() {
   // The other app's window (GTK 4): in front when Dune Bot's isn't; offers text with a password mark.
   const other = spawn("python3", ["-I", path.join(HERE, "clip_other.py")], { stdio: ["pipe", "pipe", fs.openSync(path.join(OUT, "clipboard-other.err"), "w")], env: { ...process.env, GDK_BACKEND: "wayland" } });
   const otherLines = [];
+  kids.push(other);
   createInterface({ input: other.stdout }).on("line", (l) => otherLines.push(l));
   const otherSets = async (cmd, text) => {
     const n = otherLines.length;
@@ -214,6 +218,7 @@ async function driver() {
     }
     const env = { ...process.env, ...(m === "x11" ? { DISPLAY: display } : {}) };
     const p = spawn(ELECTRON, [`--ozone-platform=${m}`, "--no-sandbox", "--disable-gpu", self, `--mode=${m}`, `--core=${CORE}`], { stdio: ["pipe", "pipe", fs.openSync(path.join(OUT, `clipboard-electron-${m}.err`), "w")], env });
+    kids.push(p);
     const waiting = new Map();
     let up;
     const isUp = new Promise((r) => (up = r));
@@ -346,5 +351,7 @@ async function driver() {
     p.kill();
   }
   other.kill();
+  // The app's side runs next on this desktop: nothing of this left on the clipboard.
+  spawnSync("wl-copy", ["--clear"], { stdio: "ignore", timeout: 10_000 });
   finish();
 }

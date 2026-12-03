@@ -277,7 +277,7 @@ jobs:
       - name: The core, for the clipboard check
         if: matrix.name == 'one-screen'
         run: cargo build --manifest-path core/Cargo.toml --no-default-features
-      - name: The box, the screen, clicks, typing, the token, a stop from GNOME's top bar; then the app's side (stop, idle, GNOME's shortcuts pressed); then where the computer is; then the clipboard (one screen)
+      - name: The box, the screen, clicks, typing, the token, a stop from GNOME's top bar; then the clipboard (one screen); then the app's side (stop, idle, GNOME's shortcuts pressed); then where the computer is
         env:
           DUNEBOT_WL_MONITORS: ${{ matrix.monitors }}
           DUNEBOT_WL_SCALES: ${{ matrix.scales }}
