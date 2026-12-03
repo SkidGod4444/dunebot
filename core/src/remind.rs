@@ -121,12 +121,24 @@ pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Resul
 
 // ---------- the time ----------
 
-/// The time now (ms): the clock, or the test's (DUNEBOT_REMINDER_CLOCK).
+/// The time now (ms): the clock, or the test's (DUNEBOT_REMINDER_CLOCK). A test's file read
+/// mid-write keeps the last time it held: the real clock is days past a test's dates, so falling
+/// back to it would show every reminder at once, as missed.
 fn clock_ms() -> i64 {
-    std::env::var_os("DUNEBOT_REMINDER_CLOCK")
-        .and_then(|f| std::fs::read_to_string(f).ok())
-        .and_then(|s| s.trim().parse().ok())
-        .unwrap_or_else(crate::store::now_ms)
+    static LAST: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+    let Some(file) = std::env::var_os("DUNEBOT_REMINDER_CLOCK") else {
+        return crate::store::now_ms();
+    };
+    match std::fs::read_to_string(file).ok().and_then(|s| s.trim().parse::<i64>().ok()) {
+        Some(t) => {
+            LAST.store(t, std::sync::atomic::Ordering::Relaxed);
+            t
+        }
+        None => match LAST.load(std::sync::atomic::Ordering::Relaxed) {
+            0 => crate::store::now_ms(),
+            t => t,
+        },
+    }
 }
 
 fn local(ms: i64) -> DateTime<Local> {
