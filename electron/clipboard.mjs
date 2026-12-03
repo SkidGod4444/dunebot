@@ -175,13 +175,17 @@ export async function forCore(cb, m, { wayland = () => null } = {}) {
       answer = { status: "error", error: String(err?.message ?? err).replace(/\s+/g, " ").slice(0, 200) };
     }
   }
+  // Native Wayland, in front: GNOME takes the copy only after a key press or click in a Dune Bot window
+  // (Chromium logs "No serial found for selection" and drops it otherwise), and Electron says it copied
+  // either way: the core is told it's unconfirmed.
+  if (w?.kind === "native" && m?.op === "write" && answer.status === "ok") answer.unsure = true;
   return { result: { requestId: m?.requestId, ...answer }, line: logLine(m?.op, answer) };
 }
 
 /** The log's line: kinds, lengths and counts, never what's on the clipboard. */
 export function logLine(op, a) {
   if (a.status !== "ok") return `clipboard: ${op === "write" ? "write" : "read"} ${a.status}`;
-  if (op === "write") return `clipboard: wrote ${a.written} characters`;
+  if (op === "write") return `clipboard: wrote ${a.written} characters${a.unsure ? " (unconfirmed: Wayland)" : ""}`;
   if (a.kind === "text") return `clipboard: read ${a.length} characters${a.length > clip(a.text ?? "", Infinity).length ? " (cut)" : ""}`;
   if (a.kind === "files") return `clipboard: ${a.count} files (not read)`;
   return `clipboard: ${a.kind}${a.kind === "hidden" ? " (not read)" : ""}`;

@@ -93,15 +93,20 @@ pub async fn read(app: &App) -> Result<Read, String> {
     parse_read(&answer)
 }
 
-/// Puts `text` on the clipboard. Whether it may is the caller's to decide.
-pub async fn write(app: &App, text: &str) -> Result<(), String> {
+/// Native Wayland, a Dune Bot window in front: the desktop takes the copy only after a key press or click
+/// in a Dune Bot window, and when it doesn't, Electron still says it copied (electron/clipboard.mjs).
+const UNSURE_WRITE: &str = "On Wayland Dune Bot can't confirm the copy took (the desktop takes one only after a key press or click in a Dune Bot window), so also put the text in your reply, in case pasting gives something else.";
+
+/// Puts `text` on the clipboard. Whether it may is the caller's to decide. Ok(true): done, but the
+/// app couldn't confirm it took (native Wayland).
+pub async fn write(app: &App, text: &str) -> Result<bool, String> {
     let answer = app.clipboard(json!({ "op": "write", "text": text })).await?;
     parse_write(&answer)
 }
 
-fn parse_write(answer: &Value) -> Result<(), String> {
+fn parse_write(answer: &Value) -> Result<bool, String> {
     match answer.get("status").and_then(Value::as_str).unwrap_or("error") {
-        "ok" => Ok(()),
+        "ok" => Ok(answer.get("unsure").and_then(Value::as_bool).unwrap_or(false)),
         "unfocused" => Err(UNFOCUSED_WRITE.into()),
         _ => Err(format!("Dune Bot couldn't copy to the clipboard: {}.", why(answer))),
     }
@@ -243,7 +248,9 @@ async fn write_tool(app: &App, thread: &Thread, args: &Value) -> Result<String, 
     // With Ask, the card shows the whole text, in its box.
     let shown = format!("The text ({logged}):\n{}", visible(text));
     app.gate_shown(&thread.id, Action::ClipboardWrite, target, &logged, &shown).await?;
-    write(app, text).await?;
+    if write(app, text).await? {
+        return Ok(format!("Copied {logged} to the user's clipboard (it replaced what was there). {UNSURE_WRITE}"));
+    }
     Ok(format!("Copied {logged} to the user's clipboard (it replaced what was there). They can paste it now."))
 }
 
@@ -301,7 +308,8 @@ mod tests {
         assert!(away.contains("on Wayland only the app in front can see it") && away.contains("paste the text into the chat") && away.contains("doesn't mean it's empty"), "{away}");
         let away = parse_write(&json!({ "status": "unfocused" })).unwrap_err();
         assert!(away.contains("nothing was copied") && away.contains("Put the text in your reply"), "{away}");
-        assert!(parse_write(&json!({ "status": "ok", "written": 3 })).is_ok());
+        assert_eq!(parse_write(&json!({ "status": "ok", "written": 3 })), Ok(false));
+        assert_eq!(parse_write(&json!({ "status": "ok", "written": 3, "unsure": true })), Ok(true));
         assert!(parse_write(&json!({ "status": "error", "error": "no" })).unwrap_err().starts_with("Dune Bot couldn't copy to the clipboard: no"));
     }
 

@@ -148,6 +148,10 @@ check("asked: the exact text reaches the app, no card (Always)", status == "done
 c.write_answer = {"status": "unfocused"}
 tool, status, out = c.send(w, write(TO_COPY))
 check("Wayland with no Dune Bot window in front, a copy: nothing copied, the text goes in the reply", status == "failed" and "nothing was copied" in out and "Put the text in your reply" in out, f"{out!r}")
+c.write_answer = {"status": "ok", "written": len(TO_COPY), "unsure": True}
+tool, status, out = c.send(w, write(TO_COPY))
+check("Wayland, in front, a copy Dune Bot can't confirm: says so, the text goes in the reply too", status == "done" and out.startswith("Copied") and "can't confirm the copy took" in out
+      and "also put the text in your reply" in out, f"{out!r}")
 c.write_answer = None; c.written = []
 
 modes = {m["action"]: m for m in c.call("settings.get")["modes"]}
