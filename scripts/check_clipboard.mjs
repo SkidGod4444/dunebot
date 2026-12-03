@@ -79,6 +79,7 @@ const hidden = {
   "Windows: CanUploadToCloudClipboard = 0": { [raw("CanUploadToCloudClipboard")]: dword(0), "text/plain": SECRET },
   "Windows: CanIncludeInClipboardHistory unreadable": { [raw("CanIncludeInClipboardHistory")]: new Uint8Array(0), "text/plain": SECRET },
   "Linux: x-kde-passwordManagerHint = secret": { [raw("x-kde-passwordManagerHint")]: "secret", "text/plain": SECRET },
+  "Linux: x-kde-passwordManagerHint sent empty": { [raw("x-kde-passwordManagerHint")]: "", "text/plain": SECRET },
 };
 for (const [name, data] of Object.entries(hidden)) {
   cb = fake(data);

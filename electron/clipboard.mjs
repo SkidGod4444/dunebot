@@ -45,7 +45,9 @@ async function bytes(item, type) {
   }
 }
 
-/** Whether a password manager marked it hidden. A mark whose value can't be read counts as hidden. */
+/** Whether a password manager marked it hidden. A mark whose value can't be read counts as hidden, and so
+ *  does KDE's hint with no value: an app that can't hand it over (GTK 4 offers types without a "/" but
+ *  sends them empty, seen on GNOME) may still have meant "secret". */
 export async function isHidden(item) {
   const types = item.types;
   if (MAC_HIDDEN.some((t) => types.includes(t)) || types.includes(WIN_EXCLUDE)) return true;
@@ -56,7 +58,8 @@ export async function isHidden(item) {
   }
   if (types.includes(KDE_HINT)) {
     const b = await bytes(item, KDE_HINT);
-    if (!b || new TextDecoder().decode(b).replace(/\0/g, "").trim().toLowerCase() === "secret") return true;
+    const value = b && new TextDecoder().decode(b).replace(/\0/g, "").trim().toLowerCase();
+    if (!value || value === "secret") return true;
   }
   return false;
 }
