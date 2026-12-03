@@ -276,8 +276,8 @@ voice local even with keys saved.
   Text is cut at 20,000 characters (saying so) and fenced as data; the activity log and the logs
   get its length only. On Ask, the card shows the whole text to be copied. The app reads it, so if
   macOS asks whether to allow pasting from other apps, it names Dunebot. On Wayland the desktop
-  shows the clipboard only to the app in front: with no Dune Bot window there, the agent is told
-  what it reads may be older, and a copy may not take.
+  shows the clipboard only to the app in front, so with no Dune Bot window there Dune Bot doesn't
+  read it: the agent is told it couldn't (not that it's empty), and to ask for the text in the chat.
 - **Outlook and OneDrive** (Microsoft 365, every system, **Beta**: `outlook_…` and `onedrive_…`,
   `core/src/connectors/microsoft.rs`): connect it in Permissions › Connectors, and Microsoft asks in
   your browser which account. Personal accounts (Outlook.com, Hotmail) are the target for now: a
