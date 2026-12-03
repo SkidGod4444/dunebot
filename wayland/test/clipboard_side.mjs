@@ -126,7 +126,7 @@ async function driver() {
   };
   const fact = (what, value) => {
     facts.push({ mode, what, value });
-    console.log(`fact ${mode}: ${what}: ${JSON.stringify(value).slice(0, 300)}`);
+    console.log(`fact ${mode}: ${what}: ${String(JSON.stringify(value)).slice(0, 300)}`);
   };
   const finish = () => {
     fs.writeFileSync(path.join(OUT, "clipboard-facts.json"), JSON.stringify(facts, null, 1));
@@ -180,6 +180,8 @@ async function driver() {
   };
 
   // run.sh's app side ends by locking the screen: unlock it (as the user would), so windows can come to the front.
+  const two = ev("JSON.stringify(1 + 1)");
+  if (!check(two === 2, "GNOME's Shell.Eval answers", { two, lastRaw })) finish();
   const locked = () => ev("JSON.stringify(Main.screenShield.locked)");
   fact("the screen was locked when this began", locked());
   for (let i = 0; i < 50 && locked() !== false; i++) {
