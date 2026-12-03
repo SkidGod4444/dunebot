@@ -139,7 +139,7 @@ async function driver() {
   const have = (cmd) => spawnSync("sh", ["-c", `command -v ${cmd}`]).status === 0;
   if (!check(CORE && fs.existsSync(CORE) && ELECTRON && fs.existsSync(ELECTRON) && have("wl-copy") && have("wl-paste"), "the core, a Linux Electron, wl-copy and wl-paste", { CORE, ELECTRON })) finish();
 
-  /** Shell.Eval: the script must end with JSON.stringify(...). `lastRaw`: gdbus's answer when it can't be read. */
+  /** Shell.Eval: GNOME sends back the script's last value as JSON. `lastRaw`: gdbus's answer when it can't be read. */
   let lastRaw = "";
   const ev = (js) => {
     const r = spawnSync("gdbus", ["call", "--session", "--dest", "org.gnome.Shell", "--object-path", "/org/gnome/Shell", "--method", "org.gnome.Shell.Eval", js], { encoding: "utf8", timeout: 10_000 });
@@ -151,12 +151,12 @@ async function driver() {
       return undefined;
     }
   };
-  const front = () => ev("JSON.stringify(global.display.focus_window ? global.display.focus_window.get_title() : null)");
-  const titles = () => ev("JSON.stringify(global.get_window_actors().map(a => a.meta_window.get_title()))") ?? [];
+  const front = () => ev("global.display.focus_window ? global.display.focus_window.get_title() : null");
+  const titles = () => ev("global.get_window_actors().map(a => a.meta_window.get_title())") ?? [];
   /** Puts a window in front (as a click on it would) and waits until GNOME says it has the keyboard. */
   const toFront = async (title) => {
     for (let i = 0; i < 30; i++) {
-      ev(`const w = global.get_window_actors().map(a => a.meta_window).find(w => w.get_title() === ${JSON.stringify(title)}); if (w) w.activate(global.get_current_time()); JSON.stringify(!!w)`);
+      ev(`const w = global.get_window_actors().map(a => a.meta_window).find(w => w.get_title() === ${JSON.stringify(title)}); if (w) w.activate(global.get_current_time()); !!w`);
       await sleep(200);
       if (front() === title) {
         await sleep(400); // the app hears about it
@@ -167,7 +167,7 @@ async function driver() {
   };
   /** A key pressed in the window in front (a lowercase "a"), as when the user types. */
   const pressKey = async () => {
-    ev("const C = imports.gi.Clutter; const G = imports.gi.GLib; if (!global._cbK) global._cbK = C.get_default_backend().get_default_seat().create_virtual_device(C.InputDeviceType.KEYBOARD_DEVICE); let t = G.get_monotonic_time(); global._cbK.notify_keyval(t, C.KEY_a, C.KeyState.PRESSED); global._cbK.notify_keyval(t + 20000, C.KEY_a, C.KeyState.RELEASED); JSON.stringify(true)");
+    ev("const C = imports.gi.Clutter; const G = imports.gi.GLib; if (!global._cbK) global._cbK = C.get_default_backend().get_default_seat().create_virtual_device(C.InputDeviceType.KEYBOARD_DEVICE); let t = G.get_monotonic_time(); global._cbK.notify_keyval(t, C.KEY_a, C.KeyState.PRESSED); global._cbK.notify_keyval(t + 20000, C.KEY_a, C.KeyState.RELEASED); true");
     await sleep(400);
   };
   const wlErr = fs.openSync(path.join(OUT, "clipboard-wl.err"), "a");
@@ -183,12 +183,12 @@ async function driver() {
   };
 
   // run.sh's app side ends by locking the screen: unlock it (as the user would), so windows can come to the front.
-  const two = ev("JSON.stringify(1 + 1)");
+  const two = ev("1 + 1");
   if (!check(two === 2, "GNOME's Shell.Eval answers", { two, lastRaw })) finish();
-  const locked = () => ev("JSON.stringify(Main.screenShield.locked)");
+  const locked = () => ev("Main.screenShield.locked");
   fact("the screen was locked when this began", locked());
   for (let i = 0; i < 50 && locked() !== false; i++) {
-    ev("Main.screenShield.deactivate(false); JSON.stringify(true)");
+    ev("Main.screenShield.deactivate(false); true");
     await sleep(200);
   }
   if (!check(locked() === false, "the screen is unlocked", { locked: locked(), lastRaw })) finish();
@@ -208,7 +208,7 @@ async function driver() {
   for (let i = 0; i < 100 && !titles().includes("other-app"); i++) await sleep(200);
   if (!check(titles().includes("other-app"), "the other app's window is up", { titles: titles(), lines: otherLines, lastRaw })) finish();
 
-  const display = ev("JSON.stringify(imports.gi.GLib.getenv('DISPLAY'))");
+  const display = ev("imports.gi.GLib.getenv('DISPLAY')");
   const secrets = [];
   for (const m of ["wayland", "x11"]) {
     mode = m === "wayland" ? "native Wayland" : "XWayland";
