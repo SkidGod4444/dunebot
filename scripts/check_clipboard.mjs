@@ -181,6 +181,22 @@ f = await forCore(fake({ "text/plain": "Dune Bot's command" }), { requestId: "r1
 check("forCore: under XWayland: not flagged (X11 copies take)", !f.result.ownCopy, f);
 f = await forCore(fake({ "text/plain": "Dune Bot's" }), { requestId: "r13", op: "read" }, native);
 check("forCore: native, only the start of its copy: not flagged", !f.result.ownCopy, f);
+// The core's early read, as the user sends a message naming the clipboard: only natively, in front.
+for (const [name, w] of [["macOS, Windows, X11", null], ["XWayland", { kind: "xwayland", focused: true }]]) {
+  const cb = fake({ "text/plain": "made-up early" });
+  f = await forCore(cb, { requestId: "e1", op: "read", early: true, threadId: "t" }, { wayland: () => w });
+  check(`forCore: early read (${name}): skipped, nothing read, nothing logged`, f.result.status === "skipped" && f.result.requestId === "e1" && !("text" in f.result) && cb.textReads === 0 && cb.typeReads.length === 0 && f.line === null, { f, cb });
+}
+f = await forCore(fake({ "text/plain": "made-up early" }), { requestId: "e2", op: "read", early: true }, { wayland: () => ({ kind: "native", focused: true }) });
+check("forCore: early read, native, in front: read, logged as such", f.result.status === "ok" && f.result.text === "made-up early" && f.line === "clipboard: read 13 characters (as the message was sent)", f);
+cb = fake({ "text/plain": "made-up early" });
+f = await forCore(cb, { requestId: "e3", op: "read", early: true }, { wayland: () => ({ kind: "native", focused: false }) });
+check("forCore: early read, native, behind (a held question sent later): not read", f.result.status === "unfocused" && cb.textReads === 0, f);
+f = await forCore(fake({ "text/plain": "x", [raw("x-kde-passwordManagerHint")]: "secret" }), { requestId: "e4", op: "read", early: true }, { wayland: () => ({ kind: "native", focused: true }) });
+check("forCore: early read, native, a password manager's mark: hidden, no text", f.result.kind === "hidden" && !("text" in f.result), f);
+await forCore(fake({}), { requestId: "e5", op: "write", text: "Dune Bot's early" }, native);
+f = await forCore(fake({ "text/plain": "Dune Bot's early" }), { requestId: "e6", op: "read", early: true }, native);
+check("forCore: early read, native, of its own unconfirmed copy: flagged", f.result.ownCopy === true, f);
 const kinds = [
   [{ XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-0" }, "", "native"],
   [{ XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-0" }, "x11", "xwayland"],

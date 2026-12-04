@@ -136,7 +136,7 @@ if (port) {
         if (m.event === "ready") ready();
         if (m.event === "clipboard.request") {
           const { result, line } = await forCore(clipboard, m);
-          appLog.push(line);
+          if (line) appLog.push(line); // none for an early read, which this machine skips (not native Wayland)
           call("clipboard.result", result).catch((e) => say(`clipboard.result not taken: ${e.message}`));
         }
         if (m.event === "turn.ended") events.push(m);

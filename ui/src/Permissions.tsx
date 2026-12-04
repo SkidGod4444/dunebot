@@ -122,7 +122,7 @@ export function Permissions() {
           )}
           {r.action === "clipboard-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              The text you copied, only when you mention it in a chat ("summarise what I copied", "fix the grammar in my clipboard"). Something a password manager marked hidden is never read, and a picture or files only by their kind and size. Never for a schedule or another bot, and from your phone only with Phone's reading switch on. The activity log keeps only how long it was. If macOS asks whether Dune Bot may paste from other apps, that's this. On Wayland it reads the clipboard only while a Dune Bot window is in front; otherwise it says it couldn't, and you can paste the text into the chat.
+              The text you copied, only when you mention it in a chat ("summarise what I copied", "fix the grammar in my clipboard"). Something a password manager marked hidden is never read, and a picture or files only by their kind and size. Never for a schedule or another bot, and from your phone only with Phone's reading switch on. The activity log keeps only how long it was. If macOS asks whether Dune Bot may paste from other apps, that's this. On Wayland it can see the clipboard only while a Dune Bot window is in front, so when you ask from the bar or a chat window (typed or said), it reads it as your question goes, on Always only. Otherwise it says it couldn't, and you can paste the text into the chat.
             </p>
           )}
           {r.action === "clipboard-write" && r.mode !== "never" && (

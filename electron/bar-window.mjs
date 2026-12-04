@@ -1,0 +1,21 @@
+// The bar's window, as main.mjs makes it (createBar). Kept here so wayland/test/clipboard_side.mjs can
+// put the same window in front on GNOME, type a question into it and close it, as the user does.
+
+/** The bar's window, but its size and pages. `mac`: macOS's panel; `shadow`: macOS draws it. */
+export function barWindowOptions({ mac = false, shadow = false } = {}) {
+  return {
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: "#00000000",
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    hasShadow: shadow, // macOS draws it from the glass's shape (the window is see-through)
+    alwaysOnTop: true,
+    // macOS: a non-activating panel, so opening it doesn't switch Spaces or leave a full-screen app.
+    ...(mac ? { type: "panel" } : {}),
+  };
+}

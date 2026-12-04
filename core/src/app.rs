@@ -225,17 +225,22 @@ impl App {
     /// Asks the app to read or write the clipboard (tools/clipboard.rs; Electron's clipboard, on every
     /// system). `req` has `op`: "read" or "write" (with `text`). macOS may first ask the user whether
     /// Dunebot may paste from other apps, so this waits a while.
-    pub async fn clipboard(&self, mut req: Value) -> Result<Value, String> {
+    pub async fn clipboard(&self, req: Value) -> Result<Value, String> {
+        self.clipboard_within(req, std::time::Duration::from_secs(60)).await
+    }
+
+    /// `clipboard`, waiting at most `wait` for the app's answer.
+    pub async fn clipboard_within(&self, mut req: Value, wait: std::time::Duration) -> Result<Value, String> {
         let id = new_id();
         let (tx, rx) = oneshot::channel();
         self.clipboards.lock().unwrap().insert(id.clone(), tx);
         req["requestId"] = json!(id);
         self.out.event("clipboard.request", req);
-        let answer = tokio::time::timeout(std::time::Duration::from_secs(60), rx).await;
+        let answer = tokio::time::timeout(wait, rx).await;
         self.clipboards.lock().unwrap().remove(&id);
         match answer {
             Ok(Ok(v)) => Ok(v),
-            _ => Err("The app didn't answer for the clipboard in 60 s. If the system is asking the user whether Dune Bot may use the clipboard, ask them to allow it, then try again.".into()),
+            _ => Err(format!("The app didn't answer for the clipboard in {} s. If the system is asking the user whether Dune Bot may use the clipboard, ask them to allow it, then try again.", wait.as_secs())),
         }
     }
 

@@ -165,11 +165,16 @@ export function waylandRefuses(kind, focused) {
  *  reads, even with its window in front and something else on the clipboard (seen on GNOME). */
 let unconfirmedCopy = null;
 
-/** The core's request answered, as main.mjs sends it back (`clipboard.result`), and the log's line.
- *  `wayland`: how Dune Bot runs on a Wayland desktop and whether one of its windows is in front
- *  ({ kind: waylandKind(...), focused }), or null elsewhere. */
+/** The core's request answered, as main.mjs sends it back (`clipboard.result`), and the log's line
+ *  (null: nothing to log). `wayland`: how Dune Bot runs on a Wayland desktop and whether one of its
+ *  windows is in front ({ kind: waylandKind(...), focused }), or null elsewhere. */
 export async function forCore(cb, m, { wayland = () => null } = {}) {
   const w = wayland();
+  // `early`: the user just sent a message from a Dune Bot window that names the clipboard, and the
+  // core asks for it now, before the bar closes and another app comes to the front (core/src/tools/
+  // clipboard.rs). Only a native Wayland app needs that: anywhere else the agent's own read works
+  // later, so nothing is read now.
+  if (m?.early && w?.kind !== "native") return { result: { requestId: m?.requestId, status: "skipped" }, line: null };
   let answer;
   if (w && waylandRefuses(w.kind, w.focused)) {
     answer = { status: "unfocused" };
@@ -189,7 +194,8 @@ export async function forCore(cb, m, { wayland = () => null } = {}) {
   }
   // A read of exactly that text may be Chromium's own copy, not what's on the clipboard: the core refuses it.
   if (w?.kind === "native" && m?.op !== "write" && answer.kind === "text" && unconfirmedCopy !== null && answer.length === clip(unconfirmedCopy, Infinity).length && unconfirmedCopy.startsWith(answer.text ?? "\0")) answer.ownCopy = true;
-  return { result: { requestId: m?.requestId, ...answer }, line: logLine(m?.op, answer) };
+  const line = logLine(m?.op, answer);
+  return { result: { requestId: m?.requestId, ...answer }, line: m?.early ? `${line} (as the message was sent)` : line };
 }
 
 /** The log's line: kinds, lengths and counts, never what's on the clipboard. */
