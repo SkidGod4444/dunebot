@@ -174,6 +174,13 @@ check("…no Dune Bot window in front as it was sent either (a question held unt
 c.early = None
 t0 = time.time(); tool, status, out = c.send(chat, "cbread what I copied"); took = time.time() - t0
 check("…an app that never answers the early read holds the message up about 2 s, no more", status == "failed" and "on Wayland only the app in front can see it" in out and took < 8, f"{took:.1f}s {out!r}")
+c.requests = []
+c.call("threads.send", _wait=False, id=chat, text="cbread what I copied")
+time.sleep(0.5)
+c.call("threads.cancel", id=chat)
+ended = c.wait(lambda m: m.get("event") == "turn.ended" and m.get("threadId") == chat, 30)
+check("…Stop pressed while the app is asked (before the turn began): the turn ends stopped, nothing read", ended and ended.get("status") == "cancelled"
+      and c.requests == [{"op": "read", "max": 20000, "early": True, "threadId": chat}], f"{ended} {c.requests}")
 c.early = {"status": "ok", "kind": "text", "text": EARLY_TEXT, "length": len(EARLY_TEXT)}
 c.call("settings.set", action="clipboard-read", mode="ask")
 c.decision = "deny"

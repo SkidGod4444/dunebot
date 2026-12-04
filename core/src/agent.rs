@@ -462,6 +462,10 @@ pub async fn send(app: Arc<App>, thread_id: &str, text: &str, spoken: bool, orig
         // A crash inside the turn must still end it: otherwise the chat stays "still working" for
         // good and refuses every later message. The crash itself is printed by Rust ("panicked at").
         let ran = std::panic::AssertUnwindSafe(async {
+            // Stopped before it began (while the clipboard was read as the message went): nothing runs.
+            if app2.cancelled.lock().unwrap_or_else(|e| e.into_inner()).contains(&thread.id) {
+                return ("cancelled", None);
+            }
             if engine == ECHO {
                 echo_turn(&app2, &thread, &text, &mut turn).await
             } else {
