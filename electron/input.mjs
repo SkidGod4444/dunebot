@@ -115,17 +115,31 @@ export function createInput(h) {
     await glideTo(x1, y1, "drags", requestId);
     const from = nativePoint(x1, y1);
     if (!(await h.addon().pointerButton(from.x, from.y, true))) throw new Error("Dune Bot couldn't press the mouse button.");
-    // From here on the button is let go whatever happens: never left held down.
+    // From here on the button is let go whatever happens: never left held down. Dropped only at the
+    // end, once all is well; called off (stopped, the user took the mouse, a Dune Bot window came up
+    // there), it goes back to where it began and lets go there: the drag undone, never dropped
+    // wherever the pointer happens to be (another folder, the Trash, Dune Bot's own window).
+    const to = nativePoint(x2, y2);
+    let drop = false;
     try {
       await wait(between(120, 200));
-      const to = nativePoint(x2, y2);
       check(await h.addon().pointerGlide(to.x, to.y, true, () => h.cancelled(requestId)), "drag there");
+      // macOS's and Windows' glides don't hear a stop: it's looked at here, before the drop.
+      if (h.cancelled(requestId)) throw new Error(STOPPED);
       refuse(x2, y2, "drops onto");
       await wait(between(100, 180));
+      if (h.cancelled(requestId)) throw new Error(STOPPED);
+      drop = true;
     } finally {
-      const now = h.screen.getCursorScreenPoint();
-      const at = nativePoint(now.x, now.y);
-      await h.addon().pointerButton(at.x, at.y, false);
+      if (drop) await h.addon().pointerButton(to.x, to.y, false);
+      else {
+        try {
+          await h.addon().pointerGlide(from.x, from.y, true, () => false);
+        } catch {
+          // Let go below whatever the glide back said.
+        }
+        await h.addon().pointerButton(from.x, from.y, false);
+      }
     }
     return "drag";
   }

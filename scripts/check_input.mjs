@@ -9,11 +9,12 @@ const ok = (cond, what) => {
   if (!cond) failed++;
 };
 
-function rig(platform, { cursor = { x: 0, y: 0 }, cancelled = () => false, admin = () => 0, adminFront = () => 0 } = {}) {
+function rig(platform, { cursor = { x: 0, y: 0 }, cancelled = () => false, admin = () => 0, adminFront = () => 0, glide = () => 0, refuseOwn = () => {} } = {}) {
   const calls = [];
   const addon = {
     postEventAccess: () => true,
-    pointerGlide: async (x, y, held) => (calls.push(["glide", x, y, held]), 0),
+    // macOS's and Windows' glides don't take the cancel callback: it's ignored here as there.
+    pointerGlide: async (x, y, held) => (calls.push(["glide", x, y, held]), glide(x, y, held)),
     pointerPress: async (x, y, right, count) => (calls.push(["press", x, y, right, count]), 0),
     pointerButton: (x, y, down) => (calls.push(["button", x, y, down]), true),
     scrollAt: async (x, y, dx, dy, n) => (calls.push(["scroll", x, y, dx, dy, n]), 0),
@@ -31,7 +32,7 @@ function rig(platform, { cursor = { x: 0, y: 0 }, cancelled = () => false, admin
     addon: () => addon,
     screen,
     platform,
-    refuseOwn: () => {},
+    refuseOwn,
     refuseKeyboard: () => {},
     needAccess: () => {},
     cancelled,
@@ -173,6 +174,32 @@ for (const [platform, enter] of [["darwin", "24"], ["win32", "d"], ["linux", "ff
     msg = e.message;
   }
   ok(/moved the mouse/.test(msg) && r.calls.filter((c) => c[2]).length === 1, `typing stops when the user moves the mouse (${msg})`);
+}
+
+// A drag called off with the button down never drops where the pointer happens to be: it goes back
+// to where it began and lets go there (the drag undone). A drag that goes through drops at its end.
+{
+  const lastUp = (calls) => calls.filter((c) => c[0] === "button" && c[3] === false).map((c) => `${c[1]},${c[2]}`).pop();
+  const fine = rig("darwin");
+  await fine.input.dragFrom({ x1: 10, y1: 10, x2: 250, y2: 40 });
+  ok(lastUp(fine.calls) === "250,40", `darwin: a drag drops at its end (${lastUp(fine.calls)})`);
+  // A Dune Bot window came up at the drop point while the pointer was on its way.
+  let looks = 0;
+  const own = rig("darwin", { cursor: { x: 250, y: 40 }, refuseOwn: (x, y, verb) => {
+    if (++looks === 4) throw new Error(`Dune Bot's own window is there: it never ${verb} it.`);
+  } });
+  const ownErr = await own.input.dragFrom({ x1: 10, y1: 10, x2: 250, y2: 40 }).then(() => null, (e) => e.message);
+  ok(/own window/.test(ownErr ?? "") && lastUp(own.calls) === "10,10", `darwin: Dune Bot's window at the drop: let go where it began (${lastUp(own.calls)}; ${ownErr})`);
+  // The user took the mouse mid-drag (the glide answers 2) and moved it to 600,500.
+  const taken = rig("darwin", { cursor: { x: 600, y: 500 }, glide: (x, y, held) => (held && x === 250 ? 2 : 0) });
+  const takenErr = await taken.input.dragFrom({ x1: 10, y1: 10, x2: 250, y2: 40 }).then(() => null, (e) => e.message);
+  ok(/moved the mouse/.test(takenErr ?? "") && lastUp(taken.calls) === "10,10", `darwin: taken mid-drag: not dropped where the hand went (${lastUp(taken.calls)})`);
+  // The chat stopped while the pointer was on its way: macOS's glide can't hear it, so it's looked at
+  // after the glide, before anything is dropped.
+  let gaveUp = false;
+  const stopped = rig("darwin", { cursor: { x: 250, y: 40 }, cancelled: () => gaveUp, glide: (x, y, held) => ((gaveUp ||= held), 0) });
+  const stopErr = await stopped.input.dragFrom({ x1: 10, y1: 10, x2: 250, y2: 40, requestId: "r1" }).then(() => null, (e) => e.message);
+  ok(/^Stopped/.test(stopErr ?? "") && lastUp(stopped.calls) === "10,10", `darwin: stopped mid-drag: not dropped (${lastUp(stopped.calls)}; ${stopErr})`);
 }
 
 // Wayland: electron/wayland.mjs stands in for the addon. Its answers are promises (a refusal is a
