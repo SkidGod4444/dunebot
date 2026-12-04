@@ -65,6 +65,7 @@ const SUITES = [
   ["updates", "standin", ["node", "scripts/check_updates.mjs"], 120],
   ["dock", "standin", ["node", "scripts/check_dock.mjs"], 120],
   ["bar-window", "standin", ["node", "scripts/check_bar_window.mjs"], 60],
+  ["setup-needed", "standin", ["node", "scripts/check_setup_needed.mjs"], 60],
   ["follow", "standin", ["node", "scripts/check_follow.mjs"], 120],
   ["input-steps", "standin", ["node", "scripts/check_input.mjs"], 120],
   ["clipboard-app", "standin", ["node", "scripts/check_clipboard.mjs"], 120],

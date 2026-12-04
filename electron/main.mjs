@@ -28,6 +28,7 @@ import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
 import { forCore as clipboardForCoreAnswer, waylandKind } from "./clipboard.mjs";
 import { barWindowOptions, keepOpen } from "./bar-window.mjs";
+import { answersNow, needsSetup as needsSetupFor } from "./setup-needed.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
 import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
 import { place as placeCaption, corner as captionCorner, covers, inside, heading, WIN_W as CAPTION_W, WIN_H as CAPTION_H } from "./caption-place.mjs";
@@ -1859,7 +1860,13 @@ async function setupStatus() {
 }
 
 function needsSetup() {
-  return prefs["setup.done"] !== "1" || micStatus() === "not-determined" || notificationStatus() === "not-determined";
+  return needsSetupFor({ done: prefs["setup.done"] === "1", asked: prefs["setup.asked"], mic: micStatus(), notifications: notificationStatus() });
+}
+
+/** What macOS has answered so far, kept (setup-needed.mjs): at Done, and at each launch after. */
+async function keepAnswers() {
+  const now = answersNow(micStatus(), notificationStatus(), prefs["setup.asked"]);
+  if (now !== prefs["setup.asked"]) await savePref("setup.asked", now);
 }
 
 async function savePref(key, value) {
@@ -2060,7 +2067,10 @@ ipcMain.on("setup:fit", (e, height) => {
 
 ipcMain.handle("setup:finish", async (e, done) => {
   if (!fromSetup(e)) throw new Error("refused");
-  if (done) await savePref("setup.done", "1");
+  if (done) {
+    await savePref("setup.done", "1");
+    await keepAnswers();
+  }
   setupWin.close();
   if (done) showBar({ focus: true });
 });
@@ -2703,6 +2713,7 @@ app.whenReady().then(async () => {
     .catch(() => {});
   log(`permissions: mic ${micStatus()}, notifications ${notificationStatus()}${isMac ? `, screen ${screenStatus()}` : ""}, setup ${prefs["setup.done"] === "1" ? "done" : "not done"}`);
   if (needsSetup()) return openSetup();
+  if (prefs["setup.done"] === "1") await keepAnswers();
   // Say where Dune Bot lives without taking focus (keystrokes meant for another app must not reach an agent).
   setTimeout(
     () =>
