@@ -448,6 +448,12 @@ pub async fn send(app: Arc<App>, thread_id: &str, text: &str, spoken: bool, orig
     app.thread_changed(&thread.id);
     crate::history::save(&app, &thread.id);
     app.out.event("turn.started", json!({ "threadId": thread.id }));
+    // Native Wayland: a message of the user's that names the clipboard has it read now, before the
+    // bar closes and another app comes to the front (tools/clipboard.rs). At most 2 s, then the turn.
+    crate::tools::clipboard::forget_early(&thread.id);
+    if origin == crate::asked::Origin::User {
+        crate::tools::clipboard::read_early(&app, &thread, text).await;
+    }
 
     let text = text.to_string();
     let app2 = app.clone();
@@ -456,6 +462,10 @@ pub async fn send(app: Arc<App>, thread_id: &str, text: &str, spoken: bool, orig
         // A crash inside the turn must still end it: otherwise the chat stays "still working" for
         // good and refuses every later message. The crash itself is printed by Rust ("panicked at").
         let ran = std::panic::AssertUnwindSafe(async {
+            // Stopped before it began (while the clipboard was read as the message went): nothing runs.
+            if app2.cancelled.lock().unwrap_or_else(|e| e.into_inner()).contains(&thread.id) {
+                return ("cancelled", None);
+            }
             if engine == ECHO {
                 echo_turn(&app2, &thread, &text, &mut turn).await
             } else {
@@ -473,6 +483,7 @@ pub async fn send(app: Arc<App>, thread_id: &str, text: &str, spoken: bool, orig
         let cancelled = app2.cancelled.lock().unwrap_or_else(|e| e.into_inner()).remove(&thread.id);
         let status = if cancelled { "cancelled" } else { status };
         turn.finish(status, error.clone());
+        crate::tools::clipboard::forget_early(&thread.id);
         crate::history::save(&app2, &thread.id);
         app2.busy.lock().unwrap_or_else(|e| e.into_inner()).remove(&thread.id);
         app2.last_used.lock().unwrap_or_else(|e| e.into_inner()).insert(thread.id.clone(), std::time::Instant::now());

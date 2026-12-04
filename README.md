@@ -280,8 +280,14 @@ voice local even with keys saved.
   Text is cut at 20,000 characters (saying so) and fenced as data; the activity log and the logs
   get its length only. On Ask, the card shows the whole text to be copied. The app reads it, so if
   macOS asks whether to allow pasting from other apps, it names Dunebot. On Wayland the desktop
-  shows the clipboard only to the app in front, so with no Dune Bot window there Dune Bot doesn't
-  read it: the agent is told it couldn't (not that it's empty), and to ask for the text in the chat.
+  shows the clipboard only to the app in front, and the bar closes as a question goes. So a message
+  you send from a Dune Bot window (the bar or a chat; typed or said) that names the clipboard has it
+  read as it's sent, while that window is still in front, when reading it is on Always (on Ask
+  nothing is read before your OK). The agent gets that only if it then reads and no Dune Bot window
+  is in front, told it was read as you asked; it's kept for that answer only, never logged. With no
+  Dune Bot window in front and nothing read as you asked (Ask, or a question held until the last
+  answer ended), Dune Bot doesn't read it: the agent is told it couldn't (not that it's empty), and
+  to ask for the text in the chat.
   A copy then isn't tried either (GNOME drops it, while Electron says it copied): the agent is told
   nothing was copied, and puts the text in its answer. In front, GNOME takes a copy only after a key
   press or click in a Dune Bot window, which Dune Bot can't see, so the agent is told the copy is

@@ -70,6 +70,12 @@ pub fn all(app: &App) -> Vec<Bot> {
     app.db(|d| d.bots()).unwrap_or_default()
 }
 
+/// Whether a chat's agent may take `action` as far as bots go: not a bot, or a bot that has it.
+/// Logs nothing (`may_also` does, when a tool is refused).
+pub fn agent_may(app: &App, agent: &str, action: Action) -> bool {
+    !is_bot(agent) || get(app, agent).is_some_and(|b| b.may(action))
+}
+
 fn get(app: &App, id: &str) -> Option<Bot> {
     if !is_bot(id) {
         return None;

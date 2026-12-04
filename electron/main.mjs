@@ -27,6 +27,7 @@ import { appMenuTemplate } from "./app-menu.mjs";
 import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
 import { forCore as clipboardForCoreAnswer, waylandKind } from "./clipboard.mjs";
+import { barWindowOptions } from "./bar-window.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
 import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
 import { place as placeCaption, corner as captionCorner, covers, inside, heading, WIN_W as CAPTION_W, WIN_H as CAPTION_H } from "./caption-place.mjs";
@@ -548,19 +549,7 @@ function createBar() {
   bar = new BrowserWindow({
     width: barWidth(),
     height: 76,
-    show: false,
-    frame: false,
-    transparent: true,
-    backgroundColor: "#00000000",
-    resizable: false,
-    minimizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    skipTaskbar: true,
-    hasShadow: isMac && !snapshot, // macOS draws it from the glass's shape (the window is see-through)
-    alwaysOnTop: true,
-    // macOS: a non-activating panel, so opening it doesn't switch Spaces or leave a full-screen app.
-    ...(isMac ? { type: "panel" } : {}),
+    ...barWindowOptions({ mac: isMac, shadow: isMac && !snapshot }),
     webPreferences: { ...webPreferences, backgroundThrottling: false },
   });
   if (isMac) {
@@ -1549,11 +1538,13 @@ async function calendarForCore(m) {
 // decided it may (the user asked, in their own words); electron/clipboard.mjs never reads what a
 // password manager marked hidden. The log gets kinds and lengths, never the text.
 // How Dune Bot runs on a Wayland desktop (natively, Electron's default there, or under XWayland): a
-// native Wayland app is shown the clipboard only while one of its windows is in front.
+// native Wayland app is shown the clipboard only while one of its windows is in front. So a message
+// that names the clipboard has it read as it's sent (the core's `early` request), while the bar or
+// chat window it came from is still in front: the bar closes only once the core has taken the message.
 const clipboardWayland = process.platform === "linux" ? waylandKind(process.env, app.commandLine.getSwitchValue("ozone-platform")) : null;
 async function clipboardForCore(m) {
   const { result, line } = await clipboardForCoreAnswer(clipboard, m, { wayland: () => (clipboardWayland ? { kind: clipboardWayland, focused: !!BrowserWindow.getFocusedWindow() } : null) });
-  log(line);
+  if (line) log(line);
   call("clipboard.result", result).catch((e) => log(`clipboard: answer not taken: ${e.message}`));
 }
 
