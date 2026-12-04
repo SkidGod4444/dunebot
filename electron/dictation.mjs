@@ -49,9 +49,14 @@ export function createDictation(h) {
         h.emit({ event: "voice.state", state: "error", message: e.message });
         throw e;
       });
-      started.catch(() => {
-        if (hold?.started === started) hold = null; // the microphone didn't open: nothing to end
-      });
+      started.then(
+        (r) => {
+          if (hold?.started === started) hold.recording = r?.recording; // the core's number for it
+        },
+        () => {
+          if (hold?.started === started) hold = null; // the microphone didn't open: nothing to end
+        },
+      );
       hold = { started };
       return;
     }
@@ -142,7 +147,9 @@ export function createDictation(h) {
           });
         return h.refreshTray();
       case "dictation.state":
-        hold = null; // the recording is over (its words, or why none), even one that stopped itself at 60 s
+        // The hold's own recording is over: it stopped itself (60 s) while still held. Words from the
+        // one before, let go a moment ago, arrive while the next is held: that hold carries on.
+        if (hold && m.recording != null && m.recording === hold.recording) hold = null;
         typing = m.state === "typing";
         // Lengths and Dune Bot's own sentences only, never the words.
         h.log(`dictation ${m.state}${m.chars ? `, ${m.chars} characters` : ""}${m.message ? `: ${m.message}` : ""}`);

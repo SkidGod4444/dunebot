@@ -359,25 +359,26 @@ pub fn takes_over(current: &str, asked: &str) -> bool {
 
 /// What was said, from voice.rs once the recording is text: typed where the text cursor is. Says
 /// "typing" before it returns, so the card stays up until it's done.
-pub fn heard(app: &Arc<App>, text: String, note: Option<&str>) {
+/// `recording`: voice.rs's number for it, in every event (the app matches it to the hold).
+pub fn heard(app: &Arc<App>, text: String, note: Option<&str>, recording: u64) {
     let text: String = text.chars().filter(|c| !c.is_control()).collect::<String>().trim().to_string();
     if text.is_empty() {
-        app.out.event("dictation.state", json!({ "state": "nothing", "message": nothing_note(note) }));
+        app.out.event("dictation.state", json!({ "state": "nothing", "message": nothing_note(note), "recording": recording }));
         return;
     }
     let n = text.chars().count();
     if n > MAX_CHARS {
-        app.out.event("dictation.state", json!({ "state": "refused", "message": "Nothing typed: that was too long to type at once." }));
+        app.out.event("dictation.state", json!({ "state": "refused", "message": "Nothing typed: that was too long to type at once.", "recording": recording }));
         return;
     }
-    app.out.event("dictation.state", json!({ "state": "typing", "chars": n }));
+    app.out.event("dictation.state", json!({ "state": "typing", "chars": n, "recording": recording }));
     let app = app.clone();
     tokio::spawn(async move {
         // The app answers when it's done, or with why it couldn't (said in an agent's words: the card
         // gets one sentence for a person instead).
         let state = match app.input(json!({ "kind": "type", "text": text, "at_once": true }), 20 + n as u64 / 4).await {
-            Ok(_) => json!({ "state": "typed", "chars": n }),
-            Err(e) => json!({ "state": "refused", "chars": n, "message": refusal(&e) }),
+            Ok(_) => json!({ "state": "typed", "chars": n, "recording": recording }),
+            Err(e) => json!({ "state": "refused", "chars": n, "message": refusal(&e), "recording": recording }),
         };
         app.out.event("dictation.state", state);
     });
@@ -441,7 +442,7 @@ pub async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::Result<V
                 bail!("dictation.feed is for tests only");
             }
             let text = p.get("text").and_then(Value::as_str).unwrap_or("").to_string();
-            heard(app, text, None);
+            heard(app, text, None, 0); // words fed by a test: no recording
         }
         _ => bail!("unknown method \"{method}\""),
     }

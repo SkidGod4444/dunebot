@@ -14,7 +14,8 @@ const ok = (cond, what) => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function harness({ ready = async () => {}, voice = async () => ({ ok: true }), micBlocked = () => false } = {}) {
+// The core numbers each recording (voice.start's answer, and dictation.state's `recording`).
+function harness({ ready = async () => {}, voice = async (n) => ({ ok: true, recording: n }), micBlocked = () => false } = {}) {
   const t = { calls: [], voices: 0, shown: 0, hidden: 0, emitted: [], setup: [] };
   const d = createDictation({
     call: async (method, params) => {
@@ -28,7 +29,7 @@ function harness({ ready = async () => {}, voice = async () => ({ ok: true }), m
     startVoice: async (source) => {
       t.voices++;
       t.source = source;
-      return voice();
+      return voice(t.voices);
     },
     showListening: () => t.shown++,
     hideListening: () => t.hidden++,
@@ -155,7 +156,7 @@ const WAYLAND_READY = { event: "dictation.ready", available: false, on: true, ke
   t.d.setPressKey("Super+Alt+D");
   t.d.press();
   await sleep(20);
-  t.d.onEvent({ event: "dictation.state", state: "nothing", message: "Didn't catch that." });
+  t.d.onEvent({ event: "dictation.state", state: "nothing", message: "Didn't catch that.", recording: 1 });
   await sleep(500);
   t.d.press();
   await sleep(20);
@@ -185,6 +186,31 @@ const WAYLAND_READY = { event: "dictation.ready", available: false, on: true, ke
   await sleep(40);
   const stop = t.named("dictation.stop")[0];
   ok(t.voices === 1 && stop && stop.at - at < 30, `held then let go: ended at once (${stop ? stop.at - at : "never"} ms)`);
+}
+
+// 10. Held twice in a row (macOS, Windows, X11): the first one's words arrive while the second is
+// held. The second still ends when let go (it used to record on for 60 s, then type all it heard).
+{
+  const t = harness();
+  t.d.onEvent({ event: "dictation", kind: "hold-start" });
+  await sleep(10);
+  t.d.onEvent({ event: "dictation", kind: "hold-end" });
+  await sleep(10);
+  t.d.onEvent({ event: "dictation", kind: "hold-start" });
+  await sleep(10);
+  t.d.onEvent({ event: "dictation.state", state: "typing", chars: 12, recording: 1 });
+  t.d.onEvent({ event: "dictation.state", state: "typed", chars: 12, recording: 1 });
+  await sleep(10);
+  t.d.onEvent({ event: "dictation", kind: "hold-end" });
+  await sleep(10);
+  ok(t.voices === 2 && t.named("dictation.stop").length === 2, `two holds, two stops (${t.named("dictation.stop").length})`);
+  // Its own recording stopping itself (60 s) does end it: letting go then asks nothing more.
+  t.d.onEvent({ event: "dictation", kind: "hold-start" });
+  await sleep(10);
+  t.d.onEvent({ event: "dictation.state", state: "nothing", message: "Didn't hear anything.", recording: 3 });
+  t.d.onEvent({ event: "dictation", kind: "hold-end" });
+  await sleep(10);
+  ok(t.named("dictation.stop").length === 2, "a hold whose recording stopped itself: letting go sends no stop");
 }
 
 console.log(failed ? `${failed} FAIL` : "ALL PASS");
