@@ -157,6 +157,12 @@ fn mend_halves(json: &str) -> std::borrow::Cow<'_, str> {
 
 /// osascript's error as the agent will read it.
 pub fn why_as(name: &str, stderr: &str) -> String {
+    // The script's own refusals ("DUNEBOT: …") read as they are, first: they can hold the agent's
+    // words (a folder name, an address), and a "-600" in those isn't osascript's code.
+    if let Some(i) = stderr.find("DUNEBOT: ") {
+        let line = stderr[i + "DUNEBOT: ".len()..].lines().next().unwrap_or("").trim_end();
+        return without_code(line).to_string();
+    }
     if stderr.contains("-1743") || stderr.contains("Not authorized to send Apple events") || stderr.contains("not allowed to send Apple events") {
         return format!(
             "macOS doesn't let Dune Bot control {name}. The user can allow it in System Settings → Privacy & Security → Automation → Dunebot → {name}, then try again."
@@ -171,13 +177,20 @@ pub fn why_as(name: &str, stderr: &str) -> String {
     if stderr.contains("Can't get object") {
         return format!("{name} has no such item (it may have been deleted or moved). Search again for its id.");
     }
-    // The script's own refusals ("DUNEBOT: …") read as they are.
-    if let Some(i) = stderr.find("DUNEBOT: ") {
-        let msg = &stderr[i + "DUNEBOT: ".len()..];
-        return msg.lines().next().unwrap_or("").trim_end_matches(|c: char| c == ')' || c.is_ascii_digit() || c == '(' || c == ' ' || c == '-').to_string();
-    }
     let first = stderr.lines().find(|l| !l.trim().is_empty()).unwrap_or("it failed").trim();
     format!("{name}: {}", first.chars().take(200).collect::<String>())
+}
+
+/// osascript's " (-2700)" cut from the end of a line; the line's own words and numbers stay.
+fn without_code(line: &str) -> &str {
+    if let Some(open) = line.rfind(" (-")
+        && line.ends_with(')')
+        && line[open + 3..line.len() - 1].bytes().all(|b| b.is_ascii_digit())
+        && line.len() > open + 4
+    {
+        return &line[..open];
+    }
+    line
 }
 
 /// What an app gave, fenced as data for the agent.
@@ -211,6 +224,19 @@ mod tests {
         assert!(why_as(n, "execution error: Error: Error: Can't get object. (-1728)").contains("no such item"));
         assert_eq!(why_as(n, "execution error: Error: DUNEBOT: That note is locked, so its text can't be read. (-2700)"), "That note is locked, so its text can't be read.");
         assert!(why_as(n, "something odd\nmore").starts_with("Notes: something odd"));
+    }
+
+    #[test]
+    fn the_scripts_own_sentence_wins_over_codes_in_it() {
+        // The folder name and the address are the agent's words, inside Dune Bot's own sentence:
+        // a "-600" or "-1743" there isn't osascript's error code.
+        let e = why_as("Notes", "execution error: Error: DUNEBOT: Notes has no folder named \"Q4-600\". Leave the folder out to use the default one. (-2700)");
+        assert_eq!(e, "Notes has no folder named \"Q4-600\". Leave the folder out to use the default one.");
+        let e = why_as("Mail", "execution error: Error: DUNEBOT: None of the user's Mail accounts has the address billing-1743@example.com. Leave \"from\" out for Mail's default. (-2700)");
+        assert!(e.starts_with("None of the user's Mail accounts has the address billing-1743@example.com."), "{e}");
+        // Only osascript's own code is cut from the end, not the sentence's last numbers.
+        assert_eq!(why_as("Notes", "execution error: Error: DUNEBOT: Notes has no folder named \"Q4-600\" (-2700)"), "Notes has no folder named \"Q4-600\"");
+        assert_eq!(why_as("Notes", "execution error: Error: DUNEBOT: Notes has no folder named 2025 (-2700)"), "Notes has no folder named 2025");
     }
 
     #[test]
