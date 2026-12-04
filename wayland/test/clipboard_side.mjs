@@ -557,9 +557,23 @@ async function driver() {
         const r = await bot({ op: "release" });
         return { focusedOnOpen: opened.focused, inFrontOnOpen, ...sent, afterClose, ...r };
       };
-      t = tag("words for the bar");
+      // Right after section 4's dropped copy, Chromium still hands back Dune Bot's own text (it never
+      // heard its copy wasn't taken): read as the question goes too, it's refused as maybe stale.
+      t = tag("words after a dropped copy");
       await otherSets("text", t);
       let b = await fromBar("cbread what i copied");
+      fact("the bar, after a copy GNOME dropped: what the agent was told", { early: b.early, status: b.status, output: b.output });
+      check(b.output === fenceEarly(t) || (b.status === "failed" && b.output.includes("may not be what's on the clipboard now")), "the bar, after a copy GNOME dropped: what the other app copied, or refused as maybe Dune Bot's own copy (never other text)", b);
+      // A copy of Dune Bot's that takes (a key pressed in its window, as with "copy that") ends that:
+      // then another app's copy reaches it again.
+      await toFront(DUNE);
+      await pressKey();
+      const took = tag("a copy that takes");
+      await raw("raw-write", took);
+      fact("…then a copy of Dune Bot's that takes: wl-paste gets it", wlPaste() === took);
+      t = tag("words for the bar");
+      await otherSets("text", t);
+      b = await fromBar("cbread what i copied");
       fact("the bar: in front as it opened, who GNOME put in front as it closed", { focusedOnOpen: b.focusedOnOpen, inFrontOnOpen: b.inFrontOnOpen, afterClose: b.afterClose });
       check(b.typed === "cbread what i copied" && b.barHadKeyboard && b.focusedAtSend, "the bar: every key reached it, and it had the keyboard as Enter sent the question", b);
       check(b.early.length === 1 && b.early[0].status === "ok" && b.early[0].kind === "text", "…the core asked for the clipboard as the question went, and the app read it", b.early);
