@@ -237,7 +237,7 @@ voice local even with keys saved.
   Dune Bot: Mail's own search takes about a minute over a large inbox, and message text can't be
   searched quickly. Reading doesn't mark mail read. A draft shows whole on a card (from, to, cc,
   subject, text) and waits in Mail's Drafts: Dune Bot never sends, deletes or moves mail, and drafts
-  have no bcc or attachments. Mail must be open.
+  have no bcc or attachments. If Mail is closed, Dune Bot opens it in the background (never in front).
 - **Apple Calendar and Reminders** (macOS: `apple_calendar_events`, `apple_calendar_add_event`,
   `list_reminders`, `create_reminder`, `core/src/macapps/calendar.rs`) come through EventKit in the
   app, so each occurrence of a repeating event comes back on its own, from every calendar Calendar
