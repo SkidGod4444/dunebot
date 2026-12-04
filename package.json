@@ -7,13 +7,14 @@
   "main": "electron/main.mjs",
   "scripts": {
     "core": "cargo build --manifest-path core/Cargo.toml",
-    "build": "bun run core && bun run native && vite build",
+    "build": "bun run core && bun run native && bun run agent-host && vite build",
     "start": "node scripts/start.mjs",
-    "dev": "bun run core && bun run native && node scripts/dev.mjs",
+    "dev": "bun run core && bun run native && bun run agent-host && node scripts/dev.mjs",
     "test:core": "cargo test --manifest-path core/Cargo.toml && bun run core && python3 -I scripts/core_smoke.py core/target/debug/dunebot-core \"$(mktemp -d)\"",
     "native": "node scripts/native.mjs",
     "icon": "electron scripts/icon.mjs",
-    "package": "node scripts/package.mjs"
+    "package": "node scripts/package.mjs",
+    "agent-host": "bun build agent-host/host.mjs --target=node --format=esm --outfile dist/agent-host/host.mjs"
   },
   "trustedDependencies": [
     "electron"
@@ -31,7 +32,11 @@
     "vite": "^8.3.8"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "4.0.115",
+    "@ai-sdk/mcp": "2.0.110",
+    "@ai-sdk/openai": "4.0.130",
     "@streamdown/code": "2.0.0",
+    "ai": "7.1.1",
     "geist": "^1.9.2",
     "lucide-react": "^1.73.0",
     "react": "^19.3.1",

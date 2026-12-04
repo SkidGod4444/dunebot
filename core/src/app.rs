@@ -53,8 +53,10 @@ fn min_read_time() -> Duration {
 /// `dictation.key`: the key dictation listens for (dictation::CHOICES; unset is Right ⌥ / Right Ctrl).
 /// `updates.check`: "off" stops the app asking GitHub once a day for a newer version (unset is on).
 /// `updates.latest`: the newer version GitHub last named ("0.2.0"), "" when there's none.
-pub const PREFS: [&str; 13] = [
+pub const PREFS: [&str; 15] = [
     "agent",
+    "agent.anthropicModel",
+    "agent.openaiModel",
     "bar.thread",
     "setup.done",
     "setup.folders",
@@ -535,6 +537,9 @@ impl App {
         }
         if key == crate::dictation::KEY_PREF {
             crate::dictation::check_key(value)?;
+        }
+        if key == "agent.anthropicModel" || key == "agent.openaiModel" {
+            crate::api_agent::check_model(value)?;
         }
         if key == "updates.check" && !matches!(value, "on" | "off") {
             bail!("updates.check is \"on\" or \"off\"");

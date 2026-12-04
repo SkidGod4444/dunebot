@@ -24,8 +24,10 @@ version is out, and says so in the menu bar (the tray) and once as a notificatio
 downloads or installs one by itself: get new versions from the
 [releases page](https://github.com/SkidGod4444/dunebot/releases). Settings › Updates turns the check off.
 
-**You need** one coding agent installed and signed in: Claude Code, Codex, Cursor, OpenCode, Grok or
-Antigravity. codemax, which runs them, is included in every download.
+**You need** one of these: a coding agent installed and signed in (Claude Code, Codex, Cursor,
+OpenCode, Grok or Antigravity; codemax, which runs them, is included in every download), or your own
+Anthropic or OpenAI API key, saved in Settings › AI. With a key, pick **Claude (your API key)** or
+**OpenAI (your API key)** as the chat's agent: Dune Bot runs that agent itself, nothing else to install.
 
 **First launch:** Dune Bot has no main window. It sits in the menu bar (the tray on Windows and
 Linux; on macOS it's in the Dock and ⌘-Tab only while its chats window or setup is open), and a setup window asks once for what it uses: the microphone (then checks that sound
@@ -148,7 +150,11 @@ voice local even with keys saved.
   Bot itself.
 - **What goes out:** what you ask, and what the agent reads, sees or finds for you, go to the agent
   you picked and from there to its provider (Claude Code to Anthropic, Codex to OpenAI, and so on):
-  that includes notes, mail, messages, calendar events and reminders it reads when you ask.
+  that includes notes, mail, messages, calendar events and reminders it reads when you ask. With
+  your own API key (Settings › AI), the same goes straight to Anthropic or OpenAI, on your account:
+  Dune Bot's instructions, the chat, and what its tools return, pictures of your screen included.
+  The keys are locked by the system's keychain and go only to the agent Dune Bot starts for the chat,
+  never to the core, a window or the log.
   Voice services are covered under [Voice](#voice). Once a day Dune Bot itself asks GitHub
   (api.github.com) for its newest version number; the request carries nothing about you beyond your
   internet address. Settings › Updates › Off sends nothing.
@@ -412,6 +418,7 @@ to have `serve`.
 | `core/` | Rust | Owns everything: chats, approvals, permissions, the activity log, the tool endpoint, starting agents |
 | `electron/` | JS | Starts the core, passes calls and events to the window. No logic. |
 | `ui/` | React + Tailwind | Draws what the core says. Sends only ids and choices. |
+| `agent-host/` | JS (Vercel AI SDK) | Dune Bot's own agent for Claude and OpenAI API keys. The core asks for one per chat (`core/src/api_agent.rs`); the app starts it in an Electron utility process (`electron/api-agent.mjs`), hands it the key, and it connects back to the core on a one-time loopback port and token. It speaks the same lines as `codemax serve`, and its only tools are the chat's tool endpoint. |
 | `native/` | Rust (napi) | The mouse and keyboard (Quartz on macOS, SendInput on Windows, XTest on Linux), and where the computer is (Location Services, Windows.Devices.Geolocation, the Linux desktop's Location portal). macOS also: notification permission, window appearance, the glass's corners, Screen Recording access |
 
 Agents run in codemax's `mcp-only` policy: their own file and shell tools are refused, so their only
@@ -528,6 +535,10 @@ python3 -I scripts/core_microsoft_turn.py core/target/debug/dunebot-core "$(mkte
                                       # Outlook and OneDrive, the script playing Microsoft (any system)
                                       # Shortcuts with a stand-in shortcuts command (macOS, Linux)
 python3 -I scripts/core_documents_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+bun run agent-host && python3 -I scripts/core_api_agent_turn.py core/target/debug/dunebot-core dist/agent-host/host.mjs "$(mktemp -d)"
+                                      # Claude and OpenAI with a key: stand-ins for both APIs, made-up keys (any system)
+python3 -I scripts/check_api_agent_live.py core/target/debug/dunebot-core dist/agent-host/host.mjs keys.env "$(mktemp -d)"
+                                      # the real APIs with your own keys (ANTHROPIC_API_KEY=…, OPENAI_API_KEY=… in keys.env; billed, a few cents)
                                       # PDF and Word files, made-up ones (scripts/fixtures/documents/)
 python3 -I scripts/core_selection_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # the selected text, the script playing the app (any system)

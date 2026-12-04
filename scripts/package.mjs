@@ -3,7 +3,8 @@
 //
 //   bun run package            (DUNEBOT_PACKAGE_CODEMAX=0 leaves codemax out)
 //
-// 1. Builds the release core, the addon, the pages and (Linux) the Wayland helper.
+// 1. Builds the release core, the addon, the pages, the API agent (agent-host/) and (Linux) the
+//    Wayland helper.
 // 2. Stages a folder with only what the app loads: electron/, dist/ui/, the addon, and the glass
 //    package with the one module it needs (the pages' libraries are already bundled into dist/ui).
 // 3. Packs it with @electron/packager: .node files stay outside the app archive; the core goes to
@@ -41,6 +42,8 @@ const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: "inherit"
 run("cargo", ["build", "--release", ...cargoTarget, "--manifest-path", "core/Cargo.toml"]);
 run("node", ["scripts/native.mjs"]);
 run(process.execPath, [path.join(root, "node_modules", "vite", "bin", "vite.js"), "build"]);
+// The API agent (Claude or OpenAI with the user's key) with its libraries, for a utility process.
+run(platform === "win32" ? "bun.exe" : "bun", ["run", "agent-host"]);
 
 // 2. Stage.
 fs.rmSync(stage, { recursive: true, force: true });
@@ -48,6 +51,7 @@ fs.rmSync(res, { recursive: true, force: true });
 const copy = (from, to = from) => fs.cpSync(path.join(root, from), path.join(stage, to), { recursive: true, dereference: true });
 copy("electron");
 copy("dist/ui");
+copy("dist/agent-host");
 copy(cross ? `native/dunebot_native-${arch}.node` : "native/dunebot_native.node", "native/dunebot_native.node"); // the mouse and keyboard everywhere; more on macOS
 if (isMac) {
   for (const m of ["electron-liquid-glass/package.json", "electron-liquid-glass/dist", "electron-liquid-glass/prebuilds", "node-gyp-build"])

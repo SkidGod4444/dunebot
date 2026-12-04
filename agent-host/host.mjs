@@ -1,0 +1,242 @@
+// Dune Bot's API agent: Claude or OpenAI with the user's own API key, through the Vercel AI SDK.
+//
+// The app starts it in an Electron utility process (electron/api-agent.mjs) when the core asks
+// (core/src/api_agent.rs) and hands it, by message only, where to reach the core and the key. It
+// connects to the core's one-time loopback port and speaks the part of `codemax serve` the core
+// uses (agent.rs): it says {"event":"ready"}, answers `configure` and `prompt`, takes a `cancel`
+// notification, streams {"event":"text_delta"}, and exits when the connection closes.
+//
+// Its only tools are Dune Bot's own, through the chat's MCP endpoint: every call passes the core's
+// gate and its Allow cards. Nothing is written to disk; the key is never logged, put in the
+// environment or sent anywhere but the provider.
+//
+// Tests run it with plain Node: `node host.mjs` reads the start message as one JSON line on stdin.
+import http from "node:http";
+import net from "node:net";
+import { createInterface } from "node:readline";
+import { createMCPClient } from "@ai-sdk/mcp";
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { createOpenAI } from "@ai-sdk/openai";
+import { isStepCount, streamText } from "ai";
+
+/** Model steps (a tool call and its answer is one) in one message before it stops and says so. */
+export const MAX_STEPS = 40;
+const NAMES = { anthropic: "Anthropic", openai: "OpenAI" };
+
+const log = (s) => process.stderr.write(`api-agent: ${s}\n`);
+
+/**
+ * fetch for the chat's MCP endpoint, over node:http: a tool on Ask waits for the user's answer
+ * (up to 15 minutes, core/src/app.rs), longer than fetch's own timeouts allow. Loopback only.
+ */
+export function loopbackFetch(url, init = {}) {
+  const u = new URL(String(url));
+  if (u.protocol !== "http:" || u.hostname !== "127.0.0.1") return Promise.reject(new Error("Dune Bot's tools are only on this computer"));
+  return new Promise((resolve, reject) => {
+    const headers = {};
+    new Headers(init.headers ?? {}).forEach((v, k) => (headers[k] = v));
+    const req = http.request({ host: u.hostname, port: u.port, path: u.pathname + u.search, method: init.method ?? "GET", headers }, (res) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("error", reject);
+      res.on("end", () => {
+        const h = new Headers();
+        for (const [k, v] of Object.entries(res.headers)) for (const one of [v].flat()) if (one != null) h.append(k, one);
+        const empty = [101, 204, 205, 304].includes(res.statusCode);
+        resolve(new Response(empty ? null : Buffer.concat(chunks), { status: res.statusCode, headers: h }));
+      });
+    });
+    req.on("error", reject);
+    const signal = init.signal;
+    if (signal) {
+      if (signal.aborted) return req.destroy(signal.reason ?? new Error("aborted"));
+      signal.addEventListener("abort", () => req.destroy(signal.reason ?? new Error("aborted")), { once: true });
+    }
+    if (init.body != null) req.write(typeof init.body === "string" ? init.body : Buffer.from(init.body));
+    req.end();
+  });
+}
+
+/** A plain sentence for a failed request: what went wrong and what to do. Never the key. */
+export function plainError(provider, e) {
+  const name = NAMES[provider] ?? provider;
+  const status = e?.statusCode ?? e?.lastError?.statusCode;
+  const said = String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 200);
+  if (status === 401 || status === 403) return `${name} refused the API key (${status}). Check it in Settings › AI.`;
+  if (status === 429) return `${name} says too many requests, or no credit left (429). Try again in a minute, or check your ${name} account.`;
+  if (status === 404) return `${name} doesn't know that model (404). Check the model name in Settings › AI.`;
+  if (status >= 500) return `${name} had a problem on its side (${status}). Try again in a minute.`;
+  if (status) return `${name} refused the request (${status}): ${said}`;
+  return `Dune Bot couldn't reach ${name}: ${said}`;
+}
+
+export function createHost({ send, key, baseURL }) {
+  let config = null;
+  let provider = null;
+  let mcp = null;
+  let tools = null;
+  let messages = [];
+  let running = null;
+
+  function model(name) {
+    const opts = { apiKey: key, ...(baseURL ? { baseURL } : {}) };
+    if (provider === "anthropic") return createAnthropic(opts)(name);
+    if (provider === "openai") return createOpenAI(opts)(name);
+    throw new Error(`unknown provider ${provider}`);
+  }
+
+  async function configure(p) {
+    provider = p.provider;
+    if (!NAMES[provider]) throw new Error(`Unknown provider "${provider}".`);
+    if (!key) throw new Error(`No ${NAMES[provider]} API key is saved. Add one in Settings › AI.`);
+    if (typeof p.model !== "string" || !p.model) throw new Error("No model is set. Pick one in Settings › AI.");
+    config = p;
+    const server = p.mcp?.[0]?.transport;
+    if (!server?.url) throw new Error("no tools endpoint");
+    await mcp?.close().catch(() => {});
+    mcp = await createMCPClient({
+      transport: { type: "http", url: server.url, headers: server.headers, fetch: loopbackFetch },
+      // The core's endpoint is a plain MCP server: it starts with `initialize`.
+      protocolVersionDiscovery: false,
+      clientName: "dunebot-api-agent",
+    });
+    tools = await mcp.tools();
+    // A chat reopened after its agent was closed: the conversation so far, as plain text.
+    messages = (Array.isArray(p.history) ? p.history : [])
+      .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.text === "string" && m.text)
+      .map((m) => ({ role: m.role, content: m.text }));
+    log(`${provider} ${p.model}: ${Object.keys(tools).length} tools, ${messages.length} earlier messages`);
+    return { session: null };
+  }
+
+  async function prompt(p) {
+    if (!config) throw new Error("not configured");
+    const before = messages.length;
+    messages.push({ role: "user", content: String(p.text ?? "") });
+    running = new AbortController();
+    const result = streamText({
+      model: model(config.model),
+      instructions: config.instructions,
+      messages: [...messages],
+      tools,
+      stopWhen: isStepCount(MAX_STEPS),
+      abortSignal: running.signal,
+      maxRetries: 2,
+      // Claude: cache the long, unchanging start (instructions, tools, the chat so far).
+      providerOptions: provider === "anthropic" ? { anthropic: { cacheControl: { type: "ephemeral" } } } : undefined,
+    });
+    let text = "";
+    let error = null;
+    let finish = null;
+    let stoppedBy = null;
+    let cancelled = false;
+    try {
+      for await (const part of result.stream) {
+        if (part.type === "text-delta") {
+          text += part.text;
+          send({ event: "text_delta", text: part.text });
+        } else if (part.type === "error") error ??= part.error;
+        else if (part.type === "abort") cancelled = true;
+        else if (part.type === "finish") {
+          finish = part.finishReason;
+          stoppedBy = part.stoppedBy ?? null;
+        } else if (part.type === "tool-error") log(`tool ${part.toolName} failed`);
+      }
+    } catch (e) {
+      if (running?.signal.aborted) cancelled = true;
+      else error ??= e;
+    }
+    const aborted = cancelled || running?.signal.aborted;
+    running = null;
+    if (!aborted && !error) {
+      try {
+        messages.push(...(await result.responseMessages));
+      } catch (e) {
+        error = e;
+      }
+    }
+    if (aborted || error) {
+      // Keep the record simple and valid: what was asked, and what was said before it stopped.
+      messages.length = before;
+      messages.push({ role: "user", content: String(p.text ?? "") });
+      messages.push({ role: "assistant", content: text || (aborted ? "(stopped)" : "(failed)") });
+    }
+    if (aborted) return { stopReason: "cancelled" };
+    if (error) {
+      const said = plainError(provider, error);
+      log(`request failed: ${said}`);
+      return { stopReason: "error", error: said };
+    }
+    if (finish === "content-filter") {
+      return { stopReason: "error", error: `${NAMES[provider]} declined to answer this one.` };
+    }
+    if (stoppedBy === "stop-condition") {
+      send({ event: "text_delta", text: `\n\n(Stopped after ${MAX_STEPS} steps. Say "go on" to continue.)` });
+      return { stopReason: "max_turn_requests" };
+    }
+    return { stopReason: finish === "length" ? "max_tokens" : "end_turn" };
+  }
+
+  const methods = { configure, prompt };
+  return {
+    async handle(m) {
+      if (m.method === "cancel" && m.id == null) return running?.abort();
+      if (m.id == null) return;
+      const f = methods[m.method];
+      if (!f) return send({ id: m.id, error: `unknown method ${m.method}` });
+      try {
+        send({ id: m.id, result: await f(m.params ?? {}) });
+      } catch (e) {
+        log(`${m.method} failed: ${e?.message ?? e}`);
+        send({ id: m.id, error: String(e?.message ?? e) });
+      }
+    },
+    async close() {
+      running?.abort();
+      await mcp?.close().catch(() => {});
+    },
+  };
+}
+
+/** Connects to the core and serves it until the connection closes. */
+function begin(start) {
+  const sock = net.connect({ host: "127.0.0.1", port: Number(start.port) });
+  sock.setNoDelay(true);
+  const send = (v) => sock.write(JSON.stringify(v) + "\n");
+  const host = createHost({ send, key: start.key || null, baseURL: start.baseURL || null });
+  start.key = null;
+  sock.on("connect", () => {
+    sock.write(`${start.token}\n`);
+    send({ event: "ready" });
+  });
+  createInterface({ input: sock }).on("line", (line) => {
+    let m;
+    try {
+      m = JSON.parse(line);
+    } catch {
+      return;
+    }
+    host.handle(m);
+  });
+  const end = async () => {
+    await host.close();
+    process.exit(0);
+  };
+  sock.on("close", end);
+  sock.on("error", (e) => {
+    log(`connection: ${e.message}`);
+    end();
+  });
+}
+
+if (process.parentPort) {
+  // Electron utility process: the app's first message says where the core is, and the key.
+  process.parentPort.once("message", (e) => begin(e.data ?? {}));
+} else if (process.argv[1]?.endsWith("host.mjs")) {
+  // Tests: the start message is the first line on stdin.
+  const rl = createInterface({ input: process.stdin });
+  rl.once("line", (line) => {
+    rl.close();
+    begin(JSON.parse(line));
+  });
+}

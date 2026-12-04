@@ -27,6 +27,16 @@ interface Window {
       save: (key: string) => Promise<SarvamStatus>;
       remove: () => Promise<SarvamStatus>;
     };
+    anthropic: {
+      status: () => Promise<SarvamStatus>;
+      save: (key: string) => Promise<SarvamStatus>;
+      remove: () => Promise<SarvamStatus>;
+    };
+    openai: {
+      status: () => Promise<SarvamStatus>;
+      save: (key: string) => Promise<SarvamStatus>;
+      remove: () => Promise<SarvamStatus>;
+    };
     telegram: {
       status: () => Promise<SarvamStatus>;
       save: (key: string) => Promise<SarvamStatus>;

@@ -28,6 +28,7 @@ import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
 import { forCore as clipboardForCoreAnswer, waylandKind } from "./clipboard.mjs";
 import { barWindowOptions } from "./bar-window.mjs";
+import { checkApiAgent, startApiAgent, stopAllApiAgents, stopApiAgent } from "./api-agent.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
 import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
 import { place as placeCaption, corner as captionCorner, covers, inside, heading, WIN_W as CAPTION_W, WIN_H as CAPTION_H } from "./caption-place.mjs";
@@ -194,6 +195,8 @@ function startCore() {
   const cm = codemaxBinary();
   if (cm) env.DUNEBOT_CODEMAX = cm;
   core = spawn(bin, [], { env, stdio: ["pipe", "pipe", "pipe"] });
+  // Which API keys are saved (never the keys), for the agent picker.
+  queueMicrotask(sendApiStatus);
   core.stderr.on("data", (d) => {
     process.stderr.write(d);
     toLogFile(String(d));
@@ -221,6 +224,10 @@ function startCore() {
     } else if (m.event === "clipboard.request") {
       // What to copy: for this process only, never a window.
       clipboardForCore(m);
+    } else if (m.event === "apiAgent.start" || m.event === "apiAgent.stop") {
+      // A one-time token for the API agent's connection: for this process only, never a window.
+      if (m.event === "apiAgent.stop") stopApiAgent(m);
+      else startApiAgent(m, { keyFor: apiKeyFor, log }).catch((e) => log(`api-agent: couldn't start (${e.message})`));
     } else if (m.event) {
       broadcast(m);
       onCoreEvent(m);
@@ -1050,7 +1057,9 @@ function keyCanLock() {
   }
 }
 
-function lockedKey({ id, name, file, pattern, method }) {
+/** `method`: the core method the key is handed to. Without one the key stays in the app (the API
+ * agent's keys: `unlock` gives it to the agent itself) and `onChange` runs when it's saved or removed. */
+function lockedKey({ id, name, file, pattern, method, onChange }) {
   const where = () => path.join(app.getPath("userData"), file);
   let given = null; // the core process the key was handed to (or tried)
   let handing = null; // that handover while it's under way: every caller waits for it
@@ -1067,7 +1076,8 @@ function lockedKey({ id, name, file, pattern, method }) {
       fs.writeFileSync(`${f}.part`, safeStorage.encryptString(key), { mode: 0o600 });
       fs.renameSync(`${f}.part`, f);
       log(`${id}: key saved, locked by the system keychain`);
-      if (core) {
+      onChange?.();
+      if (core && method) {
         given = core;
         handing = call(method, { key }).then(() => {});
         await handing;
@@ -1078,16 +1088,22 @@ function lockedKey({ id, name, file, pattern, method }) {
       fs.rmSync(where(), { force: true });
       given = null;
       handing = null;
-      if (core) await call(method, { key: null }).catch(() => {});
+      onChange?.();
+      if (core && method) await call(method, { key: null }).catch(() => {});
       log(`${id}: key removed`);
       return status();
     },
     /** Not handed to this core yet, though there's one to hand. */
-    pending: () => !!core && given !== core && fs.existsSync(where()),
+    pending: () => !!method && !!core && given !== core && fs.existsSync(where()),
+    /** The key itself, for the API agent (the keychain may ask). Never in a test run. */
+    async unlock() {
+      if (snapshot || selfcheck || !fs.existsSync(where())) return null;
+      return (await safeStorage.decryptStringAsync(fs.readFileSync(where()))).result || null;
+    },
     /** Hands the key to the core the first time voice needs it (once per core start, even if it
      * fails, so a keychain that says no isn't asked again and again; voice then does without it). */
     ready() {
-      if (!core || !fs.existsSync(where())) return Promise.resolve();
+      if (!method || !core || !fs.existsSync(where())) return Promise.resolve();
       if (given === core) return handing;
       given = core;
       handing = (async () => {
@@ -1169,6 +1185,18 @@ const sarvamKey = lockedKey({ id: "sarvam", name: "Sarvam", file: "sarvam-key.bi
 const deepgramKey = lockedKey({ id: "deepgram", name: "Deepgram", file: "deepgram-key.bin", pattern: /^[A-Za-z0-9_-]{20,200}$/, method: "voice.deepgramKey" });
 // Permissions › Phone: the user's Telegram bot token, locked the same way. The core polls Telegram with
 // it from the start (core/src/telegram.rs), so it's handed over as soon as the core runs.
+// The API agent's keys (Settings › AI): they stay in the app and go only to the agent it runs
+// (electron/api-agent.mjs), never to the core.
+const anthropicKey = lockedKey({ id: "anthropic", name: "Anthropic API", file: "anthropic-key.bin", pattern: /^sk-ant-[A-Za-z0-9_-]{20,300}$/, onChange: () => sendApiStatus() });
+const openaiKey = lockedKey({ id: "openai", name: "OpenAI API", file: "openai-key.bin", pattern: /^sk-[A-Za-z0-9_-]{20,300}$/, onChange: () => sendApiStatus() });
+const apiKeys = { anthropic: anthropicKey, openai: openaiKey };
+function sendApiStatus() {
+  if (!core) return;
+  call("apiAgents.status", { anthropic: anthropicKey.saved(), openai: openaiKey.saved() }).catch((e) => log(`api-agent: status not sent (${e.message})`));
+}
+async function apiKeyFor(provider) {
+  return (await apiKeys[provider]?.unlock()) ?? null;
+}
 const telegramKey = lockedKey({ id: "telegram", name: "Telegram bot", file: "telegram-token.bin", pattern: /^\d{5,15}:[A-Za-z0-9_-]{30,60}$/, method: "phone.token" });
 /** Both keys with the core before anything is heard or read aloud. */
 // While the keys are unlocked (the keychain can ask), the core holds back turning a recording into text
@@ -1220,7 +1248,7 @@ async function sarvamImport() {
   }
 }
 
-for (const [id, store] of [["sarvam", sarvamKey], ["deepgram", deepgramKey], ["telegram", telegramKey]]) {
+for (const [id, store] of [["sarvam", sarvamKey], ["deepgram", deepgramKey], ["telegram", telegramKey], ["anthropic", anthropicKey], ["openai", openaiKey]]) {
   for (const what of ["status", "save", "remove"]) {
     ipcMain.handle(`${id}:${what}`, (e, arg) => {
       if (!fromOurPage(e)) throw new Error("refused");
@@ -2613,6 +2641,8 @@ async function runSelfcheck() {
     r.coreAnswered = `no: ${e.message}`;
   }
   r.codemax = codemaxBinary() ?? "not bundled (agents are looked for on PATH)";
+  // The API agent (Claude or OpenAI with the user's key) starts in a utility process.
+  r.apiAgent = await checkApiAgent(log);
   r.addon = (isMac ? addon : inputAddon) ? "loaded" : "not loaded";
   // The core's click needs the addon's (an addon from before them would fail only on first use).
   const inputFns = ["postEventAccess", "pointerGlide", "pointerPress", "pointerButton", "scrollAt", "keyText", "keyCode", "frontmostPid"];
@@ -2636,7 +2666,7 @@ async function runSelfcheck() {
   r.dataDir = process.env.DUNEBOT_DATA_DIR;
   const temp = (p) => !!p && path.resolve(p).startsWith(fs.realpathSync(os.tmpdir())) || !!p && path.resolve(p).startsWith(os.tmpdir());
   r.tempFolders = temp(r.userData) && temp(r.dataDir);
-  r.ok = r.pages === "found" && r.coreAnswered.startsWith("version") && r.trayIcons === "found" && r.tempFolders && r.clicks === "found" && (!isMac || (!!addon && !!liquidGlass)) && (process.platform !== "linux" || !app.isPackaged || r.wayland === "found");
+  r.ok = r.pages === "found" && r.coreAnswered.startsWith("version") && r.trayIcons === "found" && r.tempFolders && r.clicks === "found" && r.apiAgent.startsWith("starts") && (!isMac || (!!addon && !!liquidGlass)) && (process.platform !== "linux" || !app.isPackaged || r.wayland === "found");
   console.log(`selfcheck ${JSON.stringify(r)}`);
   core?.stdin.end();
   app.exit(r.ok ? 0 : 1);
@@ -2727,6 +2757,7 @@ app.on("window-all-closed", () => {
 app.on("will-quit", () => globalShortcut.unregisterAll());
 app.on("before-quit", () => {
   wl?.quit();
+  stopAllApiAgents();
   clearInterval(followTimer);
   followTimer = null;
   core?.stdin.end();

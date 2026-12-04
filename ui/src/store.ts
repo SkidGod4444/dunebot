@@ -20,7 +20,8 @@ export type Message = {
   createdAt: number;
 };
 
-export type Agent = { id: string; name: string; installed: boolean; version?: string; problem?: string };
+/** `api`: Dune Bot's own agent with the user's key (Settings › AI); `note` says what it needs. */
+export type Agent = { id: string; name: string; installed: boolean; version?: string; problem?: string; api?: boolean; note?: string };
 /** `mac`: only on macOS (Apple Notes); the Permissions page hides it elsewhere. */
 export type ModeRow = { action: string; label: string; mode: "auto" | "always" | "ask" | "never"; choices?: string[]; mac?: boolean; beta?: boolean };
 export type LedgerRow = { id: number; threadId?: string; action: string; target: string; decision: string; detail: string; at: number };
