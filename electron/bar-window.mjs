@@ -19,3 +19,13 @@ export function barWindowOptions({ mac = false, shadow = false } = {}) {
     ...(mac ? { type: "panel" } : {}),
   };
 }
+
+/** Closing the bar hides it (⌘W from the app menu's Close, Alt+F4): it's made once and reused, and
+ * once destroyed ⌥⌘ had nothing to show. Only quitting closes it. */
+export function keepOpen(win, quitting) {
+  win.on("close", (e) => {
+    if (quitting()) return;
+    e.preventDefault();
+    win.hide();
+  });
+}
