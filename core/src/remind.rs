@@ -48,7 +48,7 @@ const MAX_WAITING: usize = 50;
 const LATE_MS: i64 = 2 * 60 * 1000;
 /// What every notification and phone message says first.
 pub const TITLE: &str = "Reminder you set";
-/// What every set says after the time (and Permissions and the README say the same).
+/// What every set says after the time (and Permissions and docs/safety.md say the same).
 pub const AWAKE: &str = "It goes off only while Dune Bot is running on this computer; if it's asleep or closed then, you'll see it late.";
 /// What a mention of the phone's copy always carries.
 const PHONE_AWAKE: &str = "while this computer is awake and Dune Bot is running";
