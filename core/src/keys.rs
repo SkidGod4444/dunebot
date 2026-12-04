@@ -425,6 +425,13 @@ pub(crate) mod x11 {
     }
 }
 
+/// macOS says how long ago a button went down, not whether it's still down. One still held (a drag
+/// begun before the keys) counts as pressed just now, as Windows and Linux see it (`Polls`).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) fn mouse_since(since_down: u64, held: bool) -> u64 {
+    if held { 0 } else { since_down }
+}
+
 /// Also read by dictation.rs (Right ⌥ held alone), which polls the same state on its own thread.
 #[cfg(target_os = "macos")]
 pub(crate) mod mac {
@@ -432,6 +439,7 @@ pub(crate) mod mac {
     unsafe extern "C" {
         fn CGEventSourceFlagsState(state: i32) -> u64;
         fn CGEventSourceSecondsSinceLastEventType(state: i32, event_type: u32) -> f64;
+        fn CGEventSourceButtonState(state: i32, button: u32) -> bool;
     }
     const HID: i32 = 1;
     const KEY_DOWN: u32 = 10;
@@ -446,7 +454,10 @@ pub(crate) mod mac {
             let flags = CGEventSourceFlagsState(HID);
             let since_key = ms(CGEventSourceSecondsSinceLastEventType(HID, KEY_DOWN));
             let since_mouse = MOUSE_DOWNS.iter().map(|t| ms(CGEventSourceSecondsSinceLastEventType(HID, *t))).min().unwrap_or(u64::MAX);
-            super::Sample { now, flags, since_key, since_mouse }
+            // Only while a modifier is held (the buttons are left alone otherwise): left, right,
+            // middle and the side buttons.
+            let held = flags & super::MODS != 0 && (0..5).any(|b| CGEventSourceButtonState(HID, b));
+            super::Sample { now, flags, since_key, since_mouse: super::mouse_since(since_mouse, held) }
         }
     }
 }
@@ -527,6 +538,17 @@ mod tests {
         // ⌥⌘Esc after a hold started: the hold is cancelled, nothing else fires
         let fired = run(&[(0, 0, LONG, LONG), (20, CHORD, LONG, LONG), (400, CHORD, LONG, LONG), (500, CHORD, 10, LONG), (600, 0, 110, LONG)]);
         assert_eq!(fired, vec![Fire::HoldStart, Fire::HoldCancel]);
+    }
+
+    #[test]
+    fn a_button_held_from_before_stops_it() {
+        // ⌥⌘ pressed during a drag (Finder's make-alias): the button went down 500 ms before the keys
+        // and stays down, so macOS's "since the last click" only grows. Nothing may start.
+        let held = |now: u64| mouse_since(now + 500, true);
+        assert!(run(&[(0, 0, LONG, held(0)), (20, CHORD, LONG, held(20)), (400, CHORD, LONG, held(400)), (600, 0, LONG, held(600))]).is_empty());
+        // Let go before the keys: as before.
+        let up = |now: u64| mouse_since(now + 500, false);
+        assert_eq!(run(&[(0, 0, LONG, up(0)), (20, CHORD, LONG, up(20)), (150, CHORD, LONG, up(150)), (180, 0, LONG, up(180))]), vec![Fire::Tap]);
     }
 
     #[test]

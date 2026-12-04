@@ -710,6 +710,13 @@ mod tests {
     }
 
     #[test]
+    fn a_button_held_from_before_stops_it() {
+        // An ⌥-drag (copy) in Finder: the button went down before Right ⌥ and stays down.
+        let held = |now: u64| keys::mouse_since(now + 500, true);
+        assert!(run(&[(0, 0, LONG, held(0)), (20, RIGHT, LONG, held(20)), (400, RIGHT, LONG, held(400)), (2000, RIGHT, LONG, held(2000)), (2020, 0, LONG, held(2020))]).is_empty());
+    }
+
+    #[test]
     fn nothing_fires_before_the_threshold() {
         assert!(run(&[(0, 0, LONG, LONG), (20, RIGHT, LONG, LONG), (300, RIGHT, LONG, LONG)]).is_empty());
     }
