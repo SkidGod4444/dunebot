@@ -105,7 +105,54 @@ pub async fn jxa_as(name: &str, script: &str, input: &Value) -> Result<Value, St
         return Err(why_as(name, &String::from_utf8_lossy(&out.stderr)));
     }
     let text = String::from_utf8_lossy(&out.stdout);
-    serde_json::from_str(text.trim()).map_err(|_| format!("{name} gave an answer Dune Bot couldn't read."))
+    read_answer(text.trim()).map_err(|_| format!("{name} gave an answer Dune Bot couldn't read."))
+}
+
+/// A script's JSON answer. Half an emoji (a lone `\ud83d`, from a cut in UTF-16 units) becomes
+/// U+FFFD instead of making the whole answer unreadable.
+fn read_answer(text: &str) -> serde_json::Result<Value> {
+    serde_json::from_str(&mend_halves(text))
+}
+
+fn mend_halves(json: &str) -> std::borrow::Cow<'_, str> {
+    if !json.contains("\\ud") && !json.contains("\\uD") {
+        return json.into();
+    }
+    // The \uXXXX escapes; other escapes (a backslash as text, \" …) are skipped whole.
+    let b = json.as_bytes();
+    let unit = |at: usize| -> Option<u16> {
+        (b.get(at) == Some(&b'\\') && b.get(at + 1) == Some(&b'u')).then(|| json.get(at + 2..at + 6).and_then(|h| u16::from_str_radix(h, 16).ok())).flatten()
+    };
+    let high = |u: u16| (0xD800..0xDC00).contains(&u);
+    let low = |u: u16| (0xDC00..0xE000).contains(&u);
+    let mut out = String::with_capacity(json.len());
+    let mut i = 0;
+    let mut from = 0;
+    while i < b.len() {
+        if b[i] != b'\\' {
+            i += 1;
+            continue;
+        }
+        let Some(u) = unit(i) else {
+            i += 2; // the escaped character is part of it
+            continue;
+        };
+        if high(u) && unit(i + 6).is_some_and(low) {
+            i += 12; // a whole pair
+        } else if high(u) || low(u) {
+            out.push_str(&json[from..i]);
+            out.push_str("\\ufffd");
+            i += 6;
+            from = i;
+        } else {
+            i += 6;
+        }
+    }
+    if from == 0 {
+        return json.into();
+    }
+    out.push_str(&json[from..]);
+    out.into()
 }
 
 /// osascript's error as the agent will read it.
@@ -144,6 +191,18 @@ pub fn fenced(mac_app: MacApp, body: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn half_an_emoji_doesnt_spoil_the_answer() {
+        // The scripts cut text in UTF-16 units (a snippet around a match, the first 20,000): a cut
+        // inside an emoji leaves half of it, which JSON.stringify writes as a lone \ud83d. One such
+        // note made a whole search fail, every time.
+        let v = read_answer(r#"[{"snippet":"\ude00 goa trip"},{"text":"ab\ud83d"},{"ok":"\ud83d\ude00 \\ud83d"}]"#).unwrap();
+        assert_eq!(v[0]["snippet"], "\u{FFFD} goa trip");
+        assert_eq!(v[1]["text"], "ab\u{FFFD}");
+        // Whole emoji, and a backslash followed by "ud83d" as text, are left as they are.
+        assert_eq!(v[2]["ok"], "😀 \\ud83d");
+    }
 
     #[test]
     fn osascript_errors_become_sentences() {
