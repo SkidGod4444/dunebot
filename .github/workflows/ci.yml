@@ -74,6 +74,7 @@ jobs:
           python3 -I scripts/core_messages_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           python3 -I scripts/core_shortcuts_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           python3 -I scripts/core_browser_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+          python3 -I scripts/core_quit_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
       - name: Pages
         run: bunx tsc --noEmit -p . && bunx vite build
       - name: New versions and the Dock icon (stand-ins; no request, no windows)
