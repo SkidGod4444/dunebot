@@ -6,7 +6,8 @@ points it at stand-ins for Anthropic's and OpenAI's APIs (made-up keys, made-up 
  - the core takes only the connection that says its one-time token;
  - Claude: streamed text; tools through the chat's MCP endpoint, the gate and its Allow card; the
    screen reaches the model as an image; the next message carries the chat so far; caching asked;
- - OpenAI: the same through the Responses API, the screen as an input image;
+ - OpenAI: the same through the Responses API, the screen as an input image, not kept by OpenAI;
+ - a bot can run on it;
  - the model comes from Settings (agent.anthropicModel), checked; Stop ends the turn and the chat
    goes on; the step cap stops a runaway and says so;
  - plain errors: no key saved, a refused key (401), an unknown model (404), a refusal;
@@ -159,6 +160,12 @@ class App:
                 self.cards.append(m); self.send("approvals.respond", id=m["approvalId"], decision=self.decision)
             if pred(m): return m
         return None
+    def until(self, cond, timeout):
+        """Handles what the core says until cond() holds."""
+        end = time.time() + timeout
+        while time.time() < end and not cond():
+            self.wait(lambda m: True, 0.5)
+        return cond()
     def turn(self, thread, text, timeout=60):
         self.call("threads.send", id=thread, text=text)
         return self.wait(lambda m: m.get("event") == "turn.ended" and m.get("threadId") == thread, timeout) or {}
@@ -241,6 +248,7 @@ oreqs = [r for r in fake.requests if r["provider"] == "openai"]
 check("openai: the turn ends done with the answer", end.get("status") == "done" and app.answer(to).strip() == "I see one pixel.", json.dumps(end) + " " + app.answer(to))
 check("openai: the Responses API, its default model, the key in its header only", len(oreqs) == 2 and all(r["path"].endswith("/responses") and r["key_ok"] and not r["other_key"] for r in oreqs)
       and oreqs[0]["body"].get("model") == "gpt-6.2-astra")
+check("openai: asked not to keep the chat (store: false)", all(r["body"].get("store") is False for r in oreqs), json.dumps([r["body"].get("store") for r in oreqs]))
 outs = [i for i in oreqs[1]["body"].get("input", []) if i.get("type") == "function_call_output"]
 check("openai: the screen reaches it as an input image", bool(outs) and f"data:image/png;base64,{PNG}" in json.dumps(outs), json.dumps(outs)[:300])
 
@@ -248,11 +256,12 @@ check("openai: the screen reaches it as an input image", bool(outs) and f"data:i
 fake.release.clear()
 fake.plan("anthropic", ("slow", "Working on a long answer"), ("text", "After the stop."))
 app.call("threads.send", id=t, text="write me something long")
-app.wait(lambda m: False, 3)
+# Once the first words are in the chat (the agent has them), stop.
+streamed = app.wait(lambda m: m.get("event") != "turn.ended" and "Working" in json.dumps(m), 30)
 app.call("threads.cancel", id=t)
 end = app.wait(lambda m: m.get("event") == "turn.ended" and m.get("threadId") == t, 20) or {}
 fake.release.set()
-check("stop: the turn ends cancelled", end.get("status") == "cancelled", json.dumps(end))
+check("stop: the turn ends cancelled", streamed is not None and end.get("status") == "cancelled", json.dumps(end))
 end = app.turn(t, "next")
 msgs = texts(fake.last("anthropic")["body"]["messages"])
 check("stop: the chat goes on, with what was said before the stop", end.get("status") == "done" and ("assistant", "Working") in msgs and msgs[-1] == ("user", "next"), json.dumps(msgs[-4:]))
@@ -274,6 +283,12 @@ end = app.turn(app.call("threads.create", agent="openai-api", cwd=cwd)["id"], "h
 check("error: no key saved says where to add one, and nothing is sent", end.get("status") == "error" and "No OpenAI API key is saved. Add one in Settings › AI." in (end.get("error") or "") and len(fake.requests) == before, json.dumps(end))
 app.keys["openai"] = KEYS["openai"]
 
+# A bot on Claude with the key: its role reaches the model, its chat runs like any other.
+bot = app.call("bots.save", name="Helper", role="Answers in one short line, Lime-2290.", engine="anthropic-api")
+fake.plan("anthropic", ("text", "Bot answer."))
+end = app.turn(app.call("threads.create", agent=bot["id"], cwd=cwd)["id"], "hello bot")
+check("bot: runs on the API agent, its role in the instructions", end.get("status") == "done" and "Lime-2290" in json.dumps(fake.last("anthropic")["body"].get("system", "")), json.dumps(end))
+
 # The step cap: a model that never stops calling tools is stopped, and the chat says so.
 fake.plan("anthropic", ("loop", "list_folder", {"path": "."}))
 before = len(fake.requests)
@@ -289,8 +304,10 @@ fake.plan("anthropic", ("text", "Noted: Papaya-31."), ("text", "It was Papaya-31
 t5 = app.call("threads.create", agent="anthropic-api", cwd=cwd)["id"]
 app.turn(t5, "remember the word Papaya-31")
 host1 = app.hosts[-1]
-app.wait(lambda m: False, 6)
-check("idle: the core closes the agent and tells the app", len(app.stops) == 1 and host1.poll() is not None, f"stops {app.stops} exit {host1.poll()}")
+told = app.until(lambda: len(app.stops) == 1, 30)
+try: host1.wait(timeout=10)
+except subprocess.TimeoutExpired: pass
+check("idle: the core closes the agent and tells the app, and it ends", told and host1.poll() is not None, f"stops {app.stops} exit {host1.poll()}")
 end = app.turn(t5, "what was the word?")
 msgs = texts(fake.last("anthropic")["body"]["messages"])
 check("idle: a new agent gets the chat so far as text", end.get("status") == "done" and len(app.hosts) == 2
@@ -307,6 +324,11 @@ for root, _, files in os.walk(data):
         b = open(os.path.join(root, f), "rb").read()
         leaks += [f"{f}: {p}" for p, k in KEYS.items() if k.encode() in b]
 check("keys: never in the logs or the data folder", not leaks, ", ".join(sorted(set(leaks))))
+# Nor the chat: the agent's log (kept in the app's log file) and the core's hold no prompt, answer or tool output.
+CHAT = ["look at my screen", "made-up note", "Papaya-31", "write me something long", "Working on", "list forever", "one pixel", PNG[:24]]
+said = [f"{name}: {w!r}" for name in ("core-stderr.log", "agent-stderr.log") for w in CHAT
+        if w in open(os.path.join(data, name), encoding="utf-8", errors="replace").read()]
+check("chat: never in the agent's or the core's log", not said, ", ".join(said))
 check("keys: never in the core's answers or events", not any(k in "".join(RAW) for k in KEYS.values()))
 print(f"{sum(results)}/{len(results)} passed", flush=True)
 sys.exit(0 if all(results) else 1)

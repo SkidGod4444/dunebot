@@ -24,6 +24,11 @@ export const MAX_STEPS = 40;
 const NAMES = { anthropic: "Anthropic", openai: "OpenAI" };
 
 const log = (s) => process.stderr.write(`api-agent: ${s}\n`);
+// The app keeps this process's stderr in its log file. The AI libraries print a failed request
+// whole (the chat, the tools' output) and warnings with console: none of that goes there. What
+// this agent says is only `log`'s lines, which never hold the chat or the key.
+globalThis.AI_SDK_LOG_WARNINGS = false;
+for (const k of ["log", "info", "warn", "error", "debug", "trace", "dir"]) console[k] = () => {};
 
 /**
  * fetch for the chat's MCP endpoint, over node:http: a tool on Ask waits for the user's answer
@@ -122,8 +127,11 @@ export function createHost({ send, key, baseURL }) {
       stopWhen: isStepCount(MAX_STEPS),
       abortSignal: running.signal,
       maxRetries: 2,
-      // Claude: cache the long, unchanging start (instructions, tools, the chat so far).
-      providerOptions: provider === "anthropic" ? { anthropic: { cacheControl: { type: "ephemeral" } } } : undefined,
+      // A failed request comes as the stream's error part (below), said in plain words.
+      onError: () => {},
+      // Claude: cache the long, unchanging start (instructions, tools, the chat so far). OpenAI: don't
+      // keep the chat on OpenAI's side (`store`); each request carries what it needs.
+      providerOptions: provider === "anthropic" ? { anthropic: { cacheControl: { type: "ephemeral" } } } : { openai: { store: false } },
     });
     let text = "";
     let error = null;

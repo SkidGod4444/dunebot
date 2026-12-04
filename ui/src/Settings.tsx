@@ -205,7 +205,7 @@ function ModelRow({ pref, title, fallback }: { pref: string; title: string; fall
           autoComplete="off"
           spellCheck={false}
           placeholder={fallback}
-          className="h-9 w-56 rounded-full border border-line bg-transparent px-3.5 text-[14px] outline-none placeholder:text-muted"
+          className="h-9 w-56 rounded-full border border-line bg-transparent px-3.5 text-[14px] outline-none placeholder:text-muted hover:border-muted/50 focus:border-muted/60"
         />
       </form>
       <p className="mt-1.5 text-[13px] text-muted">Empty uses {fallback}. A new chat uses the one set here.</p>
