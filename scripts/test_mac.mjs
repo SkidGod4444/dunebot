@@ -10,9 +10,11 @@
 //   standin   made-up data and stand-ins (osascript, shortcuts, the app, the clipboard, the addon)
 //   windows   hidden test windows: replies in real windows, early messages, every page drawn + audit
 //   packaged  the app packaged here WITHOUT codemax (DUNEBOT_PACKAGE_CODEMAX=0), its self-check, its pages
-//   live      this Mac's own devices: the real mouse and keyboard (hands off for a minute), the
-//             clipboard (overwritten with made-up text), the keychain (macOS may ask), a notification.
-//             Only when you choose it. Needs Accessibility for the terminal.
+//   live      this Mac's keychain: a made-up key locked and unlocked as the app does (macOS may
+//             ask). Only when you choose it. The real mouse, keyboard, clipboard and notification
+//             checks (check_input_live, check_dictation_keys_live, check_clipboard_live,
+//             check_reminders_live) run on CI's machines only and exit at once on a Mac, by design:
+//             nobody's own screen or clipboard is used, so they aren't listed here.
 //   agent     real agent turns through your coding agent (DUNEBOT_CODEMAX, your account; made-up
 //             folders and screens). Only when you choose it.
 import { spawn, spawnSync } from "node:child_process";
@@ -92,10 +94,6 @@ const SUITES = [
   ["snapshots-packaged", "packaged", ["node", "scripts/snapshots.mjs", path.join(logs, "packaged")], 1500, { DUNEBOT_SNAPSHOT_APP: packagedApp }],
   ["same-pages", "packaged", ["python3", "scripts/compare_snapshots.py", path.join(logs, "snapshots"), "darwin", path.join(logs, "packaged"), "darwin", "6"], 120],
   ["keychain", "live", ["node", "scripts/check_keychain.mjs"], 120],
-  ["input-live", "live", ["node", "scripts/check_input_live.mjs"], 300],
-  ["dictation-keys-live", "live", ["node", "scripts/check_dictation_keys_live.mjs"], 300],
-  ["clipboard-live", "live", ["node", "scripts/check_clipboard_live.mjs"], 300],
-  ["notification-live", "live", ["node", "scripts/check_reminders_live.mjs"], 300],
   ["agent-real", "agent", py("core_real_turn.py", "claude"), 900],
   ["agent-look", "agent", py("core_look_turn.py", "claude", "1"), 900],
   ["agent-screen", "agent", py("core_screen_turn.py", "claude", "1"), 900],
