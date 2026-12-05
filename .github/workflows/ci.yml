@@ -64,6 +64,9 @@ jobs:
           "$PY" -I scripts/core_microsoft_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           "$PY" -I scripts/core_selection_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           "$PY" -I scripts/core_doccmd_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+          # Claude and OpenAI with the user's own key: the bundled agent against stand-ins for both APIs.
+          bun run agent-host
+          "$PY" -I scripts/core_api_agent_turn.py core/target/debug/dunebot-core dist/agent-host/host.mjs "$(mktemp -d)"
       - name: Apple Notes, Mail, Messages, Calendar, Reminders, Shortcuts and the browser tab through the core (stand-ins for osascript, the app and shortcuts; made-up notes, mail, texts, events, shortcuts and tabs)
         # The stand-in is a script with #!, which Windows can't start as a program; both are macOS's.
         if: runner.os != 'Windows'

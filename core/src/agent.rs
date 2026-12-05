@@ -18,7 +18,7 @@ use anyhow::{anyhow, bail};
 use serde_json::{json, Value};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
-    process::{Child, ChildStdin, Command},
+    process::{Child, Command},
     sync::{mpsc, oneshot},
 };
 
@@ -62,11 +62,19 @@ struct Shared {
     alive: AtomicBool,
 }
 
+pub type Writer = Box<dyn tokio::io::AsyncWrite + Send + Unpin>;
+pub type Reader = Box<dyn tokio::io::AsyncRead + Send + Unpin>;
+
+/// A `codemax serve` connection: codemax as a child process, or Dune Bot's API agent, which the
+/// app runs and which connects over loopback (api_agent.rs). Both speak the same lines.
 pub struct Codemax {
     shared: Arc<Shared>,
-    stdin: tokio::sync::Mutex<Option<ChildStdin>>,
+    stdin: tokio::sync::Mutex<Option<Writer>>,
     next: AtomicU64,
     child: tokio::sync::Mutex<Option<Child>>,
+    name: String,
+    /// Run once on close: the app is told to stop the API agent it runs.
+    on_close: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl Codemax {
@@ -92,6 +100,17 @@ impl Codemax {
             .map_err(|e| anyhow!("couldn't start codemax ({}): {e}", bin.display()))?;
         let stdin = child.stdin.take().ok_or_else(|| anyhow!("no stdin"))?;
         let stdout = child.stdout.take().ok_or_else(|| anyhow!("no stdout"))?;
+        let too_old = format!(
+            "{} has no `codemax serve` (it's too old). Run `codemax update`, or point DUNEBOT_CODEMAX at a newer build.",
+            bin.display()
+        );
+        Self::start("codemax", Box::new(stdout), Box::new(stdin), Some(child), None)
+            .await
+            .map_err(|e| if e.to_string().ends_with("before it was ready") { anyhow!(too_old) } else { e })
+    }
+
+    /// Reads its lines, and waits for its "ready".
+    pub async fn start(name: &str, out: Reader, stdin: Writer, child: Option<Child>, on_close: Option<Box<dyn FnOnce() + Send>>) -> anyhow::Result<Self> {
         let (ready_tx, ready_rx) = oneshot::channel();
         let shared = Arc::new(Shared {
             ready: Mutex::new(Some(ready_tx)),
@@ -100,8 +119,9 @@ impl Codemax {
             alive: AtomicBool::new(true),
         });
         let s = shared.clone();
+        let stopped = format!("{name} stopped");
         tokio::spawn(async move {
-            let mut lines = BufReader::new(stdout).lines();
+            let mut lines = BufReader::new(out).lines();
             while let Ok(Some(line)) = lines.next_line().await {
                 let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
                 if v.get("event").and_then(Value::as_str) == Some("ready") {
@@ -125,26 +145,31 @@ impl Codemax {
             s.alive.store(false, Ordering::SeqCst);
             s.ready.lock().unwrap().take();
             for (_, tx) in s.waiting.lock().unwrap().drain() {
-                let _ = tx.send(Err("codemax stopped".into()));
+                let _ = tx.send(Err(stopped.clone()));
             }
             if let Some(tx) = s.events.lock().unwrap().as_ref() {
                 let _ = tx.send(json!({ "event": "exit" }));
             }
         });
-        match tokio::time::timeout(Duration::from_secs(30), ready_rx).await {
-            Ok(Ok(())) => {}
-            Ok(Err(_)) => bail!(
-                "{} has no `codemax serve` (it's too old). Run `codemax update`, or point DUNEBOT_CODEMAX at a newer build.",
-                bin.display()
-            ),
-            Err(_) => bail!("codemax didn't start within 30 s"),
-        }
-        Ok(Self {
+        let me = Self {
             shared,
             stdin: tokio::sync::Mutex::new(Some(stdin)),
             next: AtomicU64::new(1),
-            child: tokio::sync::Mutex::new(Some(child)),
-        })
+            child: tokio::sync::Mutex::new(child),
+            name: name.to_string(),
+            on_close: Mutex::new(on_close),
+        };
+        match tokio::time::timeout(Duration::from_secs(30), ready_rx).await {
+            Ok(Ok(())) => Ok(me),
+            Ok(Err(_)) => {
+                me.close().await;
+                bail!("{name} stopped before it was ready")
+            }
+            Err(_) => {
+                me.close().await;
+                bail!("{name} didn't start within 30 s")
+            }
+        }
     }
 
     fn alive(&self) -> bool {
@@ -155,9 +180,10 @@ impl Codemax {
         let mut line = v.to_string();
         line.push('\n');
         let mut guard = self.stdin.lock().await;
-        let w = guard.as_mut().ok_or_else(|| "codemax closed".to_string())?;
-        w.write_all(line.as_bytes()).await.map_err(|e| format!("codemax closed: {e}"))?;
-        w.flush().await.map_err(|e| format!("codemax closed: {e}"))
+        let name = &self.name;
+        let w = guard.as_mut().ok_or_else(|| format!("{name} closed"))?;
+        w.write_all(line.as_bytes()).await.map_err(|e| format!("{name} closed: {e}"))?;
+        w.flush().await.map_err(|e| format!("{name} closed: {e}"))
     }
 
     async fn request(&self, method: &str, params: Value) -> Result<Value, String> {
@@ -165,7 +191,7 @@ impl Codemax {
         let (tx, rx) = oneshot::channel();
         self.shared.waiting.lock().unwrap().insert(id, tx);
         self.write(json!({ "id": id, "method": method, "params": params })).await?;
-        rx.await.map_err(|_| "codemax stopped".to_string())?
+        rx.await.map_err(|_| format!("{} stopped", self.name))?
     }
 
     async fn notify(&self, method: &str) {
@@ -179,7 +205,13 @@ impl Codemax {
     /// Ends codemax and the agent it started: closes its input (it exits on EOF), waits a moment,
     /// then kills its whole process group.
     pub async fn close(&self) {
-        self.stdin.lock().await.take();
+        if let Some(w) = self.stdin.lock().await.take() {
+            let mut w = w;
+            let _ = w.shutdown().await;
+        }
+        if let Some(f) = self.on_close.lock().unwrap().take() {
+            f();
+        }
         let Some(mut child) = self.child.lock().await.take() else { return };
         let pid = child.id();
         let exited = tokio::time::timeout(Duration::from_secs(3), child.wait()).await.is_ok();
@@ -261,15 +293,22 @@ async fn session(app: &Arc<App>, thread: &Thread) -> anyhow::Result<Arc<Codemax>
             return Ok(s.clone());
         }
     }
-    let bin = codemax_bin().ok_or_else(|| match std::env::var_os("DUNEBOT_CODEMAX") {
-        Some(p) => anyhow!("DUNEBOT_CODEMAX points at {}, which isn't a file.", PathBuf::from(p).display()),
-        None => anyhow!("codemax isn't installed. Install it with `bun add -g codemax-cli`, or set DUNEBOT_CODEMAX."),
-    })?;
-    let cm = Codemax::spawn(&bin).await?;
-    let resume = app.db(|d| d.get_setting(&format!("session.{}", thread.id)))?.filter(|s| !s.is_empty());
     // A bot runs on its engine (team.rs).
     let engine = crate::team::engine(app, &thread.agent).map_err(|e| anyhow!(e))?;
-    let params = json!({
+    let api = crate::api_agent::provider(&engine);
+    let cm = match api {
+        // Claude or OpenAI with the user's key: the app runs it (api_agent.rs).
+        Some(provider) => crate::api_agent::start(app, provider).await?,
+        None => {
+            let bin = codemax_bin().ok_or_else(|| match std::env::var_os("DUNEBOT_CODEMAX") {
+                Some(p) => anyhow!("DUNEBOT_CODEMAX points at {}, which isn't a file.", PathBuf::from(p).display()),
+                None => anyhow!("codemax isn't installed. Install it with `bun add -g codemax-cli`, or set DUNEBOT_CODEMAX."),
+            })?;
+            Codemax::spawn(&bin).await?
+        }
+    };
+    let resume = app.db(|d| d.get_setting(&format!("session.{}", thread.id)))?.filter(|s| !s.is_empty());
+    let mut params = json!({
         "agent": engine,
         "cwd": thread.cwd,
         "mcp": [{
@@ -285,10 +324,17 @@ async fn session(app: &Arc<App>, thread: &Thread) -> anyhow::Result<Arc<Codemax>
         "instructions": instructions(app, thread),
         "resume": resume,
     });
-    let mut params = params;
-    let mut r = tokio::time::timeout(Duration::from_secs(120), cm.request("configure", params.clone()))
-        .await
-        .map_err(|_| anyhow!("the agent took too long to start"))?;
+    if let Some(provider) = api {
+        // The API agent keeps no sessions of its own: a reopened chat is handed its text instead.
+        params["resume"] = Value::Null;
+        if let (Some(p), Value::Object(extra)) = (params.as_object_mut(), crate::api_agent::configure_fields(app, thread, provider)) {
+            p.extend(extra);
+        }
+    }
+    let Ok(mut r) = tokio::time::timeout(Duration::from_secs(120), cm.request("configure", params.clone())).await else {
+        cm.close().await;
+        bail!("the agent took too long to start");
+    };
     if r.is_err() && !params["resume"].is_null() {
         // The saved session may be gone; start a fresh one rather than leave the chat stuck.
         let _ = app.db(|d| d.set_setting(&format!("session.{}", thread.id), ""));
@@ -297,7 +343,14 @@ async fn session(app: &Arc<App>, thread: &Thread) -> anyhow::Result<Arc<Codemax>
             .await
             .map_err(|_| anyhow!("the agent took too long to start"))?;
     }
-    let started = r.map_err(|e| anyhow!("{e}"))?;
+    let started = match r {
+        Ok(v) => v,
+        Err(e) => {
+            // The API agent says here when no key is saved: close it, as codemax would be.
+            cm.close().await;
+            bail!("{e}");
+        }
+    };
     // codemax names the session while configuring, before a turn listens for events.
     if let Some(id) = started.get("session").and_then(Value::as_str) {
         let _ = app.db(|d| d.set_setting(&format!("session.{}", thread.id), id));
@@ -337,8 +390,12 @@ pub fn spawn_reaper(app: Arc<App>) {
 
 pub async fn list_agents() -> Value {
     let echo = json!({ "id": ECHO, "name": "Echo (test, no AI)", "installed": true });
+    // Claude and OpenAI with the user's own key, codemax or not (api_agent.rs).
+    let mut others = crate::api_agent::list();
+    others.push(echo);
+    let echo = others;
     let Some(bin) = codemax_bin() else {
-        return json!({ "agents": [echo], "problem": "codemax isn't installed" });
+        return json!({ "agents": echo, "problem": "codemax isn't installed" });
     };
     let r = async {
         let cm = Codemax::spawn(&bin).await.map_err(|e| e.to_string())?;
@@ -349,11 +406,11 @@ pub async fn list_agents() -> Value {
     .await;
     match r {
         Ok(Value::Array(mut list)) => {
-            list.push(echo);
+            list.extend(echo);
             json!({ "agents": list })
         }
-        Ok(other) => json!({ "agents": [echo], "problem": format!("unexpected answer: {other}") }),
-        Err(e) => json!({ "agents": [echo], "problem": e }),
+        Ok(other) => json!({ "agents": echo, "problem": format!("unexpected answer: {other}") }),
+        Err(e) => json!({ "agents": echo, "problem": e }),
     }
 }
 

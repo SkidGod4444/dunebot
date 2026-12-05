@@ -64,6 +64,16 @@ contextBridge.exposeInMainWorld("dunebot", {
     save: (key) => ipcRenderer.invoke("deepgram:save", String(key)),
     remove: () => ipcRenderer.invoke("deepgram:remove"),
   },
+  anthropic: {
+    status: () => ipcRenderer.invoke("anthropic:status"),
+    save: (key) => ipcRenderer.invoke("anthropic:save", String(key)),
+    remove: () => ipcRenderer.invoke("anthropic:remove"),
+  },
+  openai: {
+    status: () => ipcRenderer.invoke("openai:status"),
+    save: (key) => ipcRenderer.invoke("openai:save", String(key)),
+    remove: () => ipcRenderer.invoke("openai:remove"),
+  },
   // The Telegram bot's token (Permissions › Phone): the same, save or remove, never read.
   telegram: {
     status: () => ipcRenderer.invoke("telegram:status"),

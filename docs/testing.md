@@ -42,6 +42,10 @@ python3 -I scripts/core_microsoft_turn.py core/target/debug/dunebot-core "$(mkte
                                       # Outlook and OneDrive, the script playing Microsoft (any system)
 python3 -I scripts/core_documents_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # PDF and Word files, made-up ones (scripts/fixtures/documents/)
+bun run agent-host && python3 -I scripts/core_api_agent_turn.py core/target/debug/dunebot-core dist/agent-host/host.mjs "$(mktemp -d)"
+                                      # Claude and OpenAI with a key: stand-ins for both APIs, made-up keys (any system)
+python3 -I scripts/check_api_agent_live.py core/target/debug/dunebot-core dist/agent-host/host.mjs keys.env "$(mktemp -d)"
+                                      # the real APIs with your own keys (ANTHROPIC_API_KEY=…, OPENAI_API_KEY=… in keys.env; billed, a few cents)
 python3 -I scripts/core_selection_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # the selected text, the script playing the app (any system)
 python3 -I scripts/core_doccmd_turn.py core/target/debug/dunebot-core "$(mktemp -d)"

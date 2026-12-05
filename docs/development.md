@@ -34,6 +34,7 @@ to have `serve`.
 | `core/` | Rust | Owns everything: chats, approvals, permissions, the activity log, the tool endpoint, starting agents |
 | `electron/` | JS | Starts the core, passes calls and events to the window. No logic. |
 | `ui/` | React + Tailwind | Draws what the core says. Sends only ids and choices. |
+| `agent-host/` | JS (Vercel AI SDK) | Dune Bot's own agent for Claude and OpenAI API keys. The core asks for one per chat (`core/src/api_agent.rs`); the app starts it in an Electron utility process (`electron/api-agent.mjs`), hands it the key, and it connects back to the core on a one-time loopback port and token. It speaks the same lines as `codemax serve`, and its only tools are the chat's tool endpoint. |
 | `native/` | Rust (napi) | The mouse and keyboard (Quartz on macOS, SendInput on Windows, XTest on Linux), and where the computer is (Location Services, Windows.Devices.Geolocation, the Linux desktop's Location portal). macOS also: notification permission, window appearance, the glass's corners, Screen Recording access |
 
 Agents run in codemax's `mcp-only` policy: their own file and shell tools are refused, so their only

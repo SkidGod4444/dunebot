@@ -264,6 +264,8 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
             .await??
         }
         "agents.list" => agent::list_agents().await,
+        // The app says which API keys are saved (never the keys: they stay in the app).
+        "apiAgents.status" => crate::api_agent::set_status(p),
         // The user's bots (team.rs): picked like agents, each with a role and the engine it runs on.
         "bots.list" => crate::team::list(app),
         "bots.save" => json!(crate::team::save(app, p)?),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { KEYS, errorText, keysLabel, savePref, useStore } from "./store";
+import { KEYS, errorText, keysLabel, loadAgents, savePref, useStore } from "./store";
 import { lockedBy, lockNoun, Segmented, PageShell } from "./ui";
 import { DictationSetting } from "./dictation";
 
@@ -69,12 +69,14 @@ function UpdateSettings() {
  *  (agents, connected accounts, the phone, bots) stays on Permissions, in one place. */
 export function SettingsPage() {
   return (
-    <PageShell title="Settings" intro="How Dune Bot looks, its keys, how it listens and talks, and new versions. What agents, bots, your accounts and your phone may do is in Permissions.">
+    <PageShell title="Settings" intro="How Dune Bot looks, its keys, your own AI keys, how it listens and talks, and new versions. What agents, bots, your accounts and your phone may do is in Permissions.">
       <h2 className="mt-6 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Look</h2>
       <ThemeSettings />
       <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Keys</h2>
       {window.dunebot.platform === "darwin" && <KeySettings />}
       <DictationSetting />
+      <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">AI</h2>
+      <AiSettings />
       <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Voice</h2>
       <VoiceSettings />
       <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Updates</h2>
@@ -140,6 +142,73 @@ function VoiceSettings() {
       </div>
       <KeyRow title="Sarvam key" api={window.dunebot.sarvam} placeholder="Paste your key from dashboard.sarvam.ai" onStatus={setSt} />
       <KeyRow title="Deepgram key" hint="American voice for English" api={window.dunebot.deepgram} placeholder="Paste your key from console.deepgram.com" onStatus={setDg} />
+    </div>
+  );
+}
+
+/** Claude and OpenAI with the user's own API keys: Dune Bot's own agent, no codemax needed
+ *  (core/src/api_agent.rs). The keys stay in the app, locked by the keychain. */
+function AiSettings() {
+  const [claude, setClaude] = useState<SarvamStatus | null>(null);
+  const [openai, setOpenai] = useState<SarvamStatus | null>(null);
+  // The agent picker shows them ready once a key is saved.
+  const saved = (set: (s: SarvamStatus) => void) => (s: SarvamStatus) => {
+    set(s);
+    loadAgents();
+  };
+  const any = !!claude?.saved || !!openai?.saved;
+  return (
+    <div className="divide-y divide-line rounded-2xl border border-line">
+      <div className="px-4 py-3.5">
+        <span className="text-[15px] font-medium">Claude and OpenAI with your own key</span>
+        <p className="mt-1.5 text-[13px] text-muted">
+          Pick "Claude (your API key)" or "OpenAI (your API key)" as a chat's agent: no other app needed. {any ? "In those chats, " : "Once a key is saved, in those chats "}
+          what you ask, Dune Bot's instructions and what its tools find (pictures of your screen too) go to Anthropic or OpenAI, and they bill your account. Every
+          tool still asks first where Permissions says Ask.
+        </p>
+      </div>
+      <KeyRow title="Anthropic key" api={window.dunebot.anthropic} placeholder="Paste your key from platform.claude.com (sk-ant-…)" onStatus={saved(setClaude)} />
+      <ModelRow pref="agent.anthropicModel" title="Claude model" fallback="claude-opus-5-5" />
+      <KeyRow title="OpenAI key" api={window.dunebot.openai} placeholder="Paste your key from platform.openai.com (sk-…)" onStatus={saved(setOpenai)} />
+      <ModelRow pref="agent.openaiModel" title="OpenAI model" fallback="gpt-6.2-astra" />
+    </div>
+  );
+}
+
+/** A provider's model name, as it writes it. Empty: the default. A new chat uses it. */
+function ModelRow({ pref, title, fallback }: { pref: string; title: string; fallback: string }) {
+  const saved = useStore((s) => s.prefs[pref]) ?? "";
+  const [value, setValue] = useState(saved);
+  useEffect(() => setValue(saved), [saved]);
+  // A name the core refuses says why (a toast) and goes back to the saved one.
+  const save = async () => {
+    const v = value.trim();
+    if (v !== saved && !(await savePref(pref, v))) setValue(saved);
+  };
+  return (
+    <div className="px-4 py-3.5">
+      <form
+        className="flex items-center gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <label htmlFor={pref} className="flex-1 text-[15px] font-medium">
+          {title}
+        </label>
+        <input
+          id={pref}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={save}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={fallback}
+          className="h-9 w-56 rounded-full border border-line bg-transparent px-3.5 text-[14px] outline-none placeholder:text-muted hover:border-muted/50 focus:border-muted/60"
+        />
+      </form>
+      <p className="mt-1.5 text-[13px] text-muted">Empty uses {fallback}. A new chat uses the one set here.</p>
     </div>
   );
 }

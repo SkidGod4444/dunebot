@@ -39,7 +39,8 @@ and every action goes through one gate that asks you first when it's risky.
 - **Dictate into any app.** Hold Right ⌥ (macOS) or Right Ctrl, talk, let go: the words are typed
   where your text cursor is.
 - **Uses the agent you have.** codemax, included in every download, runs it with Dune Bot's tools
-  only: its own file and shell tools are switched off.
+  only: its own file and shell tools are switched off. Or save your own Anthropic or OpenAI API key
+  in Settings › AI, and Dune Bot runs the agent itself.
 - **Asks before it acts.** Each kind of action is Auto, Ask, Always or Never, and the risky ones show
   a card first ([Safety](docs/safety.md)).
 - **Knows your Mac.** Apple Notes, Mail, Calendar, Reminders, Shortcuts, your browser's front tab
@@ -56,7 +57,7 @@ and every action goes through one gate that asks you first when it's risky.
 | **macOS** | 13 or later. Apple Silicon; Intel in the 0.2.0 beta. |
 | **Windows** | x64 (0.1.0). Not code-signed yet. |
 | **Linux** | x64 (0.1.0). X11; Wayland on GNOME with limits ([Linux](docs/guide.md#linux)). |
-| **An agent** | One coding agent installed and signed in: Claude Code, Codex, Cursor, OpenCode, Grok or Antigravity. |
+| **An agent** | One coding agent installed and signed in (Claude Code, Codex, Cursor, OpenCode, Grok or Antigravity), or your own Anthropic or OpenAI API key, saved in Settings › AI. |
 | **Disk** | About 190 MB more for the speech model, downloaded once during setup. |
 
 ## Install
@@ -113,7 +114,7 @@ watching what you type.
   lists every step. **Teach a fix** under a failed answer saves what the agent should do next time.
 - Say something while an answer is still coming and it waits on the card as "Next: …".
 - **Chats & activity…** in the menu bar opens the history window, with **Settings** (look, keys,
-  voice, updates) and **Permissions** (actions, accounts, phone, bots, what's off limits).
+  AI, voice, updates) and **Permissions** (actions, accounts, phone, bots, what's off limits).
 - Light or dark: dark by default; Settings › Look, or menu bar › Theme.
 
 Every detail, including the keys' alternatives when another app uses ⌥⌘: [Using Dune Bot](docs/guide.md).
@@ -171,6 +172,7 @@ nothing in the cloud.
 | Goes to | What | When |
 |---|---|---|
 | The agent you picked, and its provider (Claude Code to Anthropic, Codex to OpenAI, …) | What you ask, Dune Bot's instructions, and what the agent's tools read, see or find for you (notes, mail, events, pictures of your screen, when you ask) | Every chat |
+| Anthropic or OpenAI directly, on your account | The same, from Dune Bot's own agent | Chats whose agent is **Claude (your API key)** or **OpenAI (your API key)** |
 | Sarvam AI | Your recording, and the words of answers read aloud | With a Sarvam key and Settings › Voice › Sarvam |
 | Deepgram | The words of English answers read aloud | With a Deepgram key |
 | Slack, Notion, Google, X, Microsoft | Requests for what you ask about that account | Once you connect it |
@@ -216,6 +218,7 @@ bun run test:core # the core's unit tests and a run with the test agent
 | `core/` | Rust | Owns everything: chats, approvals, permissions, the activity log, the tool endpoint, starting agents |
 | `electron/` | JS | Starts the core, passes calls and events to the windows. No logic. |
 | `ui/` | React + Tailwind | Draws what the core says. Sends only ids and choices. |
+| `agent-host/` | JS (Vercel AI SDK) | Dune Bot's own agent for a Claude or OpenAI API key, in an Electron utility process |
 | `native/` | Rust (napi) | The mouse and keyboard, the selected text, where the computer is; on macOS also Calendar and Reminders (EventKit), notifications, window looks and Screen Recording access |
 
 - [Developing](docs/development.md): prerequisites, running, how it fits together, packaging and signing.

@@ -4,6 +4,7 @@
 //! Agent tools: a loopback MCP endpoint, one bearer token per chat (see mcp.rs).
 
 mod agent;
+mod api_agent;
 mod asked;
 mod connectors;
 mod dictation;

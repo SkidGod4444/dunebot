@@ -61,6 +61,8 @@ const SUITES = [
   ["shortcuts", "standin", py("core_shortcuts_turn.py"), 300],
   ["browser", "standin", py("core_browser_turn.py"), 300],
   ["quit", "standin", py("core_quit_turn.py"), 120],
+  // The API agent (own key) with stand-ins for Anthropic's and OpenAI's APIs: the bundled agent first.
+  ["api-agent", "standin", ["sh", "-c", `bun run agent-host >/dev/null && python3 -I scripts/core_api_agent_turn.py "${core}" dist/agent-host/host.mjs "${tmp("core_api_agent_turn")}"`], 300],
   // Every chat history file the core checks above wrote compiles as MDX (escaping).
   ["history-mdx", "standin", ["sh", "-c", `n=0; for d in $(find "${logs}" -type d -name history); do node scripts/check_mdx.mjs "$d" || exit 1; n=$((n+1)); done; echo "$n history folders"; [ $n -gt 0 ]`], 300],
   ["types", "standin", ["bunx", "tsc", "--noEmit", "-p", "."], 300],

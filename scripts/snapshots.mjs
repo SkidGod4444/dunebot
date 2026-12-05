@@ -330,12 +330,12 @@ for (const theme of ["light", "dark"])
       else note += " waited for the reading to end";
     }
     if (name === "settings") {
-      // ⌘, opens Settings (look, keys, voice, updates); every safety control stays on Permissions.
+      // ⌘, opens Settings (look, keys, your own AI keys, voice, updates); every safety control stays on Permissions.
       let res = null;
       try {
         res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
       } catch {}
-      const want = "Look,Keys,Voice,Updates";
+      const want = "Look,Keys,AI,Voice,Updates";
       const ok =
         res?.byKey === "Settings" &&
         res.permissions.title === "Permissions" &&

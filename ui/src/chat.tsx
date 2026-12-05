@@ -305,7 +305,7 @@ export function NewChat() {
                   <AgentAvatar id={a.id} size={30} />
                   <span className="min-w-0">
                     <span className="block truncate text-[14px] font-semibold">{a.name.replace(/\s*\(test, no AI\)/, "")}</span>
-                    <span className="block truncate text-[12px] text-muted">{a.id === "echo" ? "Test, no AI" : a.installed ? "Ready" : "Not installed"}</span>
+                    <span className="block truncate text-[12px] text-muted">{a.id === "echo" ? "Test, no AI" : a.installed ? "Ready" : (a.note ?? "Not installed")}</span>
                   </span>
                 </button>
               ))}
