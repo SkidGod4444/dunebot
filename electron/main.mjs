@@ -27,7 +27,7 @@ import { appMenuTemplate } from "./app-menu.mjs";
 import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
 import { forCore as clipboardForCoreAnswer, waylandKind } from "./clipboard.mjs";
-import { barWindowOptions, keepOpen } from "./bar-window.mjs";
+import { barWindowOptions, keepOpen, reopen } from "./bar-window.mjs";
 import { answersNow, needsSetup as needsSetupFor } from "./setup-needed.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
 import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
@@ -2727,11 +2727,8 @@ app.whenReady().then(async () => {
 });
 // The Dock icon (there only while a window is open): a click brings that window forward.
 app.on("activate", () => {
-  const w = [mainWin, setupWin].find((w) => w && !w.isDestroyed());
-  if (!w) return;
-  if (w.isMinimized()) w.restore();
-  w.show();
-  w.focus();
+  // The bar only once startup has made it (setup, on a first launch, comes first).
+  reopen([mainWin, setupWin], (o) => bar && showBar(o));
 });
 app.on("window-all-closed", () => {
   if (snapshot) app.quit();
