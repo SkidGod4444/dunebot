@@ -159,8 +159,8 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
             tokio::task::spawn_blocking(move || crate::voice::test(&app)).await??
         }
         "voice.start" => {
-            crate::voice::start(app, p.get("source").and_then(Value::as_str).unwrap_or("button"))?;
-            json!({ "ok": true })
+            let n = crate::voice::start(app, p.get("source").and_then(Value::as_str).unwrap_or("button"))?;
+            json!({ "ok": true, "recording": n })
         }
         "voice.stop" => {
             crate::voice::stop(app);

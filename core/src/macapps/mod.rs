@@ -105,11 +105,64 @@ pub async fn jxa_as(name: &str, script: &str, input: &Value) -> Result<Value, St
         return Err(why_as(name, &String::from_utf8_lossy(&out.stderr)));
     }
     let text = String::from_utf8_lossy(&out.stdout);
-    serde_json::from_str(text.trim()).map_err(|_| format!("{name} gave an answer Dune Bot couldn't read."))
+    read_answer(text.trim()).map_err(|_| format!("{name} gave an answer Dune Bot couldn't read."))
+}
+
+/// A script's JSON answer. Half an emoji (a lone `\ud83d`, from a cut in UTF-16 units) becomes
+/// U+FFFD instead of making the whole answer unreadable.
+fn read_answer(text: &str) -> serde_json::Result<Value> {
+    serde_json::from_str(&mend_halves(text))
+}
+
+fn mend_halves(json: &str) -> std::borrow::Cow<'_, str> {
+    if !json.contains("\\ud") && !json.contains("\\uD") {
+        return json.into();
+    }
+    // The \uXXXX escapes; other escapes (a backslash as text, \" …) are skipped whole.
+    let b = json.as_bytes();
+    let unit = |at: usize| -> Option<u16> {
+        (b.get(at) == Some(&b'\\') && b.get(at + 1) == Some(&b'u')).then(|| json.get(at + 2..at + 6).and_then(|h| u16::from_str_radix(h, 16).ok())).flatten()
+    };
+    let high = |u: u16| (0xD800..0xDC00).contains(&u);
+    let low = |u: u16| (0xDC00..0xE000).contains(&u);
+    let mut out = String::with_capacity(json.len());
+    let mut i = 0;
+    let mut from = 0;
+    while i < b.len() {
+        if b[i] != b'\\' {
+            i += 1;
+            continue;
+        }
+        let Some(u) = unit(i) else {
+            i += 2; // the escaped character is part of it
+            continue;
+        };
+        if high(u) && unit(i + 6).is_some_and(low) {
+            i += 12; // a whole pair
+        } else if high(u) || low(u) {
+            out.push_str(&json[from..i]);
+            out.push_str("\\ufffd");
+            i += 6;
+            from = i;
+        } else {
+            i += 6;
+        }
+    }
+    if from == 0 {
+        return json.into();
+    }
+    out.push_str(&json[from..]);
+    out.into()
 }
 
 /// osascript's error as the agent will read it.
 pub fn why_as(name: &str, stderr: &str) -> String {
+    // The script's own refusals ("DUNEBOT: …") read as they are, first: they can hold the agent's
+    // words (a folder name, an address), and a "-600" in those isn't osascript's code.
+    if let Some(i) = stderr.find("DUNEBOT: ") {
+        let line = stderr[i + "DUNEBOT: ".len()..].lines().next().unwrap_or("").trim_end();
+        return without_code(line).to_string();
+    }
     if stderr.contains("-1743") || stderr.contains("Not authorized to send Apple events") || stderr.contains("not allowed to send Apple events") {
         return format!(
             "macOS doesn't let Dune Bot control {name}. The user can allow it in System Settings → Privacy & Security → Automation → Dunebot → {name}, then try again."
@@ -124,13 +177,20 @@ pub fn why_as(name: &str, stderr: &str) -> String {
     if stderr.contains("Can't get object") {
         return format!("{name} has no such item (it may have been deleted or moved). Search again for its id.");
     }
-    // The script's own refusals ("DUNEBOT: …") read as they are.
-    if let Some(i) = stderr.find("DUNEBOT: ") {
-        let msg = &stderr[i + "DUNEBOT: ".len()..];
-        return msg.lines().next().unwrap_or("").trim_end_matches(|c: char| c == ')' || c.is_ascii_digit() || c == '(' || c == ' ' || c == '-').to_string();
-    }
     let first = stderr.lines().find(|l| !l.trim().is_empty()).unwrap_or("it failed").trim();
     format!("{name}: {}", first.chars().take(200).collect::<String>())
+}
+
+/// osascript's " (-2700)" cut from the end of a line; the line's own words and numbers stay.
+fn without_code(line: &str) -> &str {
+    if let Some(open) = line.rfind(" (-")
+        && line.ends_with(')')
+        && line[open + 3..line.len() - 1].bytes().all(|b| b.is_ascii_digit())
+        && line.len() > open + 4
+    {
+        return &line[..open];
+    }
+    line
 }
 
 /// What an app gave, fenced as data for the agent.
@@ -146,12 +206,37 @@ mod tests {
     use super::*;
 
     #[test]
+    fn half_an_emoji_doesnt_spoil_the_answer() {
+        // The scripts cut text in UTF-16 units (a snippet around a match, the first 20,000): a cut
+        // inside an emoji leaves half of it, which JSON.stringify writes as a lone \ud83d. One such
+        // note made a whole search fail, every time.
+        let v = read_answer(r#"[{"snippet":"\ude00 goa trip"},{"text":"ab\ud83d"},{"ok":"\ud83d\ude00 \\ud83d"}]"#).unwrap();
+        assert_eq!(v[0]["snippet"], "\u{FFFD} goa trip");
+        assert_eq!(v[1]["text"], "ab\u{FFFD}");
+        // Whole emoji, and a backslash followed by "ud83d" as text, are left as they are.
+        assert_eq!(v[2]["ok"], "😀 \\ud83d");
+    }
+
+    #[test]
     fn osascript_errors_become_sentences() {
         let n = MacApp::Notes.label();
         assert!(why_as(n, "execution error: Not authorized to send Apple events to Notes. (-1743)").contains("Privacy & Security → Automation → Dunebot → Notes"));
         assert!(why_as(n, "execution error: Error: Error: Can't get object. (-1728)").contains("no such item"));
         assert_eq!(why_as(n, "execution error: Error: DUNEBOT: That note is locked, so its text can't be read. (-2700)"), "That note is locked, so its text can't be read.");
         assert!(why_as(n, "something odd\nmore").starts_with("Notes: something odd"));
+    }
+
+    #[test]
+    fn the_scripts_own_sentence_wins_over_codes_in_it() {
+        // The folder name and the address are the agent's words, inside Dune Bot's own sentence:
+        // a "-600" or "-1743" there isn't osascript's error code.
+        let e = why_as("Notes", "execution error: Error: DUNEBOT: Notes has no folder named \"Q4-600\". Leave the folder out to use the default one. (-2700)");
+        assert_eq!(e, "Notes has no folder named \"Q4-600\". Leave the folder out to use the default one.");
+        let e = why_as("Mail", "execution error: Error: DUNEBOT: None of the user's Mail accounts has the address billing-1743@example.com. Leave \"from\" out for Mail's default. (-2700)");
+        assert!(e.starts_with("None of the user's Mail accounts has the address billing-1743@example.com."), "{e}");
+        // Only osascript's own code is cut from the end, not the sentence's last numbers.
+        assert_eq!(why_as("Notes", "execution error: Error: DUNEBOT: Notes has no folder named \"Q4-600\" (-2700)"), "Notes has no folder named \"Q4-600\"");
+        assert_eq!(why_as("Notes", "execution error: Error: DUNEBOT: Notes has no folder named 2025 (-2700)"), "Notes has no folder named 2025");
     }
 
     #[test]

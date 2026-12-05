@@ -2,9 +2,20 @@
 
 Everything here uses made-up data: stand-ins for osascript, the app, the clipboard, the addon and the AI services. Checks that touch a real account, key or device say so.
 
-## The core and its tools
+## Everything on a Mac, at once
 
 ```sh
+node scripts/test_mac.mjs                  # every macOS check: stand-ins, hidden windows, the packaged app (~25 min)
+node scripts/test_mac.mjs --only core-unit,notes   # some suites; --skip-build when all is built
+node scripts/test_mac.mjs --groups live    # this Mac's keychain, a made-up key (macOS may ask)
+DUNEBOT_CODEMAX=… node scripts/test_mac.mjs --groups agent   # three real agent turns on your account
+```
+
+Each suite writes its own log, and a table at the end says which passed. The live input, clipboard and
+notification checks aren't in it: they use the machine's own screen and clipboard, so they run only in CI.
+
+## The core and its tools
+
 ```sh
 bun run test:core                     # unit tests (incl. the ⌥⌘ chord) + stdio checks with the test agent
 core/target/debug/dunebot-core --transcribe some.wav   # voice path on a file (downloads the model once)
@@ -22,6 +33,11 @@ python3 -I scripts/core_shortcuts_turn.py core/target/debug/dunebot-core "$(mkte
                                       # Shortcuts with a stand-in shortcuts command (macOS, Linux)
 python3 -I scripts/core_browser_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # the browser tab, the stand-in osascript playing three browsers
+python3 -I scripts/core_quit_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+                                      # quitting mid-command stops the command (macOS, Linux)
+cargo test --manifest-path native/Cargo.toml --lib
+                                      # the addon: shortcut keys on the French, German and US layouts,
+                                      # reminder dates in Gregorian, password fields (macOS)
 python3 -I scripts/core_microsoft_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # Outlook and OneDrive, the script playing Microsoft (any system)
 python3 -I scripts/core_documents_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
@@ -59,6 +75,10 @@ node scripts/check_dictation_keys_live.mjs   # Windows, Linux X11: Right Ctrl, t
 node scripts/check_dictation_press.mjs   # Wayland's pressed shortcut: start, end a moment later, double tap, stop key, the desktop asking first
 node scripts/check_location.mjs    # find_location asked of this system for real (addon): a known answer in time, never the place printed
 node scripts/check_updates.mjs     # the new-version check reads GitHub's answer right (stand-ins; --live asks GitHub once)
+node scripts/check_input.mjs       # clicks, typing, shortcuts by keyboard layout, drags (dropped, or undone when stopped): a fake addon
+node scripts/check_bar_window.mjs  # closing the bar hides it; opening Dune Bot again shows a window
+node scripts/check_setup_needed.mjs   # setup reopens only when macOS forgot an answer, never for one left unanswered
+node scripts/check_core_process.mjs   # the core ending, failing to start or refusing input is one "stopped", never an error box
 ```
 
 `node scripts/snapshots.mjs` also runs the card on a scripted pointer (`caption-follow`): it must

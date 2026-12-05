@@ -27,7 +27,9 @@ import { appMenuTemplate } from "./app-menu.mjs";
 import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
 import { forCore as clipboardForCoreAnswer, waylandKind } from "./clipboard.mjs";
-import { barWindowOptions } from "./bar-window.mjs";
+import { barWindowOptions, keepOpen, reopen } from "./bar-window.mjs";
+import { watchCore } from "./core-process.mjs";
+import { answersNow, needsSetup as needsSetupFor } from "./setup-needed.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
 import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
 import { place as placeCaption, corner as captionCorner, covers, inside, heading, WIN_W as CAPTION_W, WIN_H as CAPTION_H } from "./caption-place.mjs";
@@ -226,12 +228,23 @@ function startCore() {
       onCoreEvent(m);
     }
   });
-  core.on("exit", (code) => {
-    for (const p of pending.values()) p.reject(new Error("the core stopped"));
-    pending.clear();
-    core = null;
-    broadcast({ event: "core.exit", code });
-  });
+  watchCore(
+    core,
+    (code) => {
+      for (const p of pending.values()) p.reject(new Error("the core stopped"));
+      pending.clear();
+      core = null;
+      broadcast({ event: "core.exit", code });
+      if (quitting) return;
+      // Not asked to: it crashed, or couldn't start. The keys it watched and the chats it ran are
+      // gone with it; the menu bar says so and offers a restart.
+      log(`the core stopped (${code}); Dune Bot needs a restart`);
+      coreGone = true;
+      busy.clear();
+      refreshTray();
+    },
+    log,
+  );
 }
 
 function call(method, params = {}) {
@@ -490,6 +503,8 @@ const barPad = () => (barMaterial === "none" ? 12 : 0); // the page's padding ar
 let bar = null;
 let barOpenedByUser = false; // vs. popped up by itself (approval, voice)
 let barCameFrom = null; // the app the user was in when they opened the bar to type (macOS)
+let quitting = false; // the bar closes only then (keepOpen), and the core is meant to stop
+let coreGone = false; // the core stopped without being asked: the menu bar offers a restart
 let barForVoice = false;
 let barShownAt = 0;
 // Where the bar opens when you ask for it (tap ⌥⌘, hold to talk, the menu). Set in the menu bar.
@@ -557,6 +572,7 @@ function createBar() {
     bar.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   }
   harden(bar);
+  keepOpen(bar, () => quitting);
   setLook(bar, { name: "bar", radius: 30, style: GLASS_STYLE, tint: true }, "popover", (m) => {
     barMaterial = m;
     bar.setSize(barWidth(), bar.getSize()[1]);
@@ -1277,6 +1293,7 @@ const dictation = createDictation({
   hideListening: () => captionThread === null && hideCaption(),
   savePref: (key, value) => savePref(key, value).then(() => broadcast({ event: "prefs.updated", prefs })),
   refreshTray: () => refreshTray(),
+  frontApp: () => (wayland ? null : (inputAddon?.frontmostPid?.() ?? null)),
   // Wayland: the keyboard and pointer session, opened at the first press (GNOME may ask first).
   readyToType: async () => {
     if (!wl) return;
@@ -1728,6 +1745,8 @@ async function inputForCore(m) {
     if (snapshot || selfcheck) {
       if (!process.env.DUNEBOT_INPUT_STUB) throw new Error("The mouse and keyboard are off in this test run.");
     }
+    // A dictation's words: only into the app it began in (the words can take a minute to arrive).
+    if (m.kind === "type" && m.recording != null) dictation.checkFront(m.recording, wayland ? null : (inputAddon?.frontmostPid?.() ?? null));
     const args = { ...m };
     for (const k of nums) args[k] = Number(m[k]);
     // The answer card may sit over the point: it lets this click through to what's under it.
@@ -1857,7 +1876,13 @@ async function setupStatus() {
 }
 
 function needsSetup() {
-  return prefs["setup.done"] !== "1" || micStatus() === "not-determined" || notificationStatus() === "not-determined";
+  return needsSetupFor({ done: prefs["setup.done"] === "1", asked: prefs["setup.asked"], mic: micStatus(), notifications: notificationStatus() });
+}
+
+/** What macOS has answered so far, kept (setup-needed.mjs): at Done, and at each launch after. */
+async function keepAnswers() {
+  const now = answersNow(micStatus(), notificationStatus(), prefs["setup.asked"]);
+  if (now !== prefs["setup.asked"]) await savePref("setup.asked", now);
 }
 
 async function savePref(key, value) {
@@ -2058,8 +2083,11 @@ ipcMain.on("setup:fit", (e, height) => {
 
 ipcMain.handle("setup:finish", async (e, done) => {
   if (!fromSetup(e)) throw new Error("refused");
-  if (done) await savePref("setup.done", "1");
-  setupWin.close();
+  if (done) {
+    await savePref("setup.done", "1");
+    await keepAnswers();
+  }
+  setupWin?.close(); // ⌘W may have closed it while the answers were saved
   if (done) showBar({ focus: true });
 });
 
@@ -2101,6 +2129,12 @@ function refreshTray() {
     }));
   tray.setContextMenu(
     Menu.buildFromTemplate([
+      ...(coreGone
+        ? [
+            { label: "Dune Bot stopped working: restart it", click: () => (app.relaunch(), app.exit(0)) },
+            { type: "separator" },
+          ]
+        : []),
       isMac
         ? { label: chord ? `Ask Dune Bot        tap ${keysLabel()}` : "Ask Dune Bot", click: () => showBar({ focus: true }) }
         : hotkey
@@ -2615,7 +2649,7 @@ async function runSelfcheck() {
   r.codemax = codemaxBinary() ?? "not bundled (agents are looked for on PATH)";
   r.addon = (isMac ? addon : inputAddon) ? "loaded" : "not loaded";
   // The core's click needs the addon's (an addon from before them would fail only on first use).
-  const inputFns = ["postEventAccess", "pointerGlide", "pointerPress", "pointerButton", "scrollAt", "keyText", "keyCode", "frontmostPid"];
+  const inputFns = ["postEventAccess", "pointerGlide", "pointerPress", "pointerButton", "scrollAt", "keyText", "keyCode", "keyCodeFor", "frontmostPid"];
   r.clicks = inputFns.every((f) => typeof inputAddon?.[f] === "function") ? "found" : `missing ${inputFns.filter((f) => typeof inputAddon?.[f] !== "function").join(", ")}`;
   r.glass = isMac ? (liquidGlass ? "loaded" : "not loaded") : "not used here";
   // Linux: the Wayland helper is there and starts (its libraries found); with stdin closed it ends.
@@ -2701,6 +2735,7 @@ app.whenReady().then(async () => {
     .catch(() => {});
   log(`permissions: mic ${micStatus()}, notifications ${notificationStatus()}${isMac ? `, screen ${screenStatus()}` : ""}, setup ${prefs["setup.done"] === "1" ? "done" : "not done"}`);
   if (needsSetup()) return openSetup();
+  if (prefs["setup.done"] === "1") await keepAnswers();
   // Say where Dune Bot lives without taking focus (keystrokes meant for another app must not reach an agent).
   setTimeout(
     () =>
@@ -2714,11 +2749,8 @@ app.whenReady().then(async () => {
 });
 // The Dock icon (there only while a window is open): a click brings that window forward.
 app.on("activate", () => {
-  const w = [mainWin, setupWin].find((w) => w && !w.isDestroyed());
-  if (!w) return;
-  if (w.isMinimized()) w.restore();
-  w.show();
-  w.focus();
+  // The bar only once startup has made it (setup, on a first launch, comes first).
+  reopen([mainWin, setupWin], (o) => bar && showBar(o));
 });
 app.on("window-all-closed", () => {
   if (snapshot) app.quit();
@@ -2726,6 +2758,7 @@ app.on("window-all-closed", () => {
 });
 app.on("will-quit", () => globalShortcut.unregisterAll());
 app.on("before-quit", () => {
+  quitting = true;
   wl?.quit();
   clearInterval(followTimer);
   followTimer = null;

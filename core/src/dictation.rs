@@ -359,25 +359,26 @@ pub fn takes_over(current: &str, asked: &str) -> bool {
 
 /// What was said, from voice.rs once the recording is text: typed where the text cursor is. Says
 /// "typing" before it returns, so the card stays up until it's done.
-pub fn heard(app: &Arc<App>, text: String, note: Option<&str>) {
+/// `recording`: voice.rs's number for it, in every event (the app matches it to the hold).
+pub fn heard(app: &Arc<App>, text: String, note: Option<&str>, recording: u64) {
     let text: String = text.chars().filter(|c| !c.is_control()).collect::<String>().trim().to_string();
     if text.is_empty() {
-        app.out.event("dictation.state", json!({ "state": "nothing", "message": nothing_note(note) }));
+        app.out.event("dictation.state", json!({ "state": "nothing", "message": nothing_note(note), "recording": recording }));
         return;
     }
     let n = text.chars().count();
     if n > MAX_CHARS {
-        app.out.event("dictation.state", json!({ "state": "refused", "message": "Nothing typed: that was too long to type at once." }));
+        app.out.event("dictation.state", json!({ "state": "refused", "message": "Nothing typed: that was too long to type at once.", "recording": recording }));
         return;
     }
-    app.out.event("dictation.state", json!({ "state": "typing", "chars": n }));
+    app.out.event("dictation.state", json!({ "state": "typing", "chars": n, "recording": recording }));
     let app = app.clone();
     tokio::spawn(async move {
         // The app answers when it's done, or with why it couldn't (said in an agent's words: the card
         // gets one sentence for a person instead).
-        let state = match app.input(json!({ "kind": "type", "text": text, "at_once": true }), 20 + n as u64 / 4).await {
-            Ok(_) => json!({ "state": "typed", "chars": n }),
-            Err(e) => json!({ "state": "refused", "chars": n, "message": refusal(&e) }),
+        let state = match app.input(json!({ "kind": "type", "text": text, "at_once": true, "recording": recording }), 20 + n as u64 / 4).await {
+            Ok(_) => json!({ "state": "typed", "chars": n, "recording": recording }),
+            Err(e) => json!({ "state": "refused", "chars": n, "message": refusal(&e), "recording": recording }),
         };
         app.out.event("dictation.state", state);
     });
@@ -411,6 +412,8 @@ pub fn refusal(err: &str) -> String {
         "Nothing typed: that app runs as administrator, and Windows doesn't let other apps type into it."
     } else if has("keyboard layout") {
         "Nothing typed: the keyboard layout in use has no key for some of those letters."
+    } else if has("app in front changed") {
+        "Nothing typed: another app was in front by the time the words were ready."
     } else if has("moved the mouse") {
         "Typing stopped partway because the mouse moved."
     } else if has("off in this test run") {
@@ -441,7 +444,7 @@ pub async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::Result<V
                 bail!("dictation.feed is for tests only");
             }
             let text = p.get("text").and_then(Value::as_str).unwrap_or("").to_string();
-            heard(app, text, None);
+            heard(app, text, None, 0); // words fed by a test: no recording
         }
         _ => bail!("unknown method \"{method}\""),
     }
@@ -709,6 +712,13 @@ mod tests {
     }
 
     #[test]
+    fn a_button_held_from_before_stops_it() {
+        // An ⌥-drag (copy) in Finder: the button went down before Right ⌥ and stays down.
+        let held = |now: u64| keys::mouse_since(now + 500, true);
+        assert!(run(&[(0, 0, LONG, held(0)), (20, RIGHT, LONG, held(20)), (400, RIGHT, LONG, held(400)), (2000, RIGHT, LONG, held(2000)), (2020, 0, LONG, held(2020))]).is_empty());
+    }
+
+    #[test]
     fn nothing_fires_before_the_threshold() {
         assert!(run(&[(0, 0, LONG, LONG), (20, RIGHT, LONG, LONG), (300, RIGHT, LONG, LONG)]).is_empty());
     }
@@ -841,6 +851,7 @@ mod tests {
             ("Dune Bot is the app in front, and Dune Bot never types into itself. Click the place the text or keys should go first (look_at_screen, then click), then try again.", "own windows"),
             ("Dune Bot can't use the mouse or keyboard yet: macOS needs Dune Bot turned on in System Settings → Privacy & Security → Accessibility (open on the user's screen now). Ask the user to turn it on, then try again.", "Accessibility"),
             ("This Linux desktop runs Wayland, which doesn't let apps move the pointer or type into other apps. Tell the user what to do instead.", "Wayland"),
+            ("The app in front changed since the dictation began, so nothing was typed.", "another app was in front"),
             ("The app in front runs as administrator, and Windows doesn't let other apps type into it. Ask the user to type this themselves.", "administrator"),
             ("Nothing was typed: the keyboard layout in use (de) has no key for \"ß\". Tell the user: switching to a layout that has them, then asking again, fixes this.", "keyboard layout"),
             ("The user moved the mouse while Dune Bot was using it, so Dune Bot stopped. Don't do it again unless they ask.", "mouse moved"),

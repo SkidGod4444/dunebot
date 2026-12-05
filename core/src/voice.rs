@@ -169,7 +169,12 @@ mod engine {
         stop: mpsc::Sender<()>,
         done: mpsc::Receiver<Result<(Vec<f32>, u32), String>>,
         source: String,
+        /// Its number: dictation's events say which recording they're about (the app holds one
+        /// dictation while the words of the one before are still on their way).
+        n: u64,
     }
+
+    static RECORDINGS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
     pub(super) fn model_path(app: &App) -> PathBuf {
         app.data_dir.join("models").join(MODEL_FILE)
@@ -240,7 +245,7 @@ mod engine {
     /// Starts recording. Without Sarvam, if the speech model isn't on this computer yet, starts
     /// getting it instead. A Sarvam key still being unlocked counts as Sarvam: the first hold after
     /// launch records (with the model missing it used to start the download and fail, 2026-11-21).
-    pub fn start(app: &Arc<App>, source: &str) -> anyhow::Result<()> {
+    pub fn start(app: &Arc<App>, source: &str) -> anyhow::Result<u64> {
         if listens_here(app) && !model_path(app).exists() {
             download(app.clone());
             bail!("{}", getting_ready(app));
@@ -251,7 +256,7 @@ mod engine {
             if crate::dictation::takes_over(&r.source, source) {
                 r.source = source.to_string();
             }
-            return Ok(());
+            return Ok(r.n);
         }
         let (stop_tx, stop_rx) = mpsc::channel();
         let (done_tx, done_rx) = mpsc::channel();
@@ -273,7 +278,8 @@ mod engine {
             Ok(Err(e)) => bail!(e),
             Err(_) => bail!("the microphone didn't open within 5 s"),
         }
-        *rec = Some(Recording { stop: stop_tx, done: done_rx, source: source.to_string() });
+        let n = RECORDINGS.fetch_add(1, Ordering::SeqCst);
+        *rec = Some(Recording { stop: stop_tx, done: done_rx, source: source.to_string(), n });
         drop(rec);
         state(app, "listening", json!({ "source": source }));
         // Load the model while you talk, so the text is ready sooner (not when Sarvam will listen).
@@ -283,7 +289,7 @@ mod engine {
                 let _ = model(&app3);
             });
         }
-        Ok(())
+        Ok(n)
     }
 
     /// Gets the microphone ready without starting it, once (the desktop app asks at launch, when
@@ -472,7 +478,7 @@ mod engine {
                 Ok((text, note)) => {
                     // Dictation types what was said where the text cursor is; it never reaches the bar.
                     if rec.source == crate::dictation::SOURCE {
-                        crate::dictation::heard(&app, text, note);
+                        crate::dictation::heard(&app, text, note, rec.n);
                     } else {
                         app.out.event("voice.transcript", json!({ "text": text, "note": note, "source": rec.source }));
                     }
@@ -643,7 +649,7 @@ mod engine_off {
     pub fn transcribe(_: &App, _: &[f32], _: u32, _: crate::sarvam::Words) -> anyhow::Result<(String, Option<&'static str>)> {
         anyhow::bail!("this build of Dune Bot has no voice")
     }
-    pub fn start(_: &Arc<App>, _: &str) -> anyhow::Result<()> {
+    pub fn start(_: &Arc<App>, _: &str) -> anyhow::Result<u64> {
         anyhow::bail!("this build of Dune Bot has no voice")
     }
     pub fn prepare(app: &Arc<App>) -> serde_json::Value {

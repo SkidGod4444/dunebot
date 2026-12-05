@@ -19,3 +19,25 @@ export function barWindowOptions({ mac = false, shadow = false } = {}) {
     ...(mac ? { type: "panel" } : {}),
   };
 }
+
+/** Closing the bar hides it (⌘W from the app menu's Close, Alt+F4): it's made once and reused, and
+ * once destroyed ⌥⌘ had nothing to show. Only quitting closes it. */
+export function keepOpen(win, quitting) {
+  let ending = false; // Windows: logging off or shutting down, when no before-quit comes
+  win.on("session-end", () => (ending = true));
+  win.on("close", (e) => {
+    if (ending || quitting()) return;
+    e.preventDefault();
+    win.hide();
+  });
+}
+
+/** Dune Bot opened again (macOS: from Finder, Spotlight or the Dock, as "activate"): the chats window
+ * or setup to the front if one is open, else the bar, as a second launch does elsewhere. */
+export function reopen(windows, showBar) {
+  const w = windows.find((w) => w && !w.isDestroyed());
+  if (!w) return showBar({ focus: true });
+  if (w.isMinimized()) w.restore();
+  w.show();
+  w.focus();
+}

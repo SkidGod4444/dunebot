@@ -2110,6 +2110,28 @@ pub extern "C" fn dunebot_native_pad() -> usize {
     getppid as *const () as usize
 }
 
+// ---------- the key that types a character on the layout in use (press_keys' shortcuts) ----------
+
+#[cfg(target_os = "macos")]
+mod layout;
+
+/// macOS: the key code that types `ch` (one character) on the keyboard layout in use, with ⌘ held
+/// when `cmd`; -1 when no key types it alone (or elsewhere: their key codes follow the layout).
+#[napi]
+pub fn key_code_for(ch: String, cmd: bool) -> i32 {
+    let mut chars = ch.chars();
+    let (Some(c), None) = (chars.next(), chars.next()) else { return -1 };
+    #[cfg(target_os = "macos")]
+    {
+        layout::code_for(c, cmd).map_or(-1, i32::from)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (c, cmd);
+        -1
+    }
+}
+
 // ---------- Apple Calendar and Reminders (EventKit), for the core's calendar tools ----------
 
 #[cfg(target_os = "macos")]

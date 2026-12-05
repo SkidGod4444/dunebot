@@ -166,6 +166,32 @@ fn ms_of(date: *mut AnyObject) -> Option<f64> {
     Some((s * 1000.0).round())
 }
 
+/// The Gregorian calendar (+1 retained; release it). The agent's dates are ISO's, and so are the
+/// numbers Reminders stores: never the calendar the user picked in System Settings (on a Mac set to
+/// the Buddhist calendar, 2026 is the year 1483 AD; the Japanese one counts from the era).
+fn gregorian() -> *mut AnyObject {
+    let Some(cls) = AnyClass::get(c"NSCalendar") else { return std::ptr::null_mut() };
+    unsafe {
+        let alloc: *mut AnyObject = msg_send![cls, alloc];
+        msg_send![alloc, initWithCalendarIdentifier: &*ns("gregorian")]
+    }
+}
+
+/// A reminder's due components as a moment: in the calendar they name, else Gregorian.
+fn due_date(comps: *mut AnyObject) -> *mut AnyObject {
+    let own: *mut AnyObject = unsafe { msg_send![comps, calendar] };
+    if !own.is_null() {
+        return unsafe { msg_send![own, dateFromComponents: comps] };
+    }
+    let g = gregorian();
+    if g.is_null() {
+        return std::ptr::null_mut();
+    }
+    let d: *mut AnyObject = unsafe { msg_send![g, dateFromComponents: comps] };
+    let _: () = unsafe { msg_send![g, release] };
+    d
+}
+
 fn date(ms: f64) -> Result<*mut AnyObject, String> {
     let cls = AnyClass::get(c"NSDate").ok_or("no NSDate")?;
     Ok(unsafe { msg_send![cls, dateWithTimeIntervalSince1970: ms / 1000.0] })
@@ -300,15 +326,14 @@ pub fn reminders(done: bool, cap: u32) -> String {
         let (tx, rx) = mpsc::channel::<Vec<(f64, Value)>>();
         let block = RcBlock::new(move |list: *mut AnyObject| {
             let out = autoreleasepool(|_| {
-                let ns_calendar: *mut AnyObject = AnyClass::get(c"NSCalendar").map(|c| unsafe { msg_send![c, currentCalendar] }).unwrap_or(std::ptr::null_mut());
                 (0..count(list))
                     .map(|i| {
                         let r = at(list, i);
                         let comps = get(r, c"dueDateComponents");
-                        let (due, timed) = if comps.is_null() || ns_calendar.is_null() {
+                        let (due, timed) = if comps.is_null() {
                             (None, false)
                         } else {
-                            let d: *mut AnyObject = unsafe { msg_send![ns_calendar, dateFromComponents: comps] };
+                            let d = due_date(comps);
                             let hour: isize = unsafe { msg_send![comps, hour] };
                             (ms_of(d), hour != isize::MAX)
                         };
@@ -403,11 +428,15 @@ pub fn create_reminder(title: &str, list: &str, due: &[i64], notes: &str) -> Str
                     let _: () = msg_send![comps, setHour: due[3] as isize];
                     let _: () = msg_send![comps, setMinute: due[4] as isize];
                 }
+                let g = gregorian();
+                if !g.is_null() {
+                    let _: () = msg_send![comps, setCalendar: g];
+                    let _: () = msg_send![g, release];
+                }
                 let _: () = msg_send![r, setDueDateComponents: comps];
             }
             if due.len() == 5 {
-                let ns_calendar: *mut AnyObject = unsafe { msg_send![class(c"NSCalendar")?, currentCalendar] };
-                let when: *mut AnyObject = unsafe { msg_send![ns_calendar, dateFromComponents: comps] };
+                let when = due_date(comps);
                 if !when.is_null() {
                     let alarm: *mut AnyObject = unsafe { msg_send![class(c"EKAlarm")?, alarmWithAbsoluteDate: when] };
                     unsafe {
@@ -423,4 +452,42 @@ pub fn create_reminder(title: &str, list: &str, due: &[i64], notes: &str) -> Str
         }
         Ok(json!({ "list": string_of(cal, c"title"), "account": string_of(get(cal, c"source"), c"title") }))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Components as EventKit hands them over, in UTC so the moment is fixed; `cal`: their own calendar.
+    fn comps(y: isize, mo: isize, d: isize, h: isize, mi: isize, cal: Option<&str>) -> objc2::rc::Retained<AnyObject> {
+        let c: objc2::rc::Retained<AnyObject> = unsafe { msg_send![class(c"NSDateComponents").unwrap(), new] };
+        let utc: *mut AnyObject = unsafe { msg_send![class(c"NSTimeZone").unwrap(), timeZoneWithName: &*ns("UTC")] };
+        unsafe {
+            let _: () = msg_send![&*c, setYear: y];
+            let _: () = msg_send![&*c, setMonth: mo];
+            let _: () = msg_send![&*c, setDay: d];
+            let _: () = msg_send![&*c, setHour: h];
+            let _: () = msg_send![&*c, setMinute: mi];
+            let _: () = msg_send![&*c, setTimeZone: utc];
+            if let Some(id) = cal {
+                let alloc: *mut AnyObject = msg_send![class(c"NSCalendar").unwrap(), alloc];
+                let k: *mut AnyObject = msg_send![alloc, initWithCalendarIdentifier: &*ns(id)];
+                let _: () = msg_send![&*c, setCalendar: k];
+                let _: () = msg_send![k, release];
+            }
+        }
+        c
+    }
+
+    #[test]
+    fn due_dates_dont_follow_the_calendar_the_mac_shows() {
+        // 2026-12-03 17:30 UTC. A Mac set to the Buddhist calendar calls that year 2569: components
+        // in that calendar are the same moment, and Gregorian ones (no calendar named) are read as
+        // Gregorian, not in whatever calendar System Settings shows.
+        autoreleasepool(|_| {
+            let want = Some(1_796_319_000_000.0);
+            assert_eq!(ms_of(due_date(objc2::rc::Retained::as_ptr(&comps(2026, 12, 3, 17, 30, None)) as *mut AnyObject)), want);
+            assert_eq!(ms_of(due_date(objc2::rc::Retained::as_ptr(&comps(2569, 12, 3, 17, 30, Some("buddhist"))) as *mut AnyObject)), want);
+        });
+    }
 }
