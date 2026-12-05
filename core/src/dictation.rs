@@ -376,7 +376,7 @@ pub fn heard(app: &Arc<App>, text: String, note: Option<&str>, recording: u64) {
     tokio::spawn(async move {
         // The app answers when it's done, or with why it couldn't (said in an agent's words: the card
         // gets one sentence for a person instead).
-        let state = match app.input(json!({ "kind": "type", "text": text, "at_once": true }), 20 + n as u64 / 4).await {
+        let state = match app.input(json!({ "kind": "type", "text": text, "at_once": true, "recording": recording }), 20 + n as u64 / 4).await {
             Ok(_) => json!({ "state": "typed", "chars": n, "recording": recording }),
             Err(e) => json!({ "state": "refused", "chars": n, "message": refusal(&e), "recording": recording }),
         };
@@ -412,6 +412,8 @@ pub fn refusal(err: &str) -> String {
         "Nothing typed: that app runs as administrator, and Windows doesn't let other apps type into it."
     } else if has("keyboard layout") {
         "Nothing typed: the keyboard layout in use has no key for some of those letters."
+    } else if has("app in front changed") {
+        "Nothing typed: another app was in front by the time the words were ready."
     } else if has("moved the mouse") {
         "Typing stopped partway because the mouse moved."
     } else if has("off in this test run") {
@@ -849,6 +851,7 @@ mod tests {
             ("Dune Bot is the app in front, and Dune Bot never types into itself. Click the place the text or keys should go first (look_at_screen, then click), then try again.", "own windows"),
             ("Dune Bot can't use the mouse or keyboard yet: macOS needs Dune Bot turned on in System Settings → Privacy & Security → Accessibility (open on the user's screen now). Ask the user to turn it on, then try again.", "Accessibility"),
             ("This Linux desktop runs Wayland, which doesn't let apps move the pointer or type into other apps. Tell the user what to do instead.", "Wayland"),
+            ("The app in front changed since the dictation began, so nothing was typed.", "another app was in front"),
             ("The app in front runs as administrator, and Windows doesn't let other apps type into it. Ask the user to type this themselves.", "administrator"),
             ("Nothing was typed: the keyboard layout in use (de) has no key for \"ß\". Tell the user: switching to a layout that has them, then asking again, fixes this.", "keyboard layout"),
             ("The user moved the mouse while Dune Bot was using it, so Dune Bot stopped. Don't do it again unless they ask.", "mouse moved"),

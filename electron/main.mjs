@@ -1293,6 +1293,7 @@ const dictation = createDictation({
   hideListening: () => captionThread === null && hideCaption(),
   savePref: (key, value) => savePref(key, value).then(() => broadcast({ event: "prefs.updated", prefs })),
   refreshTray: () => refreshTray(),
+  frontApp: () => (wayland ? null : (inputAddon?.frontmostPid?.() ?? null)),
   // Wayland: the keyboard and pointer session, opened at the first press (GNOME may ask first).
   readyToType: async () => {
     if (!wl) return;
@@ -1744,6 +1745,8 @@ async function inputForCore(m) {
     if (snapshot || selfcheck) {
       if (!process.env.DUNEBOT_INPUT_STUB) throw new Error("The mouse and keyboard are off in this test run.");
     }
+    // A dictation's words: only into the app it began in (the words can take a minute to arrive).
+    if (m.kind === "type" && m.recording != null) dictation.checkFront(m.recording, wayland ? null : (inputAddon?.frontmostPid?.() ?? null));
     const args = { ...m };
     for (const k of nums) args[k] = Number(m[k]);
     // The answer card may sit over the point: it lets this click through to what's under it.

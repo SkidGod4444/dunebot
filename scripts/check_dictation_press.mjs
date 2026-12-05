@@ -15,7 +15,7 @@ const ok = (cond, what) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The core numbers each recording (voice.start's answer, and dictation.state's `recording`).
-function harness({ ready = async () => {}, voice = async (n) => ({ ok: true, recording: n }), micBlocked = () => false } = {}) {
+function harness({ ready = async () => {}, voice = async (n) => ({ ok: true, recording: n }), micBlocked = () => false, front = () => 501 } = {}) {
   const t = { calls: [], voices: 0, shown: 0, hidden: 0, emitted: [], setup: [] };
   const d = createDictation({
     call: async (method, params) => {
@@ -36,6 +36,7 @@ function harness({ ready = async () => {}, voice = async (n) => ({ ok: true, rec
     savePref: async () => {},
     refreshTray: () => {},
     readyToType: ready,
+    frontApp: front,
   });
   t.d = d;
   t.named = (m) => t.calls.filter((c) => c.method === m);
@@ -211,6 +212,32 @@ const WAYLAND_READY = { event: "dictation.ready", available: false, on: true, ke
   t.d.onEvent({ event: "dictation", kind: "hold-end" });
   await sleep(10);
   ok(t.named("dictation.stop").length === 2, "a hold whose recording stopped itself: letting go sends no stop");
+}
+
+// 11. The words go to the app the dictation began in: another app in front by the time they arrive
+// (it can take a minute) gets nothing, and the card says why.
+{
+  let front = 501;
+  const t = harness({ front: () => front });
+  t.d.onEvent({ event: "dictation", kind: "hold-start" });
+  await sleep(10);
+  t.d.onEvent({ event: "dictation", kind: "hold-end" });
+  await sleep(10);
+  ok(t.d.checkFront(1, 501) === undefined, "still in the same app: typed");
+  front = 777;
+  t.d.onEvent({ event: "dictation", kind: "hold-start" });
+  await sleep(10);
+  t.d.onEvent({ event: "dictation", kind: "hold-end" });
+  await sleep(10);
+  let err = null;
+  try {
+    t.d.checkFront(2, 501);
+  } catch (e) {
+    err = e.message;
+  }
+  ok(/app in front changed/.test(err ?? ""), `another app in front by then: nothing typed (${err})`);
+  ok(t.d.checkFront(0, 501) === undefined && t.d.checkFront(undefined, 501) === undefined, "typing that isn't a dictation's isn't checked");
+  ok(t.d.checkFront(2, -1) === undefined, "the front app unknown: typed as before");
 }
 
 console.log(failed ? `${failed} FAIL` : "ALL PASS");

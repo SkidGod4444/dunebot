@@ -19,6 +19,7 @@
  * @param {(key: string, value: string) => Promise<void>} h.savePref saves, then tells the windows
  * @param {() => void} h.refreshTray
  * @param {() => Promise<any>} [h.readyToType] Wayland: opens the typing session (the desktop may ask)
+ * @param {() => number | null} [h.frontApp] the process id of the app in front (-1 or null: unknown)
  * @param {{ ipcMain: Electron.IpcMain, from: (sender: Electron.WebContents) => boolean }} [h.test]
  *   hidden-window checks only: a page may hand over words as if just said (no microphone)
  */
@@ -35,6 +36,7 @@ export function createDictation(h) {
   let apple = false; // ⌃ twice picked and Apple's own Dictation on: its shortcut may be Control twice too
   let pressKey = null; // Wayland: the shortcut pressed to start and again to type
   let lastPress = 0;
+  const fronts = new Map(); // recording number → the app in front when it began (the words go there)
 
   /** `after`: ms to wait before the recording ends (a pressed shortcut's keys being let go). */
   function onKeys(kind, { after = 0 } = {}) {
@@ -49,8 +51,13 @@ export function createDictation(h) {
         h.emit({ event: "voice.state", state: "error", message: e.message });
         throw e;
       });
+      const front = h.frontApp?.() ?? null;
       started.then(
         (r) => {
+          if (r?.recording != null) {
+            fronts.set(r.recording, front);
+            if (fronts.size > 8) fronts.delete(fronts.keys().next().value);
+          }
           if (hold?.started === started) hold.recording = r?.recording; // the core's number for it
         },
         () => {
@@ -180,5 +187,14 @@ export function createDictation(h) {
       h.call("dictation.feed", { text: String(text).slice(0, 500) }).catch((err) => h.log(`dictation feed: ${err.message}`));
     });
 
-  return { onEvent, hint, menu, press, stop, setPressKey };
+  /** Before a dictation's words are typed (main.mjs inputForCore, `recording` from the core): throws
+   * if another app is in front than the one it began in. Typing that isn't a dictation's, or a front
+   * app that can't be told, goes ahead. */
+  function checkFront(recording, now) {
+    const was = fronts.get(recording);
+    if (recording == null || was == null || was < 0 || now == null || now < 0 || was === now) return;
+    throw new Error("The app in front changed since the dictation began, so nothing was typed.");
+  }
+
+  return { onEvent, hint, menu, press, stop, setPressKey, checkFront };
 }
