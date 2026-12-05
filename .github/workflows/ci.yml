@@ -77,10 +77,11 @@ jobs:
           python3 -I scripts/core_messages_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           python3 -I scripts/core_shortcuts_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
           python3 -I scripts/core_browser_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+          python3 -I scripts/core_quit_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
       - name: Pages
         run: bunx tsc --noEmit -p . && bunx vite build
       - name: New versions and the Dock icon (stand-ins; no request, no windows)
-        run: node scripts/check_updates.mjs && node scripts/check_dock.mjs
+        run: node scripts/check_updates.mjs && node scripts/check_dock.mjs && node scripts/check_bar_window.mjs && node scripts/check_setup_needed.mjs && node scripts/check_core_process.mjs
       - name: The answer card follows the pointer (never on it, always on the screen, no flapping at an edge)
         run: node scripts/check_follow.mjs
       - name: Mouse and keyboard steps for each system (a stand-in addon)
@@ -152,6 +153,11 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1440x900x24" node scripts/check_selection_live.mjs
           else node scripts/check_selection_live.mjs; fi
           cargo test --manifest-path native/Cargo.toml --lib selection
+      # macOS: a shortcut's key on the French, German and US layouts' own data, and reminders' dates
+      # in Gregorian whatever calendar the Mac shows (made-up dates; nothing of the runner changes).
+      - name: Shortcut keys by layout, reminder dates (macOS)
+        if: runner.os == 'macOS'
+        run: cargo test --manifest-path native/Cargo.toml --lib -- layout calendar
       - name: Replies render safely (every partial state, the reply tags, attacks in the real windows) and are spoken as plain words
         run: |
           bun scripts/check_reply.tsx

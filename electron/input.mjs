@@ -115,17 +115,31 @@ export function createInput(h) {
     await glideTo(x1, y1, "drags", requestId);
     const from = nativePoint(x1, y1);
     if (!(await h.addon().pointerButton(from.x, from.y, true))) throw new Error("Dune Bot couldn't press the mouse button.");
-    // From here on the button is let go whatever happens: never left held down.
+    // From here on the button is let go whatever happens: never left held down. Dropped only at the
+    // end, once all is well; called off (stopped, the user took the mouse, a Dune Bot window came up
+    // there), it goes back to where it began and lets go there: the drag undone, never dropped
+    // wherever the pointer happens to be (another folder, the Trash, Dune Bot's own window).
+    const to = nativePoint(x2, y2);
+    let drop = false;
     try {
       await wait(between(120, 200));
-      const to = nativePoint(x2, y2);
       check(await h.addon().pointerGlide(to.x, to.y, true, () => h.cancelled(requestId)), "drag there");
+      // macOS's and Windows' glides don't hear a stop: it's looked at here, before the drop.
+      if (h.cancelled(requestId)) throw new Error(STOPPED);
       refuse(x2, y2, "drops onto");
       await wait(between(100, 180));
+      if (h.cancelled(requestId)) throw new Error(STOPPED);
+      drop = true;
     } finally {
-      const now = h.screen.getCursorScreenPoint();
-      const at = nativePoint(now.x, now.y);
-      await h.addon().pointerButton(at.x, at.y, false);
+      if (drop) await h.addon().pointerButton(to.x, to.y, false);
+      else {
+        try {
+          await h.addon().pointerGlide(from.x, from.y, true, () => false);
+        } catch {
+          // Let go below whatever the glide back said.
+        }
+        await h.addon().pointerButton(from.x, from.y, false);
+      }
     }
     return "drag";
   }
@@ -157,9 +171,16 @@ export function createInput(h) {
   };
   const X_MODS = { ctrl: 0xffe3, option: 0xffe9, shift: 0xffe1, win: 0xffeb };
 
-  /** The system's code for a key press_keys knows, or undefined. */
-  function keyCodeOf(key) {
-    if (mac) return MAC_KEYS[key];
+  /** The system's code for a key press_keys knows, or undefined. macOS: a character's key is looked
+   * up on the keyboard layout in use (`cmd`: with ⌘ held, as macOS reads shortcuts): a key code is
+   * a place, and the US place for A types Q on a French keyboard (⌘A was ⌘Q, quitting the app).
+   * Windows' virtual keys and X's key symbols already follow the layout. */
+  function keyCodeOf(key, cmd = false) {
+    if (mac) {
+      const f = [...key].length === 1 ? h.addon()?.keyCodeFor : null;
+      const found = typeof f === "function" ? f(key, cmd) : -1;
+      return Number.isInteger(found) && found >= 0 && found < 128 ? found : MAC_KEYS[key];
+    }
     const k = String(key);
     const fn = /^f([1-9]|1[0-2])$/.exec(k);
     if (platform === "win32") {
@@ -306,7 +327,7 @@ export function createInput(h) {
   }
 
   async function pressKeys({ key, mods, times, requestId }) {
-    const code = keyCodeOf(key);
+    const code = keyCodeOf(key, Array.isArray(mods) && mods.includes("cmd"));
     if (code === undefined) throw new Error(`Dune Bot doesn't know the key "${key}".`);
     const held = (Array.isArray(mods) ? mods : []).filter((m) => ["ctrl", "option", "shift", "cmd", "win"].includes(m));
     const n = Math.max(1, Math.min(20, Math.round(times) || 1));

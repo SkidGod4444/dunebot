@@ -365,7 +365,7 @@ pub struct Shot {
 impl Shot {
     /// The screen point for a point in the picture, or the sentence for the agent.
     pub fn point(&self, px: f64, py: f64) -> Result<(f64, f64), String> {
-        if !px.is_finite() || !py.is_finite() || !(0.0..=self.width).contains(&px) || !(0.0..=self.height).contains(&py) {
+        if !px.is_finite() || !py.is_finite() || !(0.0..self.width).contains(&px) || !(0.0..self.height).contains(&py) {
             return Err(format!(
                 "({px:.0}, {py:.0}) isn't in the picture, which is {:.0}×{:.0} pixels. Give a point inside it.",
                 self.width, self.height
@@ -1128,7 +1128,8 @@ mod tests {
         let (x, y) = shot.point(784.0, 500.0).unwrap();
         assert!((x - (1512.0 + 756.0)).abs() < 0.01 && (y - 500.0 * 1512.0 / 1568.0).abs() < 0.01, "{x},{y}");
         assert_eq!(shot.point(0.0, 0.0).unwrap(), (1512.0, 0.0));
-        for (px, py) in [(-1.0, 5.0), (5.0, 1020.0), (1569.0, 3.0), (f64::NAN, 1.0), (1.0, f64::INFINITY)] {
+        // The far edge (x = width) is past the last pixel: the next display's first point.
+        for (px, py) in [(-1.0, 5.0), (5.0, 1020.0), (1569.0, 3.0), (1568.0, 3.0), (5.0, 1019.0), (f64::NAN, 1.0), (1.0, f64::INFINITY)] {
             let e = shot.point(px, py).unwrap_err();
             assert!(e.contains("isn't in the picture") && e.contains("1568×1019"), "{px},{py}: {e}");
         }

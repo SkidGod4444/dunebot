@@ -129,8 +129,10 @@ fn area(shot: &Shot, a: &Aim) -> Result<Area, String> {
     let (pw, ph) = (shot.width * shot.scale, shot.height * shot.scale);
     let side = |v: Option<f64>, most: f64| v.map_or(RING, |v| (v * shot.scale).max(MIN_SIDE)).min(most);
     let (width, height) = (side(a.width, pw), side(a.height, ph));
-    let x = (cx - width / 2.0).clamp(shot.x, shot.x + pw - width);
-    let y = (cy - height / 2.0).clamp(shot.y, shot.y + ph - height);
+    // max then min, not clamp: rounding can put the far edge a hair before the near one (a display
+    // not at 0, a box as big as the picture), and clamp panics on that.
+    let x = (cx - width / 2.0).min(shot.x + pw - width).max(shot.x);
+    let y = (cy - height / 2.0).min(shot.y + ph - height).max(shot.y);
     Ok(Area { x, y, width, height, round: a.width.is_none() && a.height.is_none() })
 }
 
@@ -255,6 +257,15 @@ mod tests {
         // The middle must be in the picture, as for a click.
         let e = area(&s, &aim(&json!({ "x": 1569, "y": 5, "label": "Off" })).unwrap()).unwrap_err();
         assert!(e.contains("isn't in the picture"), "{e}");
+    }
+
+    #[test]
+    fn the_whole_picture_on_a_display_below_the_main_one() {
+        // A 14" MacBook (1512×982 pt) placed below a 1440-tall main display: its top is at 1440, and
+        // the picture's height × scale comes out a hair under 982. Pointing at all of it panicked.
+        let s = Shot { x: 0.0, y: 1440.0, width: 1568.0, height: 1018.0, scale: 1512.0 / 1568.0, at: Instant::now() };
+        let a = area(&s, &aim(&json!({ "x": 784, "y": 509, "width": 1568, "height": 1018, "label": "All" })).unwrap()).unwrap();
+        assert!((a.y - 1440.0).abs() < 0.01 && (a.height - 1018.0 * s.scale).abs() < 0.01, "{a:?}");
     }
 
     #[test]

@@ -44,6 +44,8 @@ fn min_read_time() -> Duration {
 
 /// `setup.done`: the first-run setup (permissions, speech model) was finished.
 /// `setup.folders`: what macOS answered for Desktop/Documents/Downloads ("Desktop:granted,…").
+/// `setup.asked`: what macOS has answered for the mic and notifications ("mic:granted,…"): setup opens
+/// again only if it forgets one of those (electron/setup-needed.mjs).
 /// `bar.place`: where the bar opens when you ask for it ("bottom", "top", "pointer").
 /// `voice.speak`: "0" stops answers from being read aloud (the answer card's speaker button).
 /// `voice.engine`: "local" listens and reads aloud on this computer even when a Sarvam key is saved.
@@ -53,13 +55,14 @@ fn min_read_time() -> Duration {
 /// `dictation.key`: the key dictation listens for (dictation::CHOICES; unset is Right ⌥ / Right Ctrl).
 /// `updates.check`: "off" stops the app asking GitHub once a day for a newer version (unset is on).
 /// `updates.latest`: the newer version GitHub last named ("0.2.0"), "" when there's none.
-pub const PREFS: [&str; 15] = [
+pub const PREFS: [&str; 16] = [
     "agent",
     "agent.anthropicModel",
     "agent.openaiModel",
     "bar.thread",
     "setup.done",
     "setup.folders",
+    "setup.asked",
     "bar.place",
     "voice.speak",
     "voice.engine",
