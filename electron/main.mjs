@@ -2649,7 +2649,7 @@ async function runSelfcheck() {
   r.codemax = codemaxBinary() ?? "not bundled (agents are looked for on PATH)";
   r.addon = (isMac ? addon : inputAddon) ? "loaded" : "not loaded";
   // The core's click needs the addon's (an addon from before them would fail only on first use).
-  const inputFns = ["postEventAccess", "pointerGlide", "pointerPress", "pointerButton", "scrollAt", "keyText", "keyCode", "frontmostPid"];
+  const inputFns = ["postEventAccess", "pointerGlide", "pointerPress", "pointerButton", "scrollAt", "keyText", "keyCode", "keyCodeFor", "frontmostPid"];
   r.clicks = inputFns.every((f) => typeof inputAddon?.[f] === "function") ? "found" : `missing ${inputFns.filter((f) => typeof inputAddon?.[f] !== "function").join(", ")}`;
   r.glass = isMac ? (liquidGlass ? "loaded" : "not loaded") : "not used here";
   // Linux: the Wayland helper is there and starts (its libraries found); with stdin closed it ends.

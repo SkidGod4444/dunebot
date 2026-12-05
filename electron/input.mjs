@@ -171,9 +171,16 @@ export function createInput(h) {
   };
   const X_MODS = { ctrl: 0xffe3, option: 0xffe9, shift: 0xffe1, win: 0xffeb };
 
-  /** The system's code for a key press_keys knows, or undefined. */
-  function keyCodeOf(key) {
-    if (mac) return MAC_KEYS[key];
+  /** The system's code for a key press_keys knows, or undefined. macOS: a character's key is looked
+   * up on the keyboard layout in use (`cmd`: with ⌘ held, as macOS reads shortcuts): a key code is
+   * a place, and the US place for A types Q on a French keyboard (⌘A was ⌘Q, quitting the app).
+   * Windows' virtual keys and X's key symbols already follow the layout. */
+  function keyCodeOf(key, cmd = false) {
+    if (mac) {
+      const f = [...key].length === 1 ? h.addon()?.keyCodeFor : null;
+      const found = typeof f === "function" ? f(key, cmd) : -1;
+      return Number.isInteger(found) && found >= 0 && found < 128 ? found : MAC_KEYS[key];
+    }
     const k = String(key);
     const fn = /^f([1-9]|1[0-2])$/.exec(k);
     if (platform === "win32") {
@@ -320,7 +327,7 @@ export function createInput(h) {
   }
 
   async function pressKeys({ key, mods, times, requestId }) {
-    const code = keyCodeOf(key);
+    const code = keyCodeOf(key, Array.isArray(mods) && mods.includes("cmd"));
     if (code === undefined) throw new Error(`Dune Bot doesn't know the key "${key}".`);
     const held = (Array.isArray(mods) ? mods : []).filter((m) => ["ctrl", "option", "shift", "cmd", "win"].includes(m));
     const n = Math.max(1, Math.min(20, Math.round(times) || 1));

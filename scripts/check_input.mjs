@@ -9,7 +9,7 @@ const ok = (cond, what) => {
   if (!cond) failed++;
 };
 
-function rig(platform, { cursor = { x: 0, y: 0 }, cancelled = () => false, admin = () => 0, adminFront = () => 0, glide = () => 0, refuseOwn = () => {} } = {}) {
+function rig(platform, { cursor = { x: 0, y: 0 }, cancelled = () => false, admin = () => 0, adminFront = () => 0, glide = () => 0, refuseOwn = () => {}, keyCodeFor } = {}) {
   const calls = [];
   const addon = {
     postEventAccess: () => true,
@@ -22,6 +22,7 @@ function rig(platform, { cursor = { x: 0, y: 0 }, cancelled = () => false, admin
     keyCode: (code, flags, down) => (calls.push(["key", code, flags, down]), true),
     adminAt: (x, y) => admin(x, y),
     adminFront: () => adminFront(),
+    ...(keyCodeFor ? { keyCodeFor } : {}),
   };
   const screen = {
     getCursorScreenPoint: () => cursor,
@@ -174,6 +175,21 @@ for (const [platform, enter] of [["darwin", "24"], ["win32", "d"], ["linux", "ff
     msg = e.message;
   }
   ok(/moved the mouse/.test(msg) && r.calls.filter((c) => c[2]).length === 1, `typing stops when the user moves the mouse (${msg})`);
+}
+
+// macOS: a shortcut's letter is found on the keyboard layout in use (the addon's keyCodeFor). On a
+// French (AZERTY) Mac the US place for A (code 0) types Q: "⌘A" sent there was ⌘Q, quitting the app.
+{
+  const AZERTY = { a: 12, q: 0, z: 13, w: 6 };
+  const fr = rig("darwin", { keyCodeFor: (ch) => AZERTY[ch] ?? -1 });
+  await fr.input.pressKeys({ key: "a", mods: ["cmd"], times: 1 });
+  await fr.input.pressKeys({ key: "z", mods: ["cmd"], times: 1 });
+  ok(keys(fr.calls) === "↓c/100000 ↑c/100000 ↓d/100000 ↑d/100000", `darwin AZERTY: ⌘A and ⌘Z on the keys that type them (${keys(fr.calls)})`);
+  // A key the layout has no place for, and the named keys, keep their places.
+  const none = rig("darwin", { keyCodeFor: () => -1 });
+  await none.input.pressKeys({ key: "t", mods: ["cmd"], times: 1 });
+  await none.input.pressKeys({ key: "enter", mods: [], times: 1 });
+  ok(keys(none.calls) === "↓11/100000 ↑11/100000 ↓24 ↑24", `darwin: no place found: the US place; Enter as always (${keys(none.calls)})`);
 }
 
 // A drag called off with the button down never drops where the pointer happens to be: it goes back
