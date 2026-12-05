@@ -150,6 +150,11 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1440x900x24" node scripts/check_selection_live.mjs
           else node scripts/check_selection_live.mjs; fi
           cargo test --manifest-path native/Cargo.toml --lib selection
+      # macOS: a shortcut's key on the French, German and US layouts' own data, and reminders' dates
+      # in Gregorian whatever calendar the Mac shows (made-up dates; nothing of the runner changes).
+      - name: Shortcut keys by layout, reminder dates (macOS)
+        if: runner.os == 'macOS'
+        run: cargo test --manifest-path native/Cargo.toml --lib -- layout calendar
       - name: Replies render safely (every partial state, the reply tags, attacks in the real windows) and are spoken as plain words
         run: |
           bun scripts/check_reply.tsx
