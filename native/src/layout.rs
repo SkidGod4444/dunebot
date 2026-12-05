@@ -7,8 +7,14 @@
 //! number row gives digits with ⌘).
 
 use std::ffi::c_void;
+use std::sync::Mutex;
 
 type CFTypeRef = *const c_void;
+
+/// The Text Input Sources calls aren't safe from two threads at once: two at the same moment abort
+/// the process (seen in the tests, which run side by side). The app asks from one thread, but every
+/// use holds this.
+static TIS: Mutex<()> = Mutex::new(());
 
 #[link(name = "Carbon", kind = "framework")]
 unsafe extern "C" {
@@ -93,6 +99,7 @@ fn layout_of(source: CFTypeRef) -> Option<*const c_void> {
 /// The key code that types `ch` (one character) in a shortcut on this Mac's layout now, or None
 /// (the caller keeps the US place).
 pub fn code_for(ch: char, cmd: bool) -> Option<u16> {
+    let _one = TIS.lock().unwrap_or_else(|e| e.into_inner());
     let source = unsafe { TISCopyCurrentASCIICapableKeyboardLayoutInputSource() };
     let code = layout_of(source).and_then(|l| code_in(l, ch, cmd));
     if !source.is_null() {
@@ -106,6 +113,7 @@ pub fn code_for(ch: char, cmd: bool) -> Option<u16> {
 #[cfg(test)]
 fn with_layout<T>(id: &str, f: impl FnOnce(*const c_void) -> T) -> Option<T> {
     use core_foundation_shim::*;
+    let _one = TIS.lock().unwrap_or_else(|e| e.into_inner());
     let key = unsafe { kTISPropertyInputSourceID };
     let value = cfstr(id);
     let filter = dict(key, value);
