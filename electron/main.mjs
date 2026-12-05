@@ -28,6 +28,7 @@ import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
 import { forCore as clipboardForCoreAnswer, waylandKind } from "./clipboard.mjs";
 import { barWindowOptions, keepOpen, reopen } from "./bar-window.mjs";
+import { watchCore } from "./core-process.mjs";
 import { answersNow, needsSetup as needsSetupFor } from "./setup-needed.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
 import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
@@ -227,12 +228,23 @@ function startCore() {
       onCoreEvent(m);
     }
   });
-  core.on("exit", (code) => {
-    for (const p of pending.values()) p.reject(new Error("the core stopped"));
-    pending.clear();
-    core = null;
-    broadcast({ event: "core.exit", code });
-  });
+  watchCore(
+    core,
+    (code) => {
+      for (const p of pending.values()) p.reject(new Error("the core stopped"));
+      pending.clear();
+      core = null;
+      broadcast({ event: "core.exit", code });
+      if (quitting) return;
+      // Not asked to: it crashed, or couldn't start. The keys it watched and the chats it ran are
+      // gone with it; the menu bar says so and offers a restart.
+      log(`the core stopped (${code}); Dune Bot needs a restart`);
+      coreGone = true;
+      busy.clear();
+      refreshTray();
+    },
+    log,
+  );
 }
 
 function call(method, params = {}) {
@@ -491,7 +503,8 @@ const barPad = () => (barMaterial === "none" ? 12 : 0); // the page's padding ar
 let bar = null;
 let barOpenedByUser = false; // vs. popped up by itself (approval, voice)
 let barCameFrom = null; // the app the user was in when they opened the bar to type (macOS)
-let quitting = false; // the bar closes only then (keepOpen)
+let quitting = false; // the bar closes only then (keepOpen), and the core is meant to stop
+let coreGone = false; // the core stopped without being asked: the menu bar offers a restart
 let barForVoice = false;
 let barShownAt = 0;
 // Where the bar opens when you ask for it (tap ⌥⌘, hold to talk, the menu). Set in the menu bar.
@@ -2113,6 +2126,12 @@ function refreshTray() {
     }));
   tray.setContextMenu(
     Menu.buildFromTemplate([
+      ...(coreGone
+        ? [
+            { label: "Dune Bot stopped working: restart it", click: () => (app.relaunch(), app.exit(0)) },
+            { type: "separator" },
+          ]
+        : []),
       isMac
         ? { label: chord ? `Ask Dune Bot        tap ${keysLabel()}` : "Ask Dune Bot", click: () => showBar({ focus: true }) }
         : hotkey
