@@ -199,7 +199,7 @@ macOS, the permissions you gave can be removed in System Settings › Privacy & 
 | An agent shows "Not installed" | Install that agent's command-line tool and sign in to it once, then restart Dune Bot. |
 | No reminder banners | Turn notifications on for Dunebot in System Settings › Notifications. Reminders are still kept. |
 | Linux: no tray icon on GNOME | Install the AppIndicator extension. On Wayland, the bar opens where the desktop puts it. |
-| Something else | Look in `main.log` ([where](#where-it-lives)), then [open an issue](https://github.com/SkidGod4444/dunebot/issues). The log never holds what you said or read, but check it before attaching it. |
+| Something else | Look in `main.log` ([where](#where-it-lives)), then [open an issue](https://github.com/SkidGod4444/dunebot/issues). Dune Bot keeps what you said or read out of it, but an agent's own messages land there too: read it before attaching it. |
 
 ## Develop
 
