@@ -2087,7 +2087,7 @@ ipcMain.handle("setup:finish", async (e, done) => {
     await savePref("setup.done", "1");
     await keepAnswers();
   }
-  setupWin.close();
+  setupWin?.close(); // ⌘W may have closed it while the answers were saved
   if (done) showBar({ focus: true });
 });
 

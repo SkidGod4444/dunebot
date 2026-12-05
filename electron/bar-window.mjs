@@ -23,8 +23,10 @@ export function barWindowOptions({ mac = false, shadow = false } = {}) {
 /** Closing the bar hides it (⌘W from the app menu's Close, Alt+F4): it's made once and reused, and
  * once destroyed ⌥⌘ had nothing to show. Only quitting closes it. */
 export function keepOpen(win, quitting) {
+  let ending = false; // Windows: logging off or shutting down, when no before-quit comes
+  win.on("session-end", () => (ending = true));
   win.on("close", (e) => {
-    if (quitting()) return;
+    if (ending || quitting()) return;
     e.preventDefault();
     win.hide();
   });

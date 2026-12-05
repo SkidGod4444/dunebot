@@ -34,6 +34,16 @@ const close = (w) => {
   ok(!q.prevented && w.hidden === 1, "quitting closes it");
 }
 
+// Windows: logging off or shutting down says "session-end", and no before-quit comes, so quitting
+// stays false. A kept-open bar must not stand in the way.
+{
+  const w = fakeWin();
+  keepOpen(w, () => false);
+  w.emit("session-end");
+  const e = close(w);
+  ok(!e.prevented && w.hidden === 0, `logging off (Windows) closes it (prevented ${e.prevented})`);
+}
+
 // Opened again from Finder, Spotlight or the Dock (macOS says "activate", never "second-instance"):
 // the chats window or setup comes to the front if one is open; otherwise the bar opens, as a second
 // launch does on Windows and Linux. It used to do nothing.
