@@ -12,11 +12,12 @@ const check = (name, got, want) => {
   if (!ok) failed++;
 };
 
-function rig({ wayland = false } = {}) {
+function rig({ wayland = false, platform = "darwin" } = {}) {
   const handlers = new Map();
   const ipcMain = { on: (ch, fn) => handlers.set(ch, fn) };
   const wa = { x: 0, y: 25, width: 1440, height: 875 };
-  const screen = { getPrimaryDisplay: () => ({ workArea: wa }), on() {} };
+  const pointer = { x: 0, y: 0 };
+  const screen = { getPrimaryDisplay: () => ({ workArea: wa }), getCursorScreenPoint: () => pointer, on() {} };
   const made = [];
   class BrowserWindow {
     constructor(o) {
@@ -32,6 +33,7 @@ function rig({ wayland = false } = {}) {
     showInactive() { this.visible = true; }
     hide() { this.visible = false; }
     setBounds(b) { this.bounds = b; }
+    getBounds() { return this.bounds; }
     setAlwaysOnTop() {}
     setVisibleOnAllWorkspaces() {}
     loadURL(u) { this.url = u; }
@@ -40,13 +42,13 @@ function rig({ wayland = false } = {}) {
   const opened = [];
   const crew = createCrew({
     BrowserWindow, screen, ipcMain, pageUrl: (h) => `page#${h}`, webPreferences: {}, harden() {},
-    passClicks: (w, pass) => passes.push(pass), platform: "darwin", wayland, snapshot: false, log() {},
-    open: (id) => opened.push(id), hideMs: 1,
+    passClicks: (w, pass) => passes.push(pass), platform, wayland, snapshot: false, log() {},
+    open: (id) => opened.push(id), hideMs: 1, pollMs: 60_000,
   });
   const win = () => made.at(-1);
   const fromPage = (ch, ...a) => handlers.get(ch)({ sender: win().webContents }, ...a);
   const fromElsewhere = (ch, ...a) => handlers.get(ch)({ sender: {} }, ...a);
-  return { crew, win, made, passes, opened, fromPage, fromElsewhere, wa };
+  return { crew, win, made, passes, opened, fromPage, fromElsewhere, wa, pointer };
 }
 
 {
@@ -92,6 +94,23 @@ function rig({ wayland = false } = {}) {
   r.crew.setEdge("right");
   check("Wayland: never made (a window can't place itself at the edge there)", r.made.length, 0);
   check("Wayland: a picture is taken as usual", await r.crew.whileHidden(async () => "picture"), "picture");
+}
+
+{
+  // Linux on X11: no pointer reaches a click-through window, so main looks where it is.
+  const r = rig({ platform: "linux" });
+  r.crew.setEdge("right");
+  r.fromPage("crew:size", 2, false, false);
+  const b = r.win().bounds;
+  Object.assign(r.pointer, { x: b.x + b.width - 8 - 24, y: b.y + 8 + 24 });
+  r.crew.lookForPointer();
+  check("X11: the pointer on a character, the window takes clicks", r.passes.at(-1), false);
+  r.fromPage("crew:mouse", false); // the page's word doesn't outlast the pointer there
+  check("X11: and keeps them while the pointer is there", r.passes.at(-1), false);
+  Object.assign(r.pointer, { x: b.x - 100 });
+  r.crew.lookForPointer();
+  check("X11: the pointer gone: click-through again", r.passes.at(-1), true);
+  r.crew.setEdge("off"); // stops looking (no timer left behind)
 }
 
 console.log(failed ? `${failed} FAILED` : "ALL PASS");

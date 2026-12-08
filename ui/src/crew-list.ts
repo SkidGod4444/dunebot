@@ -1,6 +1,6 @@
 import { isOwnAgent, morePressing, shownState, type AgentState, type Thread } from "./store";
 
-/** A character on the screen's edge: an agent's name and what it's doing, never what it said. */
+/** A character on the screen's edge: an agent's name and what it's doing, never its answers. */
 export type Member = { id: string; title: string; engine: string; state: AgentState; main: boolean };
 
 export const CREW_MAX = 5; // electron/crew-place.mjs MAX

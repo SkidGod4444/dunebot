@@ -1611,8 +1611,9 @@ const crew = createCrew({
   BrowserWindow, screen, ipcMain, pageUrl, webPreferences, harden, passClicks, platform: process.platform, wayland, snapshot: !!snapshot, log,
   open: (id) => openMain(id ? `thread:${id}` : "chat"),
 });
-/** Settings › Look's choice, once the first-run setup is done (setup comes first on a first launch). */
-const applyCrew = () => crew.setEdge(prefs["setup.done"] === "1" ? (prefs.crew ?? "right") : "off");
+/** Settings › Look's choice, once the first-run setup is done (setup comes first on a first launch).
+ * Never in a test run: a scene that draws it asks for it (crew.window()). */
+const applyCrew = () => !snapshot && !selfcheck && crew.setEdge(prefs["setup.done"] === "1" ? (prefs.crew ?? "right") : "off");
 
 /** Which of Dune Bot's own windows a click at this point would reach, if one would. A window of
  * Dune Bot's behind another app's doesn't count; the card while it follows the pointer, or while
@@ -2127,6 +2128,7 @@ ipcMain.handle("setup:finish", async (e, done) => {
   if (!fromSetup(e)) throw new Error("refused");
   if (done) {
     await savePref("setup.done", "1");
+    applyCrew(); // your agents on the screen's edge, from now on
     await keepAnswers();
   }
   setupWin?.close(); // ⌘W may have closed it while the answers were saved

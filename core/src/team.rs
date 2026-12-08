@@ -253,7 +253,7 @@ pub fn save(app: &App, p: &Value) -> anyhow::Result<Bot> {
 
 /// Removes a bot. Its chats stay (they can't take new messages); the bar's pick, if it was this bot,
 /// goes back to the engine it ran on.
-pub fn delete(app: &App, id: &str) -> anyhow::Result<()> {
+pub fn delete(app: &App, id: &str) -> anyhow::Result<Bot> {
     let bot = get(app, id).ok_or_else(|| anyhow!("That bot no longer exists."))?;
     app.db(|d| d.bot_delete(id))?;
     if app.db(|d| d.get_setting("pref.agent")).ok().flatten().as_deref() == Some(id) {
@@ -261,7 +261,7 @@ pub fn delete(app: &App, id: &str) -> anyhow::Result<()> {
     }
     let _ = app.db(|d| d.ledger_add(None, "bot", &bot.name, "deleted", ""));
     changed(app);
-    Ok(())
+    Ok(bot)
 }
 
 /// The engine a chat's agent runs on: a bot's engine, or the agent itself. The error is for the user.
@@ -744,11 +744,15 @@ mod tests {
         assert_eq!(listed["bots"][0]["role"], "Tightens drafts");
         assert!(r.call("bots.save", json!({ "id": "bot-nope", "name": "X", "role": "x", "engine": "echo" })).await.unwrap_err().contains("no longer exists"));
 
-        // Picked in the bar, then deleted: the bar goes back to the engine it ran on.
+        // Picked in the bar, then deleted: the bar goes back to the engine it ran on, and so does the
+        // main agent that ran as it (else ⌥⌘ would only hear "this chat's bot was deleted").
+        let main = r.call("threads.main", json!({})).await.unwrap()["id"].as_str().unwrap().to_string();
         r.call("prefs.set", json!({ "key": "agent", "value": id })).await.unwrap();
+        assert_eq!(r.app.db(|d| d.get_thread(&main)).unwrap().agent, id);
         r.call("bots.delete", json!({ "id": id })).await.unwrap();
         assert_eq!(r.call("bots.list", json!({})).await.unwrap(), json!({ "bots": [] }));
         assert_eq!(r.app.db(|d| d.get_setting("pref.agent")).unwrap().as_deref(), Some("echo"));
+        assert_eq!(r.app.db(|d| d.get_thread(&main)).unwrap().agent, "echo");
         assert!(r.call("bots.delete", json!({ "id": id })).await.is_err());
         let ledger = r.app.db(|d| d.ledger_list(50)).unwrap();
         assert!(["added", "changed", "deleted"].iter().all(|d| ledger.iter().any(|l| l.action == "bot" && l.decision == *d)));

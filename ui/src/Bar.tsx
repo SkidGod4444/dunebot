@@ -107,7 +107,8 @@ export function Bar() {
     // of that agent's) or it was deleted.
     const freshen = () => {
       const s = get();
-      if (!s.activeId || s.activeId !== s.prefs["bar.thread"] || !s.threads.some((t) => t.id === s.activeId)) openMain().catch(() => {});
+      // (By the agent marked main: ★ in Agents may have made another one main since.)
+      if (!s.threads.some((t) => t.id === s.activeId && t.main)) openMain().catch(() => {});
     };
     const offFocus = window.dunebot.bar.onFocus((opts) => {
       if (opts?.fresh !== false) freshen();

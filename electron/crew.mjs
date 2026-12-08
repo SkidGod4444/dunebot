@@ -9,7 +9,7 @@
 // - Off on Wayland (a window can't place itself at the screen's edge there), in test runs unless
 //   the test draws it, and when Settings › Look says so (pref "crew": "right", "left" or "off").
 
-import { placeCrew } from "./crew-place.mjs";
+import { placeCrew, slotAt } from "./crew-place.mjs";
 
 /**
  * @param {object} o
@@ -26,8 +26,9 @@ import { placeCrew } from "./crew-place.mjs";
  * @param {(...a: any[]) => void} o.log
  * @param {(id: string | null) => void} o.open opens an agent in Agents (null: the list)
  * @param {number} [o.hideMs] after hiding for a picture, a moment for the screen to lose it
+ * @param {number} [o.pollMs] Linux (X11): how often the pointer is looked for over a character
  */
-export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPreferences, harden, passClicks, platform, wayland, snapshot, log, open, hideMs = 90 }) {
+export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPreferences, harden, passClicks, platform, wayland, snapshot, log, open, hideMs = 90, pollMs = 120 }) {
   let win = null;
   let edge = "off";
   let count = 0;
@@ -36,6 +37,11 @@ export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPrefere
   let wantsMouse = false; // the pointer is on a character (the page says so)
   let busy = 0; // Dune Bot is using the mouse for an agent
   let holds = 0; // pictures being taken
+  let overSlot = false; // Linux (X11): the pointer is on a character (main looked)
+  let poll = null;
+  // A click-through window hears no pointer on Linux (Electron forwards it on macOS and Windows only):
+  // there, main looks where the pointer is and lets the window take clicks over a character.
+  const looksForPointer = platform === "linux" && !wayland;
   const mine = (e) => !!win && !win.isDestroyed() && e.sender === win.webContents;
 
   let watching = false;
@@ -91,11 +97,29 @@ export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPrefere
     const show = edge !== "off" && count > 0 && !holds;
     if (show && !win.isVisible()) win.showInactive();
     if (!show && win.isVisible()) win.hide();
+    if (looksForPointer && show && !poll) poll = setInterval(lookForPointer, pollMs);
+    if (poll && !show) {
+      clearInterval(poll);
+      poll = null;
+      overSlot = false;
+      applyMouse();
+    }
+  }
+
+  /** Linux (X11): whether the pointer is on a character now; the window takes clicks while it is. */
+  function lookForPointer() {
+    if (!win || win.isDestroyed() || !win.isVisible()) return;
+    const on = slotAt(win.getBounds(), screen.getCursorScreenPoint(), count, more, edge === "left" ? "left" : "right") !== null;
+    if (on === overSlot) return;
+    overSlot = on;
+    applyMouse();
   }
 
   function applyMouse() {
     if (!win || win.isDestroyed()) return;
-    passClicks(win, !(wantsMouse && !busy), { forward: true }, { wayland });
+    // (Linux: only where main saw the pointer; the page's own word could outlast the pointer there.)
+    const taking = looksForPointer ? overSlot : wantsMouse;
+    passClicks(win, !(taking && !busy), { forward: true }, { wayland });
   }
 
   ipcMain.on("crew:size", (e, n, m, w) => {
@@ -122,10 +146,7 @@ export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPrefere
       if (next === edge && win) return;
       edge = next;
       log(`crew: ${edge === "off" ? "off" : `on the ${edge} edge`}`);
-      if (edge === "off") {
-        if (win && !win.isDestroyed()) win.hide();
-        return;
-      }
+      if (edge === "off") return sync(); // hidden, and no longer looking for the pointer
       ensure();
       win.webContents.send("crew:edge", edge);
       sync();
@@ -149,6 +170,8 @@ export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPrefere
         sync();
       }
     },
+    /** Linux (X11): one look for the pointer (it's done every `pollMs` while shown). */
+    lookForPointer,
     /** Whether `w` is the crew's window. */
     is: (w) => !!win && w === win,
     /** The window (made, hidden, if there's none yet): the snapshot suite draws it. */

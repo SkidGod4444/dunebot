@@ -484,12 +484,18 @@ impl App {
         Ok(self.view(t))
     }
 
+    /// The main agent, if there is one (`main_agent` makes one when there isn't).
+    pub fn main_thread(&self) -> Option<Thread> {
+        let id = self.db(|d| d.get_setting(MAIN_AGENT)).ok().flatten().filter(|s| !s.is_empty())?;
+        self.db(|d| d.get_thread(&id)).ok()
+    }
+
     /// The engine picked for the bar: the main agent, if there is one, runs on it from now on. With a
     /// conversation, that starts fresh (an engine can't take over another's session; refused while
     /// it works); without one, it just moves. An engine or bot that doesn't exist is refused.
     pub async fn main_follows(self: &Arc<Self>, engine: &str) -> anyhow::Result<()> {
-        let Some(id) = self.db(|d| d.get_setting(MAIN_AGENT))?.filter(|s| !s.is_empty()) else { return Ok(()) };
-        let Ok(t) = self.db(|d| d.get_thread(&id)) else { return Ok(()) };
+        let Some(t) = self.main_thread() else { return Ok(()) };
+        let id = t.id.clone();
         if t.agent == engine {
             return Ok(());
         }

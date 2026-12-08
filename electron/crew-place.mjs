@@ -32,3 +32,22 @@ export function placeCrew(wa, n, more, edge = "right", wide = false) {
   const y = Math.max(wa.y + EDGE, Math.min(mid - Math.round(height / 2), wa.y + wa.height - EDGE - height));
   return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
 }
+
+/**
+ * Which character (0, 1…), the "+N" ("more") or nothing (null) is under the pointer, from the
+ * window's bounds: for Linux on X11, where a click-through window hears no pointer (Electron's
+ * `forward` is macOS and Windows only), so main asks the pointer where it is instead.
+ * @param {{x:number,y:number,width:number,height:number}} b the window's bounds
+ * @param {{x:number,y:number}} p the pointer
+ */
+export function slotAt(b, p, n, more, edge = "right") {
+  const count = Math.max(0, Math.min(MAX, n));
+  const near = edge === "left" ? p.x - (b.x + PAD) : b.x + b.width - PAD - p.x; // from the characters' outer side
+  const y = p.y - (b.y + PAD);
+  if (y < 0) return null;
+  const i = Math.floor(y / (SIZE + GAP));
+  if (i < count && y - i * (SIZE + GAP) < SIZE && near >= 0 && near < SIZE) return i;
+  const below = y - (count * SIZE + (count - 1) * GAP + GAP);
+  if (more && below >= 0 && below < MORE && near >= 0 && near < SIZE) return "more";
+  return null;
+}

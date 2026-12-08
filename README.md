@@ -119,7 +119,7 @@ watching what you type.
   doing (needs your OK, working, done), what it asked your bots under it, **Settings** (look, keys,
   AI, voice, updates) and **Permissions** (actions, accounts, phone, bots, what's off limits).
 - Your agents as little characters on the screen's edge while they work, need you or have news
-  (Settings › Look; not under Wayland yet). Only names and states, never what they said.
+  (Settings › Look; not under Wayland yet). Only names and states, never their answers.
 - Light or dark: dark by default; Settings › Look, or menu bar › Theme.
 
 Every detail, including the keys' alternatives when another app uses ⌥⌘: [Using Dune Bot](docs/guide.md).

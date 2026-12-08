@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./crew.css";
 import { crewOf, hueOf, type Member } from "./crew-list";
 import { STATE_TEXT, useStore, type AgentState } from "./store";
@@ -7,7 +7,7 @@ import { STATE_TEXT, useStore, type AgentState } from "./store";
  * The crew: your agents as little characters on the screen's edge (electron/crew.mjs makes the window
  * and keeps it out of pictures of the screen). The main agent is always there; the others while
  * they work, wait for you, or have news. A character shows only its name (on hover) and what it's
- * doing, never what it said. Clicking one opens it in Agents.
+ * doing, never its answers (a name starts as the user's first words to it). Clicking one opens it in Agents.
  */
 type Edge = "left" | "right";
 type Bridge = {
@@ -41,14 +41,20 @@ export function Crew() {
   useEffect(() => {
     if (hover && !named) leave();
   }, [hover, named]);
+  useEffect(() => () => window.clearTimeout(going.current), []);
 
+  // The name goes a moment after the pointer: the window widening under a still pointer can send a
+  // leave and an enter at once, and narrowing at once would flicker between the two.
+  const going = useRef(0);
   function enter(id: string) {
+    window.clearTimeout(going.current);
     setHover(id);
     bridge?.mouse(true);
   }
   function leave() {
-    setHover(null);
     bridge?.mouse(false);
+    window.clearTimeout(going.current);
+    going.current = window.setTimeout(() => setHover(null), 150);
   }
 
   return (

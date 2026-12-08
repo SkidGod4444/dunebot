@@ -2,7 +2,7 @@
 // `bun scripts/check_crew.ts`
 (globalThis as any).window = { dunebot: { platform: "darwin", onEvent() {}, call: async () => ({}) } };
 const { crewOf, hueOf } = await import("../ui/src/crew-list");
-const { placeCrew, SIZE, PAD, GAP, MORE, MAX, WIDE } = await import("../electron/crew-place.mjs");
+const { placeCrew, slotAt, SIZE, PAD, GAP, MORE, MAX, WIDE } = await import("../electron/crew-place.mjs");
 
 let failed = 0;
 const check = (name: string, got: unknown, want: unknown) => {
@@ -68,6 +68,19 @@ const short = { x: 1440, y: 0, width: 800, height: 200 }; // a short second scre
 const s = placeCrew(short, 5, true, "right");
 check("a short screen: from its top", s.y >= short.y && s.y + s.height <= short.y + short.height + 1 || s.y === short.y + 4, true);
 check("a screen to the right: on its edge", s.x + s.width, short.x + short.width - 4);
+
+// Linux (X11): which character the pointer is on, from the window's bounds (no events reach it there).
+const b3 = placeCrew(wa, 3, true, "right");
+const mid = (i: number) => ({ x: b3.x + b3.width - PAD - SIZE / 2, y: b3.y + PAD + i * (SIZE + GAP) + SIZE / 2 });
+check("on each character", [0, 1, 2].map((i) => slotAt(b3, mid(i), 3, true, "right")), [0, 1, 2]);
+check("between two: none", slotAt(b3, { x: mid(0).x, y: b3.y + PAD + SIZE + GAP / 2 }, 3, true, "right"), null);
+check("on the +N", slotAt(b3, { x: mid(0).x, y: b3.y + PAD + 3 * SIZE + 2 * GAP + GAP + MORE / 2 }, 3, true, "right"), "more");
+check("beside the column (where the name shows): none", slotAt(placeCrew(wa, 3, true, "right", true), { x: b3.x - 40, y: mid(1).y }, 3, true, "right"), null);
+const wideB = placeCrew(wa, 3, true, "right", true);
+check("widened: the same characters at the same places", [0, 1, 2].map((i) => slotAt(wideB, mid(i), 3, true, "right")), [0, 1, 2]);
+const l3 = placeCrew(wa, 2, false, "left");
+check("left edge", slotAt(l3, { x: l3.x + PAD + SIZE / 2, y: l3.y + PAD + SIZE / 2 }, 2, false, "left"), 0);
+check("above the column: none", slotAt(b3, { x: mid(0).x, y: b3.y + 2 }, 3, true, "right"), null);
 
 console.log(failed ? `${failed} FAILED` : "ALL PASS");
 process.exit(failed ? 1 : 0);
