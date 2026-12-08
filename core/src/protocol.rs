@@ -91,7 +91,8 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
             "platform": std::env::consts::OS,
             "dataDir": app.data_dir,
         }),
-        "threads.list" => json!(app.db(|d| d.list_threads())?),
+        // Every chat as an agent: its state, and what it's filed under (app.rs `views`).
+        "threads.list" => json!(app.views()?),
         "threads.create" => {
             let agent = p.get("agent").and_then(Value::as_str).unwrap_or("claude");
             let title = p.get("title").and_then(Value::as_str).unwrap_or("New chat");
@@ -99,7 +100,7 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
         }
         "threads.get" => {
             let id = s(p, "id")?;
-            let thread = app.db(|d| d.get_thread(id))?;
+            let thread = app.view(app.db(|d| d.get_thread(id))?);
             let messages = app.db(|d| d.messages(id))?;
             json!({ "thread": thread, "messages": messages })
         }
@@ -122,6 +123,34 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
             json!(app.db(|d| d.changes_open(id))?)
         }
         "threads.undo" => crate::undo::undo(app, s(p, "id")?).await?,
+        // The user looked at the agent: a finished or failed turn is no longer news.
+        // So have the chats filed under it (its bots' handoffs), which show in it.
+        "threads.seen" => {
+            let id = s(p, "id")?;
+            let now = crate::store::now_ms();
+            let under: Vec<String> = app.views()?.into_iter().filter(|t| t.parent.as_deref() == Some(id)).map(|t| t.id).collect();
+            for t in under.iter().map(String::as_str).chain([id]) {
+                app.db(|d| d.set_thread_seen(t, now))?;
+            }
+            app.thread_changed(id);
+            json!({ "ok": true })
+        }
+        "threads.rename" => {
+            let id = s(p, "id")?;
+            let name: String = s(p, "title")?.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(60).collect();
+            if name.is_empty() {
+                anyhow::bail!("an agent needs a name");
+            }
+            if app.db(|d| d.rename_thread(id, &name))? == 0 {
+                anyhow::bail!("no such agent");
+            }
+            crate::history::save(app, id);
+            app.thread_changed(id);
+            json!({ "ok": true })
+        }
+        "threads.fresh" => json!({ "message": app.start_fresh(s(p, "id")?).await? }),
+        // The agent ⌥⌘ talks to; `id` makes another one it.
+        "threads.main" => json!(app.main_agent(p.get("id").and_then(Value::as_str))?),
         "approvals.respond" => app.respond(s(p, "id")?, s(p, "decision")?)?,
         // The app only (never a window): the picture asked for by a `screen.capture` event.
         "screen.result" => app.capture_result(p)?,

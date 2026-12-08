@@ -22,7 +22,7 @@ use tokio::{
     sync::{mpsc, oneshot},
 };
 
-use crate::{app::App, mcp, store::Thread};
+use crate::{app::App, mcp, store::{now_ms, Thread}};
 
 pub const ECHO: &str = "echo";
 
@@ -497,7 +497,7 @@ pub async fn send(app: Arc<App>, thread_id: &str, text: &str, spoken: bool, orig
     // A Hindi or Hinglish question: its answer is read aloud in Hinglish (speak_stream.rs).
     app.sarvam.set_question(text);
     let msg = app.add_message(&thread.id, "user", text, json!({}))?;
-    let title = (thread.title == "New chat").then(|| {
+    let title = (thread.title == "New chat" || thread.title == "New agent").then(|| {
         let t: String = text.lines().next().unwrap_or(text).chars().take(48).collect();
         t
     });
@@ -544,7 +544,15 @@ pub async fn send(app: Arc<App>, thread_id: &str, text: &str, spoken: bool, orig
         crate::history::save(&app2, &thread.id);
         app2.busy.lock().unwrap_or_else(|e| e.into_inner()).remove(&thread.id);
         app2.last_used.lock().unwrap_or_else(|e| e.into_inner()).insert(thread.id.clone(), std::time::Instant::now());
+        // The agent's state: how it ended, shown until the user looks (stopped by them: nothing to show).
+        let last = match status {
+            "done" => "done",
+            "cancelled" => "stopped",
+            _ => "failed",
+        };
+        let _ = app2.db(|d| d.set_thread_result(&thread.id, last, now_ms()));
         app2.out.event("turn.ended", json!({ "threadId": thread.id, "status": status, "error": error }));
+        app2.thread_changed(&thread.id);
     });
     Ok(json!({ "message": msg }))
 }

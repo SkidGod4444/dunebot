@@ -406,11 +406,11 @@ impl App {
             cwd: cwd.to_string_lossy().into_owned(),
             created_at: now,
             updated_at: now,
-            preview: String::new(),
+            ..Default::default()
         };
         self.db(|d| d.create_thread(&t))?;
-        self.out.event("thread.updated", json!({ "thread": t }));
-        Ok(t)
+        self.thread_changed(&t.id);
+        Ok(self.view(t))
     }
 
     pub async fn delete_thread(self: &Arc<Self>, id: &str) -> anyhow::Result<()> {
@@ -425,10 +425,97 @@ impl App {
         Ok(())
     }
 
-    pub fn thread_changed(&self, id: &str) {
-        if let Ok(t) = self.db(|d| d.get_thread(id)) {
-            self.out.event("thread.updated", json!({ "thread": t }));
+    /// "Start fresh": the agent keeps its name, engine and what was said (shown above a line), but
+    /// its next message starts a new conversation with the engine: the saved session is dropped, and
+    /// what was allowed "for this chat" and the accounts it named go too.
+    pub async fn start_fresh(self: &Arc<Self>, id: &str) -> anyhow::Result<Message> {
+        self.db(|d| d.get_thread(id))?;
+        if self.busy.lock().unwrap().contains(id) {
+            bail!("this agent is still working: stop it first");
         }
+        crate::agent::close_session(self, id).await;
+        self.db(|d| d.set_setting(&format!("session.{id}"), ""))?;
+        self.tokens.lock().unwrap().remove(id);
+        self.grants.lock().unwrap().retain(|(t, _)| t != id);
+        crate::asked::forget(id);
+        let m = self.add_message(id, "note", "Started fresh", json!({ "kind": "fresh" }))?;
+        crate::history::save(self, id);
+        self.thread_changed(id);
+        Ok(m)
+    }
+
+    /// The agent ⌥⌘ talks to: the one set (`set`: an agent the user started, not one filed under
+    /// another), else the one kept, else a new one on the default engine.
+    pub fn main_agent(&self, set: Option<&str>) -> anyhow::Result<Thread> {
+        if let Some(id) = set {
+            let t = self.view(self.db(|d| d.get_thread(id))?);
+            if t.parent.is_some() || t.schedule.is_some() {
+                bail!("a chat Dune Bot started on its own can't be the main agent");
+            }
+            self.db(|d| d.set_setting(MAIN_AGENT, id))?;
+            return Ok(t);
+        }
+        let kept = self.db(|d| d.get_setting(MAIN_AGENT))?.filter(|s| !s.is_empty());
+        if let Some(t) = kept.and_then(|id| self.db(|d| d.get_thread(&id)).ok()) {
+            return Ok(self.view(t));
+        }
+        let engine = self.db(|d| d.get_setting("pref.agent"))?.filter(|s| !s.is_empty()).unwrap_or_else(|| "claude".into());
+        let t = self.create_thread(&engine, "Main", None)?;
+        self.db(|d| d.set_setting(MAIN_AGENT, &t.id))?;
+        Ok(t)
+    }
+
+    /// Says a chat changed, as the user sees it (its state included), and so does the agent it's
+    /// filed under, whose `overall` state may have changed with it.
+    pub fn thread_changed(&self, id: &str) {
+        let Ok(all) = self.views() else { return };
+        let Some(t) = all.iter().find(|t| t.id == id) else { return };
+        self.out.event("thread.updated", json!({ "thread": t }));
+        if let Some(up) = t.parent.as_deref().and_then(|p| all.iter().find(|t| t.id == p)) {
+            self.out.event("thread.updated", json!({ "thread": up }));
+        }
+    }
+
+    /// One chat as the user sees it (`views` has the reasoning).
+    pub fn view(&self, t: Thread) -> Thread {
+        let id = t.id.clone();
+        self.views().ok().and_then(|all| all.into_iter().find(|v| v.id == id)).unwrap_or(t)
+    }
+
+    /// Every chat, newest first, as the user sees it: each with its own state, what it's filed under
+    /// (a bot's handoff: the chat it all started in; a scheduled run: its schedule) and, for the
+    /// rest, the most pressing state among it and the chats filed under it.
+    pub fn views(&self) -> anyhow::Result<Vec<Thread>> {
+        let (mut all, from, runs) = self.db(|d| Ok((d.list_threads()?, d.settings_with_prefix("team.from.")?, d.scheduled_chats()?)))?;
+        let busy = self.busy.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let asking: HashSet<String> = self.pending.lock().unwrap_or_else(|e| e.into_inner()).values().map(|p| p.thread_id.clone()).collect();
+        let ids: HashSet<String> = all.iter().map(|t| t.id.clone()).collect();
+        for t in all.iter_mut() {
+            t.state = own_state(t, busy.contains(&t.id), asking.contains(&t.id)).to_string();
+            // Up the handoffs to the chat it all started in (at most a few; a loop can't trap it).
+            let mut root = t.id.clone();
+            for _ in 0..8 {
+                match from.get(&root).filter(|up| !up.is_empty() && ids.contains(*up)) {
+                    Some(up) => root = up.clone(),
+                    None => break,
+                }
+            }
+            t.parent = (root != t.id).then_some(root);
+            t.schedule = if t.parent.is_none() { runs.get(&t.id).copied() } else { None };
+        }
+        let mut overall: HashMap<String, &'static str> = HashMap::new();
+        for t in &all {
+            let at = t.parent.clone().unwrap_or_else(|| t.id.clone());
+            let e = overall.entry(at).or_insert("idle");
+            *e = more_pressing(e, &t.state);
+        }
+        for t in all.iter_mut() {
+            t.overall = match t.parent {
+                Some(_) => t.state.clone(),
+                None => overall.get(&t.id).copied().unwrap_or("idle").to_string(),
+            };
+        }
+        Ok(all)
     }
 
     pub fn add_message(&self, thread_id: &str, role: &str, text: &str, meta: Value) -> anyhow::Result<Message> {
@@ -705,8 +792,10 @@ impl App {
             "approval.request",
             json!({ "approvalId": id, "threadId": thread_id, "label": action.label(), "target": target }),
         );
+        self.thread_changed(thread_id); // it needs the user now
         let answer = tokio::time::timeout(APPROVAL_WAIT, rx).await.ok().and_then(Result::ok);
         self.pending.lock().unwrap().remove(&id);
+        self.thread_changed(thread_id);
         let status = match answer {
             Some(Decision::Once) => "approved-once",
             Some(Decision::Chat) => "approved-chat",
@@ -758,6 +847,33 @@ impl App {
         for id in ids {
             let _ = self.respond(&id, "deny");
         }
+    }
+}
+
+/// The setting naming the main agent (not a pref: set through `threads.main`, which checks it).
+const MAIN_AGENT: &str = "main.agent";
+
+/// A chat's own state: asking for an OK, working, or how its last turn ended if the user hasn't
+/// looked since ("done", "failed"); else idle. Stopped by the user is idle.
+pub fn own_state(t: &Thread, busy: bool, asking: bool) -> &'static str {
+    let unseen = t.finished_at > t.seen_at;
+    match () {
+        _ if asking => "needs-you",
+        _ if busy => "working",
+        _ if unseen && t.last == "failed" => "failed",
+        _ if unseen && t.last == "done" => "done",
+        _ => "idle",
+    }
+}
+
+/// The state to show of two: asking first, then a failure, working, done, idle.
+pub fn more_pressing(a: &'static str, b: &str) -> &'static str {
+    const ORDER: [&str; 5] = ["needs-you", "failed", "working", "done", "idle"];
+    let rank = |s: &str| ORDER.iter().position(|o| *o == s).unwrap_or(ORDER.len());
+    if rank(b) < rank(a) {
+        ORDER[rank(b)]
+    } else {
+        a
     }
 }
 

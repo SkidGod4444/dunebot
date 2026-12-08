@@ -13,7 +13,9 @@ pub fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
-#[derive(Serialize, Clone, Debug)]
+/// A chat, shown to the user as an agent: its name (`title`), the engine it runs on (`agent`:
+/// "claude", "codex", a bot's id…) and its conversation.
+#[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Thread {
     pub id: String,
@@ -23,6 +25,22 @@ pub struct Thread {
     pub created_at: i64,
     pub updated_at: i64,
     pub preview: String,
+    /// How its last turn ended: "done", "failed", "stopped", or "" before any.
+    pub last: String,
+    /// When its last turn ended, and when the user last looked at it (ms; 0: never).
+    pub finished_at: i64,
+    pub seen_at: i64,
+    /// Filled by `App::view`, never stored. A chat Dune Bot started on its own is filed under what
+    /// started it: `parent`, the agent whose bot handed it work; `schedule`, the schedule whose run
+    /// it is. Such chats have no character of their own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schedule: Option<i64>,
+    /// Its own state ("working", "needs-you", "failed", "done": finished and not looked at yet, or
+    /// "idle"), and `overall`: the most pressing of its own and those of the chats filed under it.
+    pub state: String,
+    pub overall: String,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -151,6 +169,10 @@ fn thread_row(r: &Row) -> rusqlite::Result<Thread> {
         created_at: r.get(4)?,
         updated_at: r.get(5)?,
         preview: r.get(6)?,
+        last: r.get(7)?,
+        finished_at: r.get(8)?,
+        seen_at: r.get(9)?,
+        ..Default::default()
     })
 }
 
@@ -166,7 +188,7 @@ fn message_row(r: &Row) -> rusqlite::Result<Message> {
     })
 }
 
-const THREAD_COLS: &str = "id, title, agent, cwd, created_at, updated_at, preview";
+const THREAD_COLS: &str = "id, title, agent, cwd, created_at, updated_at, preview, last, finished_at, seen_at";
 
 impl Store {
     pub fn open(path: &Path) -> anyhow::Result<Self> {
@@ -175,6 +197,14 @@ impl Store {
         // Columns added after a table first shipped (additive only).
         if !conn.prepare("SELECT 1 FROM pragma_table_info('fixes') WHERE name = 'detail'")?.exists([])? {
             conn.execute_batch("ALTER TABLE fixes ADD COLUMN detail TEXT")?;
+        }
+        // Agents' states (0.3): a chat from before has none, and reads as idle.
+        if !conn.prepare("SELECT 1 FROM pragma_table_info('threads') WHERE name = 'last'")?.exists([])? {
+            conn.execute_batch(
+                "ALTER TABLE threads ADD COLUMN last TEXT NOT NULL DEFAULT '';
+                 ALTER TABLE threads ADD COLUMN finished_at INTEGER NOT NULL DEFAULT 0;
+                 ALTER TABLE threads ADD COLUMN seen_at INTEGER NOT NULL DEFAULT 0;",
+            )?;
         }
         conn.execute_batch(RECOVER)?;
         conn.execute_batch(REMINDERS)?;
@@ -214,6 +244,23 @@ impl Store {
         }
         self.conn.execute("UPDATE threads SET updated_at = ?2 WHERE id = ?1", params![id, now_ms()])?;
         Ok(())
+    }
+
+    /// How a turn ended ("done", "failed" or "stopped"), and when.
+    pub fn set_thread_result(&self, id: &str, last: &str, at: i64) -> rusqlite::Result<()> {
+        self.conn.execute("UPDATE threads SET last = ?2, finished_at = ?3 WHERE id = ?1", params![id, last, at])?;
+        Ok(())
+    }
+
+    /// The user looked at it now.
+    pub fn set_thread_seen(&self, id: &str, at: i64) -> rusqlite::Result<()> {
+        self.conn.execute("UPDATE threads SET seen_at = ?2 WHERE id = ?1", params![id, at])?;
+        Ok(())
+    }
+
+    /// A new name; its place in the list stays.
+    pub fn rename_thread(&self, id: &str, title: &str) -> rusqlite::Result<usize> {
+        self.conn.execute("UPDATE threads SET title = ?2 WHERE id = ?1", params![id, title])
     }
 
     pub fn delete_thread(&self, id: &str) -> rusqlite::Result<()> {
@@ -272,6 +319,13 @@ impl Store {
         sql.push_str(&format!(" ORDER BY m.created_at DESC LIMIT ?{}", params.len()));
         let mut st = self.conn.prepare(&sql)?;
         let rows = st.query_map(rusqlite::params_from_iter(params), |r| Ok((message_row(r)?, r.get(6)?, r.get(7)?)))?;
+        rows.collect()
+    }
+
+    /// Every setting whose key starts with `prefix`, by the rest of its key.
+    pub fn settings_with_prefix(&self, prefix: &str) -> rusqlite::Result<std::collections::HashMap<String, String>> {
+        let mut st = self.conn.prepare("SELECT key, value FROM settings WHERE substr(key, 1, length(?1)) = ?1")?;
+        let rows = st.query_map([prefix], |r| Ok((r.get::<_, String>(0)?[prefix.len()..].to_string(), r.get(1)?)))?;
         rows.collect()
     }
 
@@ -350,6 +404,13 @@ impl Store {
     pub fn scheduled_add(&self, thread_id: &str, schedule_id: i64) -> rusqlite::Result<()> {
         self.conn.execute("INSERT OR REPLACE INTO scheduled_chats(thread_id, schedule_id) VALUES (?1, ?2)", params![thread_id, schedule_id])?;
         Ok(())
+    }
+
+    /// Every chat a schedule started, and its schedule.
+    pub fn scheduled_chats(&self) -> rusqlite::Result<std::collections::HashMap<String, i64>> {
+        let mut st = self.conn.prepare("SELECT thread_id, schedule_id FROM scheduled_chats")?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect()
     }
 
     pub fn is_scheduled(&self, thread_id: &str) -> rusqlite::Result<bool> {
@@ -578,5 +639,37 @@ impl Store {
     pub fn reminder_cancel(&self, id: i64, at: i64) -> rusqlite::Result<bool> {
         let n = self.conn.execute("UPDATE reminders SET cancelled_at = ?2 WHERE id = ?1 AND shown_at IS NULL AND cancelled_at IS NULL", params![id, at])?;
         Ok(n == 1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_database_from_before_agents_opens_with_every_chat() {
+        // 0.2.0's chats table: no state columns.
+        let dir = std::env::temp_dir().join(format!("dunebot-store-{}", now_ms()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("old.db");
+        {
+            let c = Connection::open(&path).unwrap();
+            c.execute_batch(
+                "CREATE TABLE threads(id TEXT PRIMARY KEY, title TEXT NOT NULL, agent TEXT NOT NULL, cwd TEXT NOT NULL,
+                   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, preview TEXT NOT NULL DEFAULT '');
+                 INSERT INTO threads VALUES ('t1', 'Trip plans', 'claude', '~', 1, 2, 'flights?');",
+            )
+            .unwrap();
+        }
+        let s = Store::open(&path).unwrap();
+        let t = s.get_thread("t1").unwrap();
+        assert_eq!((t.title.as_str(), t.last.as_str(), t.finished_at, t.seen_at), ("Trip plans", "", 0, 0));
+        s.set_thread_result("t1", "done", 5).unwrap();
+        s.set_thread_seen("t1", 4).unwrap();
+        let t = s.get_thread("t1").unwrap();
+        assert_eq!((t.last.as_str(), t.finished_at, t.seen_at), ("done", 5, 4));
+        // Opening it again changes nothing.
+        drop(s);
+        assert_eq!(Store::open(&path).unwrap().list_threads().unwrap().len(), 1);
     }
 }

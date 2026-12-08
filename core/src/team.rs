@@ -613,6 +613,8 @@ mod tests {
         out: UnboundedReceiver<String>,
         seen: Vec<Value>,
         next: u64,
+        /// Where the next `card_in` starts looking.
+        mark: usize,
     }
 
     impl Rig {
@@ -621,7 +623,7 @@ mod tests {
             std::fs::create_dir_all(&dir).unwrap();
             let store = crate::store::Store::open(&dir.join("t.db")).unwrap();
             let (out, rx) = crate::protocol::Out::capture();
-            Rig { app: Arc::new(App::new(out, store, dir)), out: rx, seen: Vec::new(), next: 0 }
+            Rig { app: Arc::new(App::new(out, store, dir)), out: rx, seen: Vec::new(), next: 0, mark: 0 }
         }
 
         fn drain(&mut self) {
@@ -759,6 +761,119 @@ mod tests {
         r.call("bots.delete", json!({ "id": w.id })).await.unwrap();
         let e = r.call("threads.send", json!({ "id": chat.id, "text": "again" })).await.unwrap_err();
         assert!(e.contains("bot was deleted"), "{e}");
+    }
+
+    /// A chat as the windows see it (`threads.list`): (state, overall, parent).
+    async fn agent_of(r: &mut Rig, id: &str) -> (String, String, Option<String>) {
+        let all = r.call("threads.list", json!({})).await.unwrap();
+        let t = all.as_array().unwrap().iter().find(|t| t["id"] == id).expect("listed").clone();
+        (t["state"].as_str().unwrap().into(), t["overall"].as_str().unwrap().into(), t["parent"].as_str().map(String::from))
+    }
+
+    /// The next card in `chat` (one shown since `r.mark`).
+    async fn card_in(r: &mut Rig, chat: &str) -> String {
+        let from = r.mark;
+        until("a card", 10, || { r.drain(); r.seen[from..].iter().any(|m| m["event"] == "approval.request" && m["threadId"] == chat) }).await;
+        let c = r.seen[from..].iter().find(|m| m["event"] == "approval.request" && m["threadId"] == chat).unwrap()["approvalId"].as_str().unwrap().to_string();
+        r.mark = r.seen.iter().rposition(|m| m["approvalId"] == c.as_str()).unwrap() + 1;
+        tokio::time::sleep(Duration::from_millis(600)).await; // the card is read before it's answered
+        c
+    }
+
+    #[tokio::test]
+    async fn an_agents_state_follows_its_turns_and_its_handoffs() {
+        let mut r = Rig::new();
+        r.app.set_mode("run-command", "ask").unwrap();
+        let lead = r.bot("Lead", "Plans").await;
+        let ops = r.bot("Ops", "Runs commands carefully").await;
+        let chat = r.chat(&lead.id);
+        assert_eq!(agent_of(&mut r, &chat.id).await, ("idle".into(), "idle".into(), None));
+
+        // The handoff's chat is filed under the agent that asked, and its card shows on that agent.
+        r.say(&chat, "ask Ops run echo theirs").await;
+        until("Ops's chat", 10, || !r.chats_of(&ops).is_empty()).await;
+        let o = r.chats_of(&ops).remove(0);
+        let card = card_in(&mut r, &o.id).await;
+        assert_eq!(agent_of(&mut r, &o.id).await, ("needs-you".into(), "needs-you".into(), Some(chat.id.clone())));
+        assert_eq!(agent_of(&mut r, &chat.id).await, ("working".into(), "needs-you".into(), None));
+        let told = r.seen.iter().rev().find(|m| m["event"] == "thread.updated" && m["thread"]["id"] == chat.id.as_str()).unwrap();
+        assert_eq!(told["thread"]["overall"], "needs-you", "the asking agent is told too");
+
+        // Done: news until the user looks at the agent, which covers what's filed under it.
+        r.call("approvals.respond", json!({ "id": card, "decision": "once" })).await.unwrap();
+        ended(&r.app, &chat.id).await;
+        assert_eq!(agent_of(&mut r, &chat.id).await, ("done".into(), "done".into(), None));
+        r.call("threads.seen", json!({ "id": chat.id })).await.unwrap();
+        assert_eq!(agent_of(&mut r, &chat.id).await, ("idle".into(), "idle".into(), None));
+        assert_eq!(agent_of(&mut r, &o.id).await.0, "idle");
+
+        // A failed turn is news too; one the user stopped isn't.
+        r.say(&chat, "ask Painter draw it").await;
+        ended(&r.app, &chat.id).await;
+        r.say(&chat, "run echo stop-me").await;
+        let _ = card_in(&mut r, &chat.id).await;
+        r.call("threads.cancel", json!({ "id": chat.id })).await.unwrap();
+        ended(&r.app, &chat.id).await;
+        assert_eq!(agent_of(&mut r, &chat.id).await.0, "idle", "stopped by the user");
+
+        // A scheduled run is filed under its schedule.
+        let run = r.chat(agent::ECHO);
+        r.app.db(|d| d.scheduled_add(&run.id, 7)).unwrap();
+        let all = r.call("threads.list", json!({})).await.unwrap();
+        let v = all.as_array().unwrap().iter().find(|t| t["id"] == run.id.as_str()).unwrap().clone();
+        assert_eq!((v["schedule"].as_i64(), v.get("parent")), (Some(7), None));
+    }
+
+    #[tokio::test]
+    async fn start_fresh_forgets_the_session_and_what_was_allowed() {
+        let mut r = Rig::new();
+        r.app.set_mode("run-command", "ask").unwrap();
+        let chat = r.chat(agent::ECHO);
+        r.say(&chat, "run echo one").await;
+        let card = card_in(&mut r, &chat.id).await;
+        r.call("approvals.respond", json!({ "id": card, "decision": "chat" })).await.unwrap();
+        ended(&r.app, &chat.id).await;
+        r.app.db(|d| d.set_setting(&format!("session.{}", chat.id), "engine-session-1")).unwrap();
+
+        let fresh = r.call("threads.fresh", json!({ "id": chat.id })).await.unwrap();
+        assert_eq!((fresh["message"]["role"].as_str(), fresh["message"]["meta"]["kind"].as_str()), (Some("note"), Some("fresh")));
+        assert_eq!(r.app.db(|d| d.get_setting(&format!("session.{}", chat.id))).unwrap().as_deref(), Some(""), "the next message starts a new session");
+        // "For this chat" went with the old conversation: a card again (card_in times out otherwise).
+        r.say(&chat, "run echo two").await;
+        let card = card_in(&mut r, &chat.id).await;
+        let still = r.call("threads.fresh", json!({ "id": chat.id })).await;
+        assert!(still.unwrap_err().contains("still working"));
+        r.call("approvals.respond", json!({ "id": card, "decision": "deny" })).await.unwrap();
+        ended(&r.app, &chat.id).await;
+        assert!(r.app.db(|d| d.messages(&chat.id)).unwrap().iter().any(|m| m.role == "user" && m.text == "run echo one"), "what was said stays");
+    }
+
+    #[tokio::test]
+    async fn the_main_agent_is_kept_and_is_one_the_user_started() {
+        let mut r = Rig::new();
+        r.app.set_pref("agent", agent::ECHO).unwrap();
+        let main = r.call("threads.main", json!({})).await.unwrap();
+        assert_eq!((main["title"].as_str(), main["agent"].as_str()), (Some("Main"), Some(agent::ECHO)));
+        assert_eq!(r.call("threads.main", json!({})).await.unwrap()["id"], main["id"], "kept");
+
+        r.app.set_mode("run-command", "always").unwrap();
+        let lead = r.bot("Lead", "Plans").await;
+        let ops = r.bot("Ops", "Runs commands").await;
+        let chat = r.chat(&lead.id);
+        r.say(&chat, "ask Ops run echo x").await;
+        ended(&r.app, &chat.id).await;
+        let o = r.chats_of(&ops).remove(0);
+        assert!(r.call("threads.main", json!({ "id": o.id })).await.unwrap_err().contains("on its own"));
+        assert_eq!(r.call("threads.main", json!({ "id": chat.id })).await.unwrap()["id"], chat.id.as_str());
+        assert_eq!(r.call("threads.main", json!({})).await.unwrap()["id"], chat.id.as_str());
+
+        r.call("threads.rename", json!({ "id": chat.id, "title": "  Launch   planner " })).await.unwrap();
+        assert_eq!(r.app.db(|d| d.get_thread(&chat.id)).unwrap().title, "Launch planner");
+        assert!(r.call("threads.rename", json!({ "id": chat.id, "title": "   " })).await.is_err());
+
+        r.call("threads.delete", json!({ "id": chat.id })).await.unwrap();
+        let again = r.call("threads.main", json!({})).await.unwrap();
+        assert!(again["id"] != chat.id.as_str() && again["title"] == "Main", "a deleted main agent is replaced");
     }
 
     #[tokio::test]
