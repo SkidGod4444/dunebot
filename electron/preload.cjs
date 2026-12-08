@@ -120,7 +120,7 @@ contextBridge.exposeInMainWorld("dunebot", {
   // takes clicks then), how many there are (its size), opening one, and which edge.
   crew: {
     mouse: (on) => ipcRenderer.send("crew:mouse", !!on),
-    size: (n, more, wide) => ipcRenderer.send("crew:size", Number(n) || 0, !!more, !!wide),
+    size: (n, more, wide, rest) => ipcRenderer.send("crew:size", Number(n) || 0, !!more, !!wide, !!rest),
     open: (id) => ipcRenderer.send("crew:open", typeof id === "string" ? id : null),
     onEdge: latest("crew:edge"),
   },

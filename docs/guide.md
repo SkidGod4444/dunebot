@@ -98,10 +98,12 @@ screen's top corner and a notification says so.
 your main agent, and any other while it works, needs your OK or has news, as a little character at
 the side of your main screen (right by default; Settings › Look: **Left** or **Off**). Each has its
 own colour and shows what it's doing: it hops while working, bounces with a "!" when it needs you,
-smiles with a ✓ when done, droops when it didn't finish. Point at one for its name; click it to open
-it. Only its name (at first, your first words to it; rename it in Agents) and what it's doing show,
-never its answers. Agents never see the characters in pictures
-of the screen, and clicks around them go to the app underneath. Not under Wayland yet.
+smiles with a ✓ when done, droops when it didn't finish. With nothing going on, the main agent
+waits small and faded. Point at one for its name; click it to open it. Only its name (at first,
+your first words to it; rename it in Agents) and what it's doing show, never its answers. They
+step aside for full-screen apps (slides, videos, games) on macOS and Windows. Agents never see the
+characters in pictures of the screen, and clicks around them go to the app underneath. Your own
+screen shares and recordings do show them. Not under Wayland yet.
 
 ## Settings
 

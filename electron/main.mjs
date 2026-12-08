@@ -1610,6 +1610,8 @@ const highlight = createPointer({ BrowserWindow, screen, ipcMain, pageUrl, webPr
 const crew = createCrew({
   BrowserWindow, screen, ipcMain, pageUrl, webPreferences, harden, passClicks, platform: process.platform, wayland, snapshot: !!snapshot, log,
   open: (id) => openMain(id ? `thread:${id}` : "chat"),
+  // Windows: hidden while a full-screen app or presentation is in front (an older addon: never asked).
+  fullScreenInFront: inputAddon?.fullScreenInFront ? () => inputAddon.fullScreenInFront() : undefined,
 });
 /** Settings › Look's choice, once the first-run setup is done (setup comes first on a first launch).
  * Never in a test run: a scene that draws it asks for it (crew.window()). */

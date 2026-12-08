@@ -12,7 +12,7 @@ const check = (name, got, want) => {
   if (!ok) failed++;
 };
 
-function rig({ wayland = false, platform = "darwin" } = {}) {
+function rig({ wayland = false, platform = "darwin", fullScreen } = {}) {
   const handlers = new Map();
   const ipcMain = { on: (ch, fn) => handlers.set(ch, fn) };
   const wa = { x: 0, y: 25, width: 1440, height: 875 };
@@ -35,7 +35,7 @@ function rig({ wayland = false, platform = "darwin" } = {}) {
     setBounds(b) { this.bounds = b; }
     getBounds() { return this.bounds; }
     setAlwaysOnTop() {}
-    setVisibleOnAllWorkspaces() {}
+    setVisibleOnAllWorkspaces(on, o) { this.spaces = [on, o]; }
     loadURL(u) { this.url = u; }
   }
   const passes = [];
@@ -43,7 +43,7 @@ function rig({ wayland = false, platform = "darwin" } = {}) {
   const crew = createCrew({
     BrowserWindow, screen, ipcMain, pageUrl: (h) => `page#${h}`, webPreferences: {}, harden() {},
     passClicks: (w, pass) => passes.push(pass), platform, wayland, snapshot: false, log() {},
-    open: (id) => opened.push(id), hideMs: 1, pollMs: 60_000,
+    open: (id) => opened.push(id), hideMs: 1, pollMs: 60_000, coverMs: 60_000, fullScreenInFront: fullScreen,
   });
   const win = () => made.at(-1);
   const fromPage = (ch, ...a) => handlers.get(ch)({ sender: win().webContents }, ...a);
@@ -111,6 +111,50 @@ function rig({ wayland = false, platform = "darwin" } = {}) {
   r.crew.lookForPointer();
   check("X11: the pointer gone: click-through again", r.passes.at(-1), true);
   r.crew.setEdge("off"); // stops looking (no timer left behind)
+}
+
+{
+  // Not over full-screen apps: macOS keeps it off their Spaces.
+  const r = rig();
+  r.crew.setEdge("right");
+  check("macOS: every desktop, not full-screen apps' Spaces", r.win().spaces, [true, { visibleOnFullScreen: false, skipTransformProcessType: true }]);
+}
+{
+  // Windows: hidden while a full-screen app or presentation is in front, back after.
+  let front = false;
+  const r = rig({ platform: "win32", fullScreen: () => front });
+  r.crew.setEdge("right");
+  r.fromPage("crew:size", 1, false, false, true);
+  check("Windows: shown", r.win().isVisible(), true);
+  front = true;
+  r.crew.lookForFullScreen();
+  check("Windows: a full-screen app in front: hidden", r.win().isVisible(), false);
+  r.fromPage("crew:size", 2, false, false, false); // an agent starts working meanwhile
+  check("Windows: and stays hidden while it's there", r.win().isVisible(), false);
+  front = false;
+  r.crew.lookForFullScreen();
+  check("Windows: gone: back", r.win().isVisible(), true);
+  const broken = rig({ platform: "win32", fullScreen: () => { throw new Error("no"); } });
+  broken.crew.setEdge("right");
+  broken.fromPage("crew:size", 1, false, false, true);
+  broken.crew.lookForFullScreen();
+  check("Windows: can't tell: shown, as without the question", broken.win().isVisible(), true);
+  r.crew.setEdge("off");
+  broken.crew.setEdge("off");
+}
+{
+  // X11: the main agent resting (small): only its drawing takes clicks, not its whole slot.
+  const r = rig({ platform: "linux" });
+  r.crew.setEdge("right");
+  r.fromPage("crew:size", 1, false, false, true);
+  const b = r.win().bounds;
+  Object.assign(r.pointer, { x: b.x + b.width - 8 - 40, y: b.y + 8 + 6 }); // its slot's top-inner corner: empty
+  r.crew.lookForPointer();
+  check("X11, resting: the empty part of its slot lets clicks through", r.passes.at(-1), true);
+  Object.assign(r.pointer, { x: b.x + b.width - 8 - 10, y: b.y + 8 + 40 }); // on the small drawing
+  r.crew.lookForPointer();
+  check("X11, resting: on the small drawing, it takes them", r.passes.at(-1), false);
+  r.crew.setEdge("off");
 }
 
 console.log(failed ? `${failed} FAILED` : "ALL PASS");

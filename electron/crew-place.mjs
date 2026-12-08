@@ -7,6 +7,7 @@
 // for the name beside it; the characters stay where they are (the page keeps them on the edge).
 
 export const SIZE = 48; // one character
+export const REST = 28; // the main agent while idle: small (and faded, Crew.tsx), till pointed at
 export const GAP = 8; // between characters
 export const PAD = 8; // room around them (a character bounces)
 export const MORE = 28; // the "+3" under them when there are more than fit
@@ -40,13 +41,16 @@ export function placeCrew(wa, n, more, edge = "right", wide = false) {
  * @param {{x:number,y:number,width:number,height:number}} b the window's bounds
  * @param {{x:number,y:number}} p the pointer
  */
-export function slotAt(b, p, n, more, edge = "right") {
+export function slotAt(b, p, n, more, edge = "right", rest = false) {
   const count = Math.max(0, Math.min(MAX, n));
   const near = edge === "left" ? p.x - (b.x + PAD) : b.x + b.width - PAD - p.x; // from the characters' outer side
   const y = p.y - (b.y + PAD);
   if (y < 0) return null;
   const i = Math.floor(y / (SIZE + GAP));
-  if (i < count && y - i * (SIZE + GAP) < SIZE && near >= 0 && near < SIZE) return i;
+  const within = y - i * (SIZE + GAP);
+  // The first one resting (the main agent, idle): drawn REST big in its slot's outer bottom corner.
+  if (i === 0 && rest && count > 0) return within >= SIZE - REST && within < SIZE && near >= 0 && near < REST ? 0 : null;
+  if (i < count && within < SIZE && near >= 0 && near < SIZE) return i;
   const below = y - (count * SIZE + (count - 1) * GAP + GAP);
   if (more && below >= 0 && below < MORE && near >= 0 && near < SIZE) return "more";
   return null;

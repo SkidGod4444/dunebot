@@ -2,7 +2,7 @@
 // `bun scripts/check_crew.ts`
 (globalThis as any).window = { dunebot: { platform: "darwin", onEvent() {}, call: async () => ({}) } };
 const { crewOf, hueOf } = await import("../ui/src/crew-list");
-const { placeCrew, slotAt, SIZE, PAD, GAP, MORE, MAX, WIDE } = await import("../electron/crew-place.mjs");
+const { placeCrew, slotAt, SIZE, REST, PAD, GAP, MORE, MAX, WIDE } = await import("../electron/crew-place.mjs");
 
 let failed = 0;
 const check = (name: string, got: unknown, want: unknown) => {
@@ -81,6 +81,13 @@ check("widened: the same characters at the same places", [0, 1, 2].map((i) => sl
 const l3 = placeCrew(wa, 2, false, "left");
 check("left edge", slotAt(l3, { x: l3.x + PAD + SIZE / 2, y: l3.y + PAD + SIZE / 2 }, 2, false, "left"), 0);
 check("above the column: none", slotAt(b3, { x: mid(0).x, y: b3.y + 2 }, 3, true, "right"), null);
+// The main agent resting (idle): REST big in its slot's outer bottom corner; the others as before.
+const corner = { x: b3.x + b3.width - PAD - REST / 2, y: b3.y + PAD + SIZE - REST / 2 };
+check("resting: on its small drawing", slotAt(b3, corner, 3, true, "right", true), 0);
+check("resting: the rest of its slot is empty", slotAt(b3, { x: b3.x + b3.width - PAD - 40, y: b3.y + PAD + 6 }, 3, true, "right", true), null);
+check("resting: the next one as before", slotAt(b3, mid(1), 3, true, "right", true), 1);
+const lr = placeCrew(wa, 1, false, "left");
+check("resting, left edge: its outer corner is the left one", slotAt(lr, { x: lr.x + PAD + REST / 2, y: lr.y + PAD + SIZE - REST / 2 }, 1, false, "left", true), 0);
 
 console.log(failed ? `${failed} FAILED` : "ALL PASS");
 process.exit(failed ? 1 : 0);

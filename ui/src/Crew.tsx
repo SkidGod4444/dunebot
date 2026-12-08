@@ -13,13 +13,17 @@ type Edge = "left" | "right";
 type Bridge = {
   /** The pointer is on a character: the window takes clicks (else they go to what's under it). */
   mouse: (on: boolean) => void;
-  /** How many characters, a "+N" or not, and a name shown: the window's size (electron/crew-place.mjs). */
-  size: (n: number, more: boolean, wide: boolean) => void;
+  /** How many characters, a "+N" or not, a name shown, and the first resting (the main agent, idle,
+   * drawn small): the window's size, and where a character is (electron/crew-place.mjs). */
+  size: (n: number, more: boolean, wide: boolean, rest: boolean) => void;
   /** Opens an agent in Agents (null: the list). */
   open: (id: string | null) => void;
   onEdge: (fn: (edge: Edge) => void) => () => void;
 };
 const bridge = (window.dunebot as unknown as { crew?: Bridge }).crew;
+
+/** The main agent with nothing going on: small and faded at the edge, full size when pointed at. */
+const resting = (m?: Member) => !!m?.main && m.state === "idle";
 
 const SAID: Record<AgentState, string> = { ...STATE_TEXT, idle: "Ready" };
 
@@ -35,7 +39,7 @@ export function Crew() {
 
   useEffect(() => bridge?.onEdge(setEdge), []);
   useEffect(() => {
-    if (ready) bridge?.size(shown.length, more > 0, !!named);
+    if (ready) bridge?.size(shown.length, more > 0, !!named, resting(shown[0]));
   }, [ready, shown.length, more > 0, !!named]);
   // The one named left (its agent went idle, or was deleted): the window narrows again.
   useEffect(() => {
@@ -61,7 +65,7 @@ export function Crew() {
     <div className="dm-crew" data-edge={edge} role="list" aria-label="Your agents">
       <div className="dm-crew-col">
         {shown.map((m) => (
-          <div key={m.id} className="dm-crew-slot" role="listitem">
+          <div key={m.id} className="dm-crew-slot" role="listitem" data-rest={resting(m) || undefined}>
             <button
               className="dm-crew-mate"
               data-state={m.state}

@@ -8,6 +8,9 @@
 //   (Content protection would hide it from the user's own recordings too, and macOS ignores it.)
 // - Off on Wayland (a window can't place itself at the screen's edge there), in test runs unless
 //   the test draws it, and when Settings › Look says so (pref "crew": "right", "left" or "off").
+// - Not over full-screen apps (slides, videos, games): macOS keeps it off full-screen Spaces; on
+//   Windows main asks the system every second whether one is in front (fullScreenInFront) and hides
+//   it meanwhile. Linux isn't asked.
 
 import { placeCrew, slotAt } from "./crew-place.mjs";
 
@@ -27,13 +30,19 @@ import { placeCrew, slotAt } from "./crew-place.mjs";
  * @param {(id: string | null) => void} o.open opens an agent in Agents (null: the list)
  * @param {number} [o.hideMs] after hiding for a picture, a moment for the screen to lose it
  * @param {number} [o.pollMs] Linux (X11): how often the pointer is looked for over a character
+ * @param {() => boolean} [o.fullScreenInFront] Windows: a full-screen app or presentation is in front
+ * @param {number} [o.coverMs] Windows: how often that's asked while it's on
  */
-export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPreferences, harden, passClicks, platform, wayland, snapshot, log, open, hideMs = 90, pollMs = 120 }) {
+export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPreferences, harden, passClicks, platform, wayland, snapshot, log, open, hideMs = 90, pollMs = 120, fullScreenInFront, coverMs = 1000 }) {
   let win = null;
   let edge = "off";
   let count = 0;
   let more = false;
   let wide = false;
+  let rest = false; // the first one is the main agent, idle: drawn small
+  let covered = false; // Windows: a full-screen app is in front
+  let coverPoll = null;
+  const watchesFullScreen = platform === "win32" && typeof fullScreenInFront === "function";
   let wantsMouse = false; // the pointer is on a character (the page says so)
   let busy = 0; // Dune Bot is using the mouse for an agent
   let holds = 0; // pictures being taken
@@ -75,7 +84,8 @@ export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPrefere
     });
     if (mac) {
       win.setAlwaysOnTop(true, "floating");
-      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+      // Every desktop, but not full-screen apps' own Spaces (slides, videos, games).
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false, skipTransformProcessType: true });
     }
     applyMouse();
     harden(win);
@@ -89,12 +99,19 @@ export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPrefere
     return placeCrew(wa, count, more, edge === "left" ? "left" : "right", wide);
   }
 
-  /** Shown while it's on, has someone to show, and no picture is being taken. */
+  /** Shown while it's on, has someone to show, no picture is being taken and no full-screen app is in front. */
   function sync() {
     if (!win || win.isDestroyed()) return;
     win.setBounds(bounds());
     if (snapshot) return; // a test draws it hidden
-    const show = edge !== "off" && count > 0 && !holds;
+    const wanted = edge !== "off" && count > 0;
+    if (watchesFullScreen && wanted && !coverPoll) coverPoll = setInterval(lookForFullScreen, coverMs);
+    if (coverPoll && !wanted) {
+      clearInterval(coverPoll);
+      coverPoll = null;
+      covered = false;
+    }
+    const show = wanted && !holds && !covered;
     if (show && !win.isVisible()) win.showInactive();
     if (!show && win.isVisible()) win.hide();
     if (looksForPointer && show && !poll) poll = setInterval(lookForPointer, pollMs);
@@ -106,10 +123,23 @@ export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPrefere
     }
   }
 
+  /** Windows: hidden while a full-screen app or presentation is in front, back after. */
+  function lookForFullScreen() {
+    let now = false;
+    try {
+      now = !!fullScreenInFront();
+    } catch {
+      now = false; // can't tell: shown, as without the question
+    }
+    if (now === covered) return;
+    covered = now;
+    sync();
+  }
+
   /** Linux (X11): whether the pointer is on a character now; the window takes clicks while it is. */
   function lookForPointer() {
     if (!win || win.isDestroyed() || !win.isVisible()) return;
-    const on = slotAt(win.getBounds(), screen.getCursorScreenPoint(), count, more, edge === "left" ? "left" : "right") !== null;
+    const on = slotAt(win.getBounds(), screen.getCursorScreenPoint(), count, more, edge === "left" ? "left" : "right", rest) !== null;
     if (on === overSlot) return;
     overSlot = on;
     applyMouse();
@@ -122,11 +152,12 @@ export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPrefere
     passClicks(win, !(taking && !busy), { forward: true }, { wayland });
   }
 
-  ipcMain.on("crew:size", (e, n, m, w) => {
+  ipcMain.on("crew:size", (e, n, m, w, r) => {
     if (!mine(e)) return;
     count = Math.max(0, Number(n) || 0);
     more = !!m;
     wide = !!w;
+    rest = !!r;
     sync();
   });
   ipcMain.on("crew:mouse", (e, on) => {
@@ -172,6 +203,8 @@ export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPrefere
     },
     /** Linux (X11): one look for the pointer (it's done every `pollMs` while shown). */
     lookForPointer,
+    /** Windows: one look for a full-screen app (it's done every `coverMs` while on). */
+    lookForFullScreen,
     /** Whether `w` is the crew's window. */
     is: (w) => !!win && w === win,
     /** The window (made, hidden, if there's none yet): the snapshot suite draws it. */

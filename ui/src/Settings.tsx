@@ -45,8 +45,10 @@ function CrewSettings() {
       </div>
       <p className="mt-1.5 text-[13px] text-muted">
         Your main agent, and any other while it works, needs your OK or has news, as a little character at the side of your main screen. Point at one for
-        its name; click it to open it. Agents never see them in pictures of the screen.
-        {window.dunebot.platform === "linux" && " Not under Wayland yet: there a window can't place itself at the screen's edge."}
+        its name; click it to open it. Agents never see them in pictures of the screen; your own screen shares do.
+        {window.dunebot.platform === "linux"
+          ? " Not under Wayland yet: there a window can't place itself at the screen's edge."
+          : " They step aside for full-screen apps."}
       </p>
     </div>
   );
