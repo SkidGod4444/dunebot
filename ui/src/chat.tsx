@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, FolderOpen, FolderPlus, Monitor, Square, Trash2, Undo2 } from "lucide-react";
-import { agentName, call, errorText, loadAgents, send, startChat, toast, useStore, type Message } from "./store";
+import { ArrowUp, FolderOpen, FolderPlus, Monitor, RotateCcw, Square, Star, Trash2, Undo2 } from "lucide-react";
+import { agentName, call, errorText, isOwnAgent, loadAgents, openThread, send, startChat, startFresh, toast, useStore, type Message, type Thread } from "./store";
+import { when } from "./format";
 import { AgentAvatar, ApprovalCard, AssistantBubble, Confirm, Mascot, TeachFix, ThinkingBubble, UserBubble, failureOf } from "./parts";
 import { useStickToBottom } from "./stick";
 import { isSendKey } from "./ui";
@@ -65,9 +66,10 @@ function UndoChanges({ id, busy }: { id: string; busy: boolean }) {
   );
 }
 
-/** Deletes the chat, after asking: there's no undo for it. */
-function DeleteChat({ id, title }: { id: string; title: string }) {
+/** Deletes the agent, after asking: there's no undo for it. */
+function DeleteChat({ id, title, main }: { id: string; title: string; main?: boolean }) {
   const [asking, setAsking] = useState(false);
+  const filed = useStore((s) => s.threads.filter((t) => t.parent === id).length);
   useEffect(() => setAsking(false), [id]);
   async function remove() {
     setAsking(false);
@@ -80,8 +82,8 @@ function DeleteChat({ id, title }: { id: string; title: string }) {
   return (
     <div className="relative">
       <button
-        title="Delete chat"
-        aria-label="Delete chat"
+        title="Delete agent"
+        aria-label="Delete agent"
         aria-expanded={asking}
         onClick={() => setAsking((a) => !a)}
         className="grid size-8 place-items-center rounded-lg text-muted hover:bg-black/5 hover:text-ink"
@@ -89,10 +91,105 @@ function DeleteChat({ id, title }: { id: string; title: string }) {
         <Trash2 size={17} />
       </button>
       {asking && (
-        <Confirm title="Delete this chat?" confirm="Delete" onConfirm={remove} onClose={() => setAsking(false)}>
-          “{title}” and its messages are removed from Dune Bot. Files it changed stay as they are.
+        <Confirm title="Delete this agent?" confirm="Delete" onConfirm={remove} onClose={() => setAsking(false)}>
+          “{title}” and its conversation{filed ? `, with the ${filed === 1 ? "chat" : `${filed} chats`} it had with your bots,` : ""} are removed from Dune Bot. Files it
+          changed stay as they are.
+          {main && " ⌥⌘ starts a new main agent next time."}
         </Confirm>
       )}
+    </div>
+  );
+}
+
+/** The agent's name; click it to rename it. */
+function AgentName({ t }: { t: Thread }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(t.title);
+  useEffect(() => setEditing(false), [t.id]);
+  async function save() {
+    setEditing(false);
+    if (!name.trim() || name.trim() === t.title) return;
+    await call("threads.rename", { id: t.id, title: name }).catch((e) => toast(errorText(e)));
+  }
+  if (editing)
+    return (
+      <input
+        autoFocus
+        value={name}
+        maxLength={60}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") (setName(t.title), setEditing(false));
+        }}
+        aria-label="Agent name"
+        className="no-drag w-[min(320px,100%)] rounded-md bg-black/[.045] px-1.5 text-[15px] font-semibold leading-tight outline-none select-text"
+      />
+    );
+  return (
+    <button
+      onClick={() => (setName(t.title), setEditing(true))}
+      title="Rename"
+      className="no-drag block max-w-full truncate rounded-md text-left text-[15px] font-semibold leading-tight hover:bg-black/[.045]"
+    >
+      {t.title}
+    </button>
+  );
+}
+
+/** For a chat Dune Bot started on its own: what it's filed under. */
+function Filed({ t }: { t: Thread }) {
+  const parent = useStore((s) => (t.parent ? s.threads.find((x) => x.id === t.parent) : undefined));
+  if (parent)
+    return (
+      <>
+        Asked by{" "}
+        <button onClick={() => openThread(parent.id)} className="no-drag underline-offset-2 hover:text-ink hover:underline">
+          {parent.title}
+        </button>
+        {" · "}
+      </>
+    );
+  if (t.schedule != null) return <>A scheduled run · </>;
+  return null;
+}
+
+/** The agent's next message begins a new conversation; what was said stays above a line. */
+function FreshButton({ id, busy }: { id: string; busy: boolean }) {
+  return (
+    <button
+      title={busy ? "Start fresh (stop it first)" : "Start fresh: its next message begins a new conversation"}
+      aria-label="Start fresh"
+      disabled={busy}
+      onClick={() => startFresh(id)}
+      className="grid size-8 place-items-center rounded-lg text-muted hover:bg-black/5 hover:text-ink disabled:opacity-40"
+    >
+      <RotateCcw size={17} />
+    </button>
+  );
+}
+
+/** Makes this the agent ⌥⌘ talks to. */
+function MakeMain({ id }: { id: string }) {
+  return (
+    <button
+      title="Make this the main agent (the one ⌥⌘ talks to). Its OKs are then for one step at a time."
+      aria-label="Make this the main agent"
+      onClick={() => call("threads.main", { id }).catch((e) => toast(errorText(e)))}
+      className="grid size-8 place-items-center rounded-lg text-muted hover:bg-black/5 hover:text-ink"
+    >
+      <Star size={17} />
+    </button>
+  );
+}
+
+function FreshNote({ m }: { m: Message }) {
+  return (
+    <div role="separator" aria-label={m.text} className="my-2 flex items-center gap-3 text-[12px] text-muted">
+      <span className="h-px flex-1 bg-line" />
+      {m.text} · {when(m.createdAt)}
+      <span className="h-px flex-1 bg-line" />
     </div>
   );
 }
@@ -122,17 +219,20 @@ export function ThreadView() {
       <header className="dm-top drag flex h-[56px] shrink-0 items-center gap-3 border-b border-line px-5">
         <AgentAvatar id={thread.agent} size={30} />
         <div className="min-w-0">
-          <div className="truncate text-[15px] font-semibold leading-tight">{thread.title}</div>
+          <AgentName t={thread} />
           <div className="truncate text-[12px] text-muted">
+            <Filed t={thread} />
             {agentName(thread.agent)} · {shortPath(thread.cwd)}
           </div>
         </div>
         <div className="ml-auto flex items-center gap-1">
           <UndoChanges id={id} busy={busy} />
+          {isOwnAgent(thread) && !thread.main && <MakeMain id={id} />}
+          {isOwnAgent(thread) && <FreshButton id={id} busy={busy} />}
           <span title={`Works in ${thread.cwd}`} className="grid size-8 place-items-center rounded-lg text-muted">
             <Monitor size={18} />
           </span>
-          <DeleteChat id={id} title={thread.title} />
+          <DeleteChat id={id} title={thread.title} main={thread.main} />
         </div>
       </header>
       {/* aria-busy while an answer streams: a screen reader reads it once it's whole, not each piece. */}
@@ -145,6 +245,8 @@ export function ThreadView() {
               <UserBubble key={it.m.id} m={it.m} />
             ) : it.m.role === "assistant" ? (
               <AssistantBubble key={it.m.id} m={it.m} />
+            ) : it.m.role === "note" ? (
+              <FreshNote key={it.m.id} m={it.m} />
             ) : (
               <ApprovalCard key={it.m.id} m={it.m} agent={thread.agent} />
             ),
@@ -283,14 +385,14 @@ export function NewChat() {
         <div className="mx-auto max-w-[680px] px-6 pt-4 pb-12">
           <Mascot size={52} />
           <h1 className="mt-5 font-pixel text-[34px] leading-[1.1]">What should we get done on your computer?</h1>
-          <p className="mt-1.5 text-[15px] text-muted">Pick who does the work and where. What it asks about first is set in Permissions.</p>
+          <p className="mt-1.5 text-[15px] text-muted">A new agent: pick its engine and where it works. What it asks about first is set in Permissions.</p>
 
-          <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Agent</h2>
+          <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Engine</h2>
           {!agents ? (
-            <p data-loading className="text-[14px] text-muted">Looking for agents on this computer…</p>
+            <p data-loading className="text-[14px] text-muted">Looking for engines on this computer…</p>
           ) : (
             // As many columns as fit this window (the screen's width gave 3 cut-off names at 760).
-            <div role="group" aria-label="Agent" className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-2">
+            <div role="group" aria-label="Engine" className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-2">
               {agents.map((a) => (
                 <button
                   key={a.id}
@@ -323,7 +425,7 @@ export function NewChat() {
           <h2 className="mt-7 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Works in</h2>
           <div role="group" aria-label="Works in" className="flex flex-wrap gap-2">
             <button onClick={() => setFolder(null)} aria-pressed={!folder} className={`flex h-10 items-center gap-2 rounded-full border px-4 text-[14px] font-medium ${!folder ? "border-ink ring-1 ring-ink" : "border-line hover:border-muted/50"}`}>
-              <FolderPlus size={16} /> A new folder for this chat
+              <FolderPlus size={16} /> A new folder for this agent
             </button>
             <button
               onClick={async () => {
@@ -357,7 +459,7 @@ export function NewChat() {
             />
             <div className="flex justify-end px-1 pb-0.5">
               <button onClick={start} disabled={!picked || starting} className="h-10 rounded-full bg-ink px-5 text-[14.5px] font-semibold text-white hover:bg-black disabled:bg-muted/40">
-                {starting ? "Starting…" : "Start chat"}
+                {starting ? "Starting…" : "Start agent"}
               </button>
             </div>
           </div>

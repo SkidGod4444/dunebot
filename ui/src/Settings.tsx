@@ -27,6 +27,33 @@ function ThemeSettings() {
   );
 }
 
+const CREW = [
+  ["right", "Right"],
+  ["left", "Left"],
+  ["off", "Off"],
+] as const;
+
+/** Your agents as little characters on the screen's edge (electron/crew.mjs): which edge, or off. */
+function CrewSettings() {
+  const saved = useStore((s) => s.prefs.crew);
+  const now = CREW.some(([k]) => k === saved) ? saved : "right";
+  return (
+    <div className="mt-2.5 rounded-2xl border border-line px-4 py-3.5">
+      <div className="flex items-center gap-4">
+        <span className="flex-1 text-[15px] font-medium">Agents on the screen's edge</span>
+        <Segmented label="Agents on the screen's edge" value={now} options={CREW} onChange={(value) => savePref("crew", value)} />
+      </div>
+      <p className="mt-1.5 text-[13px] text-muted">
+        Your main agent, and any other while it works, needs your OK or has news, as a little character at the side of your main screen. Point at one for
+        its name; click it to open it. Agents never see them in pictures of the screen; your own screen shares do.
+        {window.dunebot.platform === "linux"
+          ? " Not under Wayland yet: there a window can't place itself at the screen's edge."
+          : " They step aside for full-screen apps."}
+      </p>
+    </div>
+  );
+}
+
 /** The releases page, where a new version is downloaded (the app never installs one itself). */
 const RELEASES = "https://github.com/SkidGod4444/dunebot/releases/latest";
 
@@ -72,6 +99,7 @@ export function SettingsPage() {
     <PageShell title="Settings" intro="How Dune Bot looks, its keys, your own AI keys, how it listens and talks, and new versions. What agents, bots, your accounts and your phone may do is in Permissions.">
       <h2 className="mt-6 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Look</h2>
       <ThemeSettings />
+      <CrewSettings />
       <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Keys</h2>
       {window.dunebot.platform === "darwin" && <KeySettings />}
       <DictationSetting />

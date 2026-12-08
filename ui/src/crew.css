@@ -1,0 +1,98 @@
+/* The crew (Crew.tsx): your agents as little characters on the screen's edge, over other apps. The
+   page is see-through; only the characters, a "+N" and the name beside the one under the pointer are
+   drawn. Each character has its own colour; the outline and shadow keep it readable on light and dark
+   apps alike. The art is Dune Bot's own (drawn here, nothing copied). */
+html.crew, html.crew body { background: transparent; overflow: hidden; }
+.dm-crew { position: fixed; inset: 0; user-select: none; font: 500 13px/18px "Geist", ui-sans-serif, system-ui, sans-serif; }
+.dm-crew-col { position: absolute; top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.dm-crew[data-edge="right"] .dm-crew-col { right: 8px; align-items: flex-end; }
+.dm-crew[data-edge="left"] .dm-crew-col { left: 8px; align-items: flex-start; }
+.dm-crew-slot { position: relative; width: 48px; height: 48px; }
+.dm-crew-mate {
+  position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+  animation: dm-crew-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.dm-crew[data-edge="left"] .dm-crew-mate { animation-name: dm-crew-in-left; }
+/* The main agent, idle: small and faded in its slot's outer bottom corner, full when pointed at.
+   (scale and a filter: the arrival's animation holds transform and opacity.) */
+.dm-crew-slot[data-rest] .dm-crew-mate {
+  scale: 0.5833; /* REST 28 of 48 (crew-place.mjs) */
+  transform-origin: 100% 100%;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)) opacity(0.55);
+  transition: scale 0.18s ease, filter 0.18s ease;
+}
+.dm-crew[data-edge="left"] .dm-crew-slot[data-rest] .dm-crew-mate { transform-origin: 0 100%; }
+.dm-crew-slot[data-rest] .dm-crew-mate:hover,
+.dm-crew-slot[data-rest] .dm-crew-mate:focus-visible { scale: 1; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
+.dm-crew-mate svg { width: 48px; height: 48px; overflow: visible; }
+.dm-crew-body { transform-box: fill-box; transform-origin: 50% 100%; }
+.dm-crew-eyes { transform-box: fill-box; transform-origin: 50% 50%; }
+
+/* Idle: it breathes, and blinks now and then. */
+.dm-crew-mate[data-state="idle"] .dm-crew-body { animation: dm-crew-breathe 4s ease-in-out infinite; }
+.dm-crew-mate .dm-crew-eyes { animation: dm-crew-blink 5.2s infinite; }
+/* Working: little hops, eyes going side to side, dots over its head. */
+.dm-crew-mate[data-state="working"] .dm-crew-body { animation: dm-crew-hop 0.9s ease-in-out infinite; }
+.dm-crew-mate[data-state="working"] .dm-crew-pupils { animation: dm-crew-look 2.4s ease-in-out infinite; }
+.dm-crew-dot { animation: dm-crew-dot 1.2s ease-in-out infinite; }
+.dm-crew-dot:nth-child(2) { animation-delay: 0.2s; }
+.dm-crew-dot:nth-child(3) { animation-delay: 0.4s; }
+/* Needs you: it bounces and waves a "!" until you look. */
+.dm-crew-mate[data-state="needs-you"] .dm-crew-body { animation: dm-crew-bounce 1.1s cubic-bezier(0.3, 0, 0.4, 1) infinite; }
+.dm-crew-ring {
+  position: absolute; inset: 2px; border-radius: 9999px; border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); pointer-events: none; animation: dm-crew-ring 1.6s ease-out infinite;
+}
+/* Done: one happy jump, then it sways. Didn't finish: it droops. */
+.dm-crew-mate[data-state="done"] .dm-crew-body { animation: dm-crew-jump 0.6s ease-out 1, dm-crew-sway 3s ease-in-out 0.6s infinite; }
+.dm-crew-mate[data-state="failed"] .dm-crew-body { animation: dm-crew-droop 3.6s ease-in-out infinite; }
+.dm-crew-antenna { animation: dm-crew-glow 2.8s ease-in-out infinite; }
+
+.dm-crew-badge {
+  position: absolute; top: -3px; width: 17px; height: 17px; border-radius: 9999px; display: grid; place-items: center;
+  font: 700 11px/1 "Geist", ui-sans-serif, system-ui, sans-serif; color: #fff; pointer-events: none;
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.dm-crew[data-edge="right"] .dm-crew-badge { left: -3px; }
+.dm-crew[data-edge="left"] .dm-crew-badge { right: -3px; }
+.dm-crew-badge[data-state="needs-you"] { background: #1c1c1e; }
+.dm-crew-badge[data-state="done"] { background: #2f9e5b; }
+.dm-crew-badge[data-state="failed"] { background: #d4483d; }
+
+.dm-crew-more {
+  height: 28px; min-width: 36px; padding: 0 9px; border-radius: 9999px; border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #1c1c1e; color: #f5f5f7; font: 600 12px/26px "Geist", ui-sans-serif, system-ui, sans-serif; cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+/* The name beside the character under the pointer (inward from the edge). */
+.dm-crew-name {
+  position: absolute; top: 50%; transform: translateY(-50%); max-width: 180px; box-sizing: border-box;
+  padding: 5px 11px; border-radius: 14px; background: #1c1c1e; color: #f5f5f7; border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.35); pointer-events: none; white-space: nowrap;
+  animation: dm-crew-fade 0.15s ease-out both;
+}
+.dm-crew[data-edge="right"] .dm-crew-name { right: 58px; }
+.dm-crew[data-edge="left"] .dm-crew-name { left: 58px; }
+.dm-crew-name b { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.dm-crew-name span { display: block; color: rgba(245, 245, 247, 0.72); font-size: 12px; line-height: 16px; }
+.dm-crew-name i { font-style: normal; margin-left: 6px; padding: 0 5px; border-radius: 9999px; background: rgba(255, 255, 255, 0.14); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; }
+
+@keyframes dm-crew-in { from { transform: translateX(120%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes dm-crew-in-left { from { transform: translateX(-120%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes dm-crew-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.04) scaleX(0.985); } }
+@keyframes dm-crew-blink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes dm-crew-hop { 0%, 100% { transform: translateY(0) scaleY(1); } 40% { transform: translateY(-3px) scaleY(1.03); } 80% { transform: translateY(0) scaleY(0.97); } }
+@keyframes dm-crew-look { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-1.4px); } 70% { transform: translateX(1.4px); } }
+@keyframes dm-crew-dot { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-1.5px); } }
+@keyframes dm-crew-bounce { 0%, 100% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(-6px) scale(0.97, 1.04); } 55% { transform: translateY(0) scale(1.05, 0.94); } 70% { transform: translateY(-1px) scale(1, 1); } }
+@keyframes dm-crew-ring { from { transform: scale(0.9); opacity: 0.9; } to { transform: scale(1.35); opacity: 0; } }
+@keyframes dm-crew-jump { 0% { transform: translateY(0); } 40% { transform: translateY(-8px) scaleY(1.05); } 100% { transform: translateY(0); } }
+@keyframes dm-crew-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes dm-crew-droop { 0%, 100% { transform: rotate(-5deg) scaleY(0.97); } 50% { transform: rotate(-7deg) scaleY(0.95); } }
+@keyframes dm-crew-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes dm-crew-fade { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-crew *, .dm-crew *::before, .dm-crew *::after { animation: none !important; transition: none !important; }
+}

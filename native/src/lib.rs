@@ -1304,6 +1304,29 @@ mod front {
     }
 }
 
+/// Windows: whether a full-screen app, game or presentation is in front (the shell's busy,
+/// full-screen Direct3D and presentation-mode states), when the characters on the screen's edge
+/// stay out of the way. Other systems: false (macOS keeps them off full-screen Spaces itself; Linux
+/// isn't asked).
+#[napi]
+pub fn full_screen_in_front() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        #[link(name = "shell32")]
+        unsafe extern "system" {
+            fn SHQueryUserNotificationState(state: *mut i32) -> i32;
+        }
+        // QUNS_BUSY 2, QUNS_RUNNING_D3D_FULL_SCREEN 3, QUNS_PRESENTATION_MODE 4.
+        let mut state = 0i32;
+        let ok = unsafe { SHQueryUserNotificationState(&mut state) } >= 0;
+        ok && matches!(state, 2..=4)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        false
+    }
+}
+
 /// macOS: the process id that owns the frontmost visible window at (x, y) (top-left screen points),
 /// passing over the windows of `skip` (Electron window handles); -1 when there is none. Other
 /// systems: -2 (not known).

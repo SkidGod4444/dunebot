@@ -55,7 +55,8 @@ fn min_read_time() -> Duration {
 /// `dictation.key`: the key dictation listens for (dictation::CHOICES; unset is Right ⌥ / Right Ctrl).
 /// `updates.check`: "off" stops the app asking GitHub once a day for a newer version (unset is on).
 /// `updates.latest`: the newer version GitHub last named ("0.2.0"), "" when there's none.
-pub const PREFS: [&str; 16] = [
+/// `crew`: your agents as characters on the screen's edge: "right" (unset), "left" or "off".
+pub const PREFS: [&str; 17] = [
     "agent",
     "agent.anthropicModel",
     "agent.openaiModel",
@@ -72,6 +73,7 @@ pub const PREFS: [&str; 16] = [
     crate::dictation::KEY_PREF,
     "updates.check",
     "updates.latest",
+    "crew",
 ];
 
 /// "0.2.0": three numbers and two dots, nothing else.
@@ -406,11 +408,11 @@ impl App {
             cwd: cwd.to_string_lossy().into_owned(),
             created_at: now,
             updated_at: now,
-            preview: String::new(),
+            ..Default::default()
         };
         self.db(|d| d.create_thread(&t))?;
-        self.out.event("thread.updated", json!({ "thread": t }));
-        Ok(t)
+        self.thread_changed(&t.id);
+        Ok(self.view(t))
     }
 
     pub async fn delete_thread(self: &Arc<Self>, id: &str) -> anyhow::Result<()> {
@@ -425,10 +427,173 @@ impl App {
         Ok(())
     }
 
-    pub fn thread_changed(&self, id: &str) {
-        if let Ok(t) = self.db(|d| d.get_thread(id)) {
-            self.out.event("thread.updated", json!({ "thread": t }));
+    /// "Start fresh": the agent keeps its name, engine and what was said (shown above a line), but
+    /// its next message starts a new conversation with the engine: the saved session is dropped, and
+    /// what was allowed "for this chat" and the accounts it named go too.
+    /// `engine`: and from now on it runs on that one (an engine can't take over another's session).
+    pub async fn start_fresh(self: &Arc<Self>, id: &str, engine: Option<&str>) -> anyhow::Result<Message> {
+        let t = self.db(|d| d.get_thread(id))?;
+        if self.busy.lock().unwrap().contains(id) {
+            bail!("this agent is still working: stop it first");
         }
+        let engine = engine.filter(|e| *e != t.agent);
+        if let Some(e) = engine {
+            crate::team::engine(self, e).map_err(|e| anyhow!(e))?;
+            self.db(|d| d.set_thread_agent(id, e))?;
+        }
+        crate::agent::close_session(self, id).await;
+        self.db(|d| d.set_setting(&format!("session.{id}"), ""))?;
+        self.tokens.lock().unwrap().remove(id);
+        self.grants.lock().unwrap().retain(|(t, _)| t != id);
+        crate::asked::forget(id);
+        let said = match engine {
+            Some(e) => format!("Started fresh on {}", crate::team::display_name(self, e)),
+            None => "Started fresh".to_string(),
+        };
+        let m = self.add_message(id, "note", &said, json!({ "kind": "fresh" }))?;
+        crate::history::save(self, id);
+        self.thread_changed(id);
+        Ok(m)
+    }
+
+    /// The agent ⌥⌘ talks to: the one set (`set`: an agent the user started, not one filed under
+    /// another), else the one kept, else a new one on the default engine.
+    pub fn main_agent(&self, set: Option<&str>) -> anyhow::Result<Thread> {
+        if let Some(id) = set {
+            let t = self.view(self.db(|d| d.get_thread(id))?);
+            if t.parent.is_some() || t.schedule.is_some() {
+                bail!("a chat Dune Bot started on its own can't be the main agent");
+            }
+            let was = self.db(|d| d.get_setting(MAIN_AGENT))?;
+            self.db(|d| d.set_setting(MAIN_AGENT, id))?;
+            // What was allowed "for this chat" there goes: the main agent's OKs are for one step.
+            self.grants.lock().unwrap().retain(|(t, _)| t != id);
+            for c in was.iter().map(String::as_str).chain([id]) {
+                self.thread_changed(c);
+            }
+            return Ok(self.view(t));
+        }
+        let kept = self.db(|d| d.get_setting(MAIN_AGENT))?.filter(|s| !s.is_empty());
+        if let Some(t) = kept.and_then(|id| self.db(|d| d.get_thread(&id)).ok()) {
+            return Ok(self.view(t));
+        }
+        let engine = self.db(|d| d.get_setting("pref.agent"))?.filter(|s| !s.is_empty()).unwrap_or_else(|| "claude".into());
+        let t = self.create_thread(&engine, "Main", None)?;
+        self.db(|d| d.set_setting(MAIN_AGENT, &t.id))?;
+        self.thread_changed(&t.id);
+        Ok(self.view(t))
+    }
+
+    /// The main agent, if there is one (`main_agent` makes one when there isn't).
+    pub fn main_thread(&self) -> Option<Thread> {
+        let id = self.db(|d| d.get_setting(MAIN_AGENT)).ok().flatten().filter(|s| !s.is_empty())?;
+        self.db(|d| d.get_thread(&id)).ok()
+    }
+
+    /// An agent runs on another engine from now on (the bar's picker, for the main agent). With
+    /// nothing said yet it just moves; with a conversation it starts fresh (an engine can't take over
+    /// another's session; refused while it works). An engine or bot that doesn't exist is refused.
+    pub async fn move_engine(self: &Arc<Self>, id: &str, engine: &str) -> anyhow::Result<()> {
+        let t = self.db(|d| d.get_thread(id))?;
+        if t.agent == engine {
+            return Ok(());
+        }
+        if self.db(|d| d.messages(id))?.is_empty() {
+            crate::team::engine(self, engine).map_err(|e| anyhow!(e))?;
+            self.db(|d| d.set_thread_agent(id, engine))?;
+            self.thread_changed(id);
+            return Ok(());
+        }
+        self.start_fresh(id, Some(engine)).await.map(|_| ())
+    }
+
+    /// `move_engine` once the agent is done working: one running as a deleted bot couldn't take the
+    /// next question. Nothing to do if it's moved meanwhile (another pick) or been deleted.
+    pub fn move_engine_when_free(self: &Arc<Self>, id: &str, from: &str, engine: &str) {
+        let (app, id, from, engine) = (self.clone(), id.to_string(), from.to_string(), engine.to_string());
+        tokio::spawn(async move {
+            loop {
+                match app.db(|d| d.get_thread(&id)) {
+                    Ok(t) if t.agent == from => {}
+                    _ => return,
+                }
+                if !app.busy.lock().unwrap().contains(&id) {
+                    if let Err(e) = app.move_engine(&id, &engine).await {
+                        eprintln!("dunebot-core: the main agent stays on the deleted bot: {e}");
+                    }
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            }
+        });
+    }
+
+    /// The engine for new agents changed (the menu bar, the bar): a main agent with nothing said yet
+    /// goes with it, having nothing to lose; one with a conversation keeps its engine and what it
+    /// remembers (the bar's picker moves it, with `move_engine`). Never refuses the pick.
+    pub async fn main_follows_new(self: &Arc<Self>, engine: &str) {
+        let Some(t) = self.main_thread() else { return };
+        if t.agent == engine || !self.db(|d| d.messages(&t.id)).is_ok_and(|m| m.is_empty()) {
+            return;
+        }
+        if let Err(e) = self.move_engine(&t.id, engine).await {
+            eprintln!("dunebot-core: the main agent stays on its engine: {e}");
+        }
+    }
+
+    /// Says a chat changed, as the user sees it (its state included), and so does the agent it's
+    /// filed under, whose `overall` state may have changed with it.
+    pub fn thread_changed(&self, id: &str) {
+        let Ok(all) = self.views() else { return };
+        let Some(t) = all.iter().find(|t| t.id == id) else { return };
+        self.out.event("thread.updated", json!({ "thread": t }));
+        if let Some(up) = t.parent.as_deref().and_then(|p| all.iter().find(|t| t.id == p)) {
+            self.out.event("thread.updated", json!({ "thread": up }));
+        }
+    }
+
+    /// One chat as the user sees it (`views` has the reasoning).
+    pub fn view(&self, t: Thread) -> Thread {
+        let id = t.id.clone();
+        self.views().ok().and_then(|all| all.into_iter().find(|v| v.id == id)).unwrap_or(t)
+    }
+
+    /// Every chat, newest first, as the user sees it: each with its own state, what it's filed under
+    /// (a bot's handoff: the chat it all started in; a scheduled run: its schedule) and, for the
+    /// rest, the most pressing state among it and the chats filed under it.
+    pub fn views(&self) -> anyhow::Result<Vec<Thread>> {
+        let (mut all, from, runs, main) =
+            self.db(|d| Ok((d.list_threads()?, d.settings_with_prefix("team.from.")?, d.scheduled_chats()?, d.get_setting(MAIN_AGENT)?)))?;
+        let busy = self.busy.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let asking: HashSet<String> = self.pending.lock().unwrap_or_else(|e| e.into_inner()).values().map(|p| p.thread_id.clone()).collect();
+        let ids: HashSet<String> = all.iter().map(|t| t.id.clone()).collect();
+        for t in all.iter_mut() {
+            t.state = own_state(t, busy.contains(&t.id), asking.contains(&t.id)).to_string();
+            // Up the handoffs to the chat it all started in (at most a few; a loop can't trap it).
+            let mut root = t.id.clone();
+            for _ in 0..8 {
+                match from.get(&root).filter(|up| !up.is_empty() && ids.contains(*up)) {
+                    Some(up) => root = up.clone(),
+                    None => break,
+                }
+            }
+            t.parent = (root != t.id).then_some(root);
+            t.schedule = if t.parent.is_none() { runs.get(&t.id).copied() } else { None };
+            t.main = main.as_deref() == Some(t.id.as_str());
+        }
+        let mut overall: HashMap<String, &'static str> = HashMap::new();
+        for t in &all {
+            let at = t.parent.clone().unwrap_or_else(|| t.id.clone());
+            let e = overall.entry(at).or_insert("idle");
+            *e = more_pressing(e, &t.state);
+        }
+        for t in all.iter_mut() {
+            t.overall = match t.parent {
+                Some(_) => t.state.clone(),
+                None => overall.get(&t.id).copied().unwrap_or("idle").to_string(),
+            };
+        }
+        Ok(all)
     }
 
     pub fn add_message(&self, thread_id: &str, role: &str, text: &str, meta: Value) -> anyhow::Result<Message> {
@@ -543,6 +708,9 @@ impl App {
         }
         if key == "agent.anthropicModel" || key == "agent.openaiModel" {
             crate::api_agent::check_model(value)?;
+        }
+        if key == "crew" && !matches!(value, "right" | "left" | "off") {
+            bail!("crew is \"right\", \"left\" or \"off\"");
         }
         if key == "updates.check" && !matches!(value, "on" | "off") {
             bail!("updates.check is \"on\" or \"off\"");
@@ -664,12 +832,13 @@ impl App {
             Mode::Always => "allowed (always)",
             // (Auto has been decided above: it never gets here as Auto.)
             Mode::Ask | Mode::Auto => {
-                if !from_phone && self.grants.lock().unwrap().contains(&(thread_id.to_string(), action)) {
+                let once = from_phone || self.once_only(thread_id, action);
+                if !once && self.grants.lock().unwrap().contains(&(thread_id.to_string(), action)) {
                     "allowed (this chat)"
                 } else {
                     match self.ask(thread_id, action, target, shown, why.as_deref()).await {
                         Some(Decision::Once) => "approved once",
-                        Some(Decision::Chat) if from_phone || action.once_only() => "approved once",
+                        Some(Decision::Chat) if once => "approved once",
                         Some(Decision::Chat) => {
                             self.grants.lock().unwrap().insert((thread_id.to_string(), action));
                             "approved for this chat"
@@ -690,6 +859,13 @@ impl App {
         Ok(())
     }
 
+    /// Whether an OK for `action` in this chat is for this one step only: always for some actions,
+    /// and for everything the main agent does. ⌥⌘ talks to it all day, so "for this chat" there
+    /// would last days (2026-12-08: no standing permissions from the bar).
+    fn once_only(&self, thread_id: &str, action: Action) -> bool {
+        action.once_only() || self.db(|d| d.get_setting(MAIN_AGENT)).ok().flatten().as_deref() == Some(thread_id)
+    }
+
     /// `shown`: what the card shows (the detail without the gate's reason); `why` (Auto, the phone)
     /// says why this one asks.
     async fn ask(&self, thread_id: &str, action: Action, target: &str, shown: &str, why: Option<&str>) -> Option<Decision> {
@@ -697,7 +873,7 @@ impl App {
         let (tx, rx) = oneshot::channel();
         let meta = json!({
             "approvalId": id, "action": action.key(), "label": action.label(),
-            "target": target, "detail": shown, "why": why, "status": "pending", "onceOnly": action.once_only(),
+            "target": target, "detail": shown, "why": why, "status": "pending", "onceOnly": self.once_only(thread_id, action),
         });
         let msg = self.add_message(thread_id, "approval", action.label(), meta.clone()).ok()?;
         self.pending.lock().unwrap().insert(id.clone(), Pending { tx, thread_id: thread_id.to_string(), shown: std::time::Instant::now() });
@@ -705,8 +881,10 @@ impl App {
             "approval.request",
             json!({ "approvalId": id, "threadId": thread_id, "label": action.label(), "target": target }),
         );
+        self.thread_changed(thread_id); // it needs the user now
         let answer = tokio::time::timeout(APPROVAL_WAIT, rx).await.ok().and_then(Result::ok);
         self.pending.lock().unwrap().remove(&id);
+        self.thread_changed(thread_id);
         let status = match answer {
             Some(Decision::Once) => "approved-once",
             Some(Decision::Chat) => "approved-chat",
@@ -758,6 +936,33 @@ impl App {
         for id in ids {
             let _ = self.respond(&id, "deny");
         }
+    }
+}
+
+/// The setting naming the main agent (not a pref: set through `threads.main`, which checks it).
+const MAIN_AGENT: &str = "main.agent";
+
+/// A chat's own state: asking for an OK, working, or how its last turn ended if the user hasn't
+/// looked since ("done", "failed"); else idle. Stopped by the user is idle.
+pub fn own_state(t: &Thread, busy: bool, asking: bool) -> &'static str {
+    let unseen = t.finished_at > t.seen_at;
+    match () {
+        _ if asking => "needs-you",
+        _ if busy => "working",
+        _ if unseen && t.last == "failed" => "failed",
+        _ if unseen && t.last == "done" => "done",
+        _ => "idle",
+    }
+}
+
+/// The state to show of two: asking first, then a failure, working, done, idle.
+pub fn more_pressing(a: &'static str, b: &str) -> &'static str {
+    const ORDER: [&str; 5] = ["needs-you", "failed", "working", "done", "idle"];
+    let rank = |s: &str| ORDER.iter().position(|o| *o == s).unwrap_or(ORDER.len());
+    if rank(b) < rank(a) {
+        ORDER[rank(b)]
+    } else {
+        a
     }
 }
 

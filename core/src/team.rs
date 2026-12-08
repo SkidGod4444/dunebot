@@ -253,7 +253,7 @@ pub fn save(app: &App, p: &Value) -> anyhow::Result<Bot> {
 
 /// Removes a bot. Its chats stay (they can't take new messages); the bar's pick, if it was this bot,
 /// goes back to the engine it ran on.
-pub fn delete(app: &App, id: &str) -> anyhow::Result<()> {
+pub fn delete(app: &App, id: &str) -> anyhow::Result<Bot> {
     let bot = get(app, id).ok_or_else(|| anyhow!("That bot no longer exists."))?;
     app.db(|d| d.bot_delete(id))?;
     if app.db(|d| d.get_setting("pref.agent")).ok().flatten().as_deref() == Some(id) {
@@ -261,10 +261,18 @@ pub fn delete(app: &App, id: &str) -> anyhow::Result<()> {
     }
     let _ = app.db(|d| d.ledger_add(None, "bot", &bot.name, "deleted", ""));
     changed(app);
-    Ok(())
+    Ok(bot)
 }
 
 /// The engine a chat's agent runs on: a bot's engine, or the agent itself. The error is for the user.
+/// What the user calls it: a bot's name, or the engine's ("Claude Code").
+pub fn display_name(app: &App, agent: &str) -> String {
+    match get(app, agent) {
+        Some(b) if is_bot(agent) => b.name,
+        _ => crate::history::agent_name(agent).to_string(),
+    }
+}
+
 pub fn engine(app: &App, agent: &str) -> Result<String, String> {
     if !is_bot(agent) {
         return Ok(agent.to_string());
@@ -613,6 +621,8 @@ mod tests {
         out: UnboundedReceiver<String>,
         seen: Vec<Value>,
         next: u64,
+        /// Where the next `card_in` starts looking.
+        mark: usize,
     }
 
     impl Rig {
@@ -621,7 +631,7 @@ mod tests {
             std::fs::create_dir_all(&dir).unwrap();
             let store = crate::store::Store::open(&dir.join("t.db")).unwrap();
             let (out, rx) = crate::protocol::Out::capture();
-            Rig { app: Arc::new(App::new(out, store, dir)), out: rx, seen: Vec::new(), next: 0 }
+            Rig { app: Arc::new(App::new(out, store, dir)), out: rx, seen: Vec::new(), next: 0, mark: 0 }
         }
 
         fn drain(&mut self) {
@@ -734,11 +744,26 @@ mod tests {
         assert_eq!(listed["bots"][0]["role"], "Tightens drafts");
         assert!(r.call("bots.save", json!({ "id": "bot-nope", "name": "X", "role": "x", "engine": "echo" })).await.unwrap_err().contains("no longer exists"));
 
-        // Picked in the bar, then deleted: the bar goes back to the engine it ran on.
+        // Picked in the bar, then deleted: the bar goes back to the engine it ran on, and so does the
+        // main agent that ran as it (else ⌥⌘ would only hear "this chat's bot was deleted").
+        let main = r.call("threads.main", json!({})).await.unwrap()["id"].as_str().unwrap().to_string();
         r.call("prefs.set", json!({ "key": "agent", "value": id })).await.unwrap();
+        assert_eq!(r.app.db(|d| d.get_thread(&main)).unwrap().agent, id);
         r.call("bots.delete", json!({ "id": id })).await.unwrap();
         assert_eq!(r.call("bots.list", json!({})).await.unwrap(), json!({ "bots": [] }));
         assert_eq!(r.app.db(|d| d.get_setting("pref.agent")).unwrap().as_deref(), Some("echo"));
+        assert_eq!(r.app.db(|d| d.get_thread(&main)).unwrap().agent, "echo");
+        // Deleted while the main agent works as it: it moves once that turn ends.
+        let busy_bot = r.call("bots.save", json!({ "name": "Busy", "role": "Works", "engine": "echo" })).await.unwrap();
+        let busy_id = busy_bot["id"].as_str().unwrap().to_string();
+        r.call("prefs.set", json!({ "key": "agent", "value": busy_id })).await.unwrap();
+        assert_eq!(r.app.db(|d| d.get_thread(&main)).unwrap().agent, busy_id);
+        r.app.busy.lock().unwrap().insert(main.clone());
+        r.call("bots.delete", json!({ "id": busy_id })).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        assert_eq!(r.app.db(|d| d.get_thread(&main)).unwrap().agent, busy_id, "not mid-turn");
+        r.app.busy.lock().unwrap().remove(&main);
+        until("the main agent moved", 5, || r.app.db(|d| d.get_thread(&main)).unwrap().agent == "echo").await;
         assert!(r.call("bots.delete", json!({ "id": id })).await.is_err());
         let ledger = r.app.db(|d| d.ledger_list(50)).unwrap();
         assert!(["added", "changed", "deleted"].iter().all(|d| ledger.iter().any(|l| l.action == "bot" && l.decision == *d)));
@@ -759,6 +784,192 @@ mod tests {
         r.call("bots.delete", json!({ "id": w.id })).await.unwrap();
         let e = r.call("threads.send", json!({ "id": chat.id, "text": "again" })).await.unwrap_err();
         assert!(e.contains("bot was deleted"), "{e}");
+    }
+
+    /// A chat as the windows see it (`threads.list`): (state, overall, parent).
+    async fn agent_of(r: &mut Rig, id: &str) -> (String, String, Option<String>) {
+        let all = r.call("threads.list", json!({})).await.unwrap();
+        let t = all.as_array().unwrap().iter().find(|t| t["id"] == id).expect("listed").clone();
+        (t["state"].as_str().unwrap().into(), t["overall"].as_str().unwrap().into(), t["parent"].as_str().map(String::from))
+    }
+
+    /// The next card in `chat` (one shown since `r.mark`).
+    async fn agent_list(r: &mut Rig) -> Vec<Value> {
+        r.call("threads.list", json!({})).await.unwrap().as_array().unwrap().clone()
+    }
+
+    async fn card_in(r: &mut Rig, chat: &str) -> String {
+        let from = r.mark;
+        until("a card", 10, || { r.drain(); r.seen[from..].iter().any(|m| m["event"] == "approval.request" && m["threadId"] == chat) }).await;
+        let c = r.seen[from..].iter().find(|m| m["event"] == "approval.request" && m["threadId"] == chat).unwrap()["approvalId"].as_str().unwrap().to_string();
+        r.mark = r.seen.iter().rposition(|m| m["approvalId"] == c.as_str()).unwrap() + 1;
+        tokio::time::sleep(Duration::from_millis(600)).await; // the card is read before it's answered
+        c
+    }
+
+    #[tokio::test]
+    async fn an_agents_state_follows_its_turns_and_its_handoffs() {
+        let mut r = Rig::new();
+        r.app.set_mode("run-command", "ask").unwrap();
+        let lead = r.bot("Lead", "Plans").await;
+        let ops = r.bot("Ops", "Runs commands carefully").await;
+        let chat = r.chat(&lead.id);
+        assert_eq!(agent_of(&mut r, &chat.id).await, ("idle".into(), "idle".into(), None));
+
+        // The handoff's chat is filed under the agent that asked, and its card shows on that agent.
+        r.say(&chat, "ask Ops run echo theirs").await;
+        until("Ops's chat", 10, || !r.chats_of(&ops).is_empty()).await;
+        let o = r.chats_of(&ops).remove(0);
+        let card = card_in(&mut r, &o.id).await;
+        assert_eq!(agent_of(&mut r, &o.id).await, ("needs-you".into(), "needs-you".into(), Some(chat.id.clone())));
+        assert_eq!(agent_of(&mut r, &chat.id).await, ("working".into(), "needs-you".into(), None));
+        let told = r.seen.iter().rev().find(|m| m["event"] == "thread.updated" && m["thread"]["id"] == chat.id.as_str()).unwrap();
+        assert_eq!(told["thread"]["overall"], "needs-you", "the asking agent is told too");
+
+        // Done: news until the user looks at the agent, which covers what's filed under it.
+        r.call("approvals.respond", json!({ "id": card, "decision": "once" })).await.unwrap();
+        ended(&r.app, &chat.id).await;
+        assert_eq!(agent_of(&mut r, &chat.id).await, ("done".into(), "done".into(), None));
+        let from = r.seen.len();
+        r.call("threads.seen", json!({ "id": chat.id })).await.unwrap();
+        assert_eq!(agent_of(&mut r, &chat.id).await, ("idle".into(), "idle".into(), None));
+        assert_eq!(agent_of(&mut r, &o.id).await.0, "idle");
+        r.drain();
+        let told = r.seen[from..].iter().any(|m| m["event"] == "thread.updated" && m["thread"]["id"] == o.id.as_str() && m["thread"]["state"] == "idle");
+        assert!(told, "the windows hear the chat filed under it is seen too");
+
+        // A failed turn is news too; one the user stopped isn't.
+        r.say(&chat, "ask Painter draw it").await;
+        ended(&r.app, &chat.id).await;
+        r.say(&chat, "run echo stop-me").await;
+        let _ = card_in(&mut r, &chat.id).await;
+        r.call("threads.cancel", json!({ "id": chat.id })).await.unwrap();
+        ended(&r.app, &chat.id).await;
+        assert_eq!(agent_of(&mut r, &chat.id).await.0, "idle", "stopped by the user");
+
+        // A scheduled run is filed under its schedule.
+        let run = r.chat(agent::ECHO);
+        r.app.db(|d| d.scheduled_add(&run.id, 7)).unwrap();
+        let all = r.call("threads.list", json!({})).await.unwrap();
+        let v = all.as_array().unwrap().iter().find(|t| t["id"] == run.id.as_str()).unwrap().clone();
+        assert_eq!((v["schedule"].as_i64(), v.get("parent")), (Some(7), None));
+
+        // Deleted: with what it asked its bots (left behind, that would become an agent of its own).
+        let gone = r.call("threads.delete", json!({ "id": chat.id })).await.unwrap();
+        assert_eq!(gone["deleted"], 2);
+        assert!(r.chats_of(&ops).is_empty() && agent_list(&mut r).await.iter().all(|t| t["id"] != o.id.as_str()));
+        assert!(agent_list(&mut r).await.iter().any(|t| t["id"] == run.id.as_str()), "a schedule's run isn't the agent's");
+    }
+
+    #[tokio::test]
+    async fn start_fresh_forgets_the_session_and_what_was_allowed() {
+        let mut r = Rig::new();
+        r.app.set_mode("run-command", "ask").unwrap();
+        let chat = r.chat(agent::ECHO);
+        r.say(&chat, "run echo one").await;
+        let card = card_in(&mut r, &chat.id).await;
+        r.call("approvals.respond", json!({ "id": card, "decision": "chat" })).await.unwrap();
+        ended(&r.app, &chat.id).await;
+        r.app.db(|d| d.set_setting(&format!("session.{}", chat.id), "engine-session-1")).unwrap();
+
+        let fresh = r.call("threads.fresh", json!({ "id": chat.id })).await.unwrap();
+        assert_eq!((fresh["message"]["role"].as_str(), fresh["message"]["meta"]["kind"].as_str()), (Some("note"), Some("fresh")));
+        assert_eq!(r.app.db(|d| d.get_setting(&format!("session.{}", chat.id))).unwrap().as_deref(), Some(""), "the next message starts a new session");
+        // "For this chat" went with the old conversation: a card again (card_in times out otherwise).
+        r.say(&chat, "run echo two").await;
+        let card = card_in(&mut r, &chat.id).await;
+        let still = r.call("threads.fresh", json!({ "id": chat.id })).await;
+        assert!(still.unwrap_err().contains("still working"));
+        r.call("approvals.respond", json!({ "id": card, "decision": "deny" })).await.unwrap();
+        ended(&r.app, &chat.id).await;
+        assert!(r.app.db(|d| d.messages(&chat.id)).unwrap().iter().any(|m| m.role == "user" && m.text == "run echo one"), "what was said stays");
+
+        // Another engine: fresh on it from now on; one that doesn't exist is refused.
+        let bot = r.bot("Writer", "Writes").await;
+        let m = r.call("threads.fresh", json!({ "id": chat.id, "engine": bot.id })).await.unwrap();
+        assert_eq!(m["message"]["text"], "Started fresh on Writer");
+        assert_eq!(r.app.db(|d| d.get_thread(&chat.id)).unwrap().agent, bot.id);
+        assert!(r.call("threads.fresh", json!({ "id": chat.id, "engine": "bot-gone" })).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn the_main_agent_is_kept_and_is_one_the_user_started() {
+        let mut r = Rig::new();
+        r.app.set_pref("agent", agent::ECHO).unwrap();
+        let main = r.call("threads.main", json!({})).await.unwrap();
+        assert_eq!((main["title"].as_str(), main["agent"].as_str()), (Some("Main"), Some(agent::ECHO)));
+        // Another engine for new agents (the menu bar, the bar): the main agent, nothing said yet, goes
+        // with it, without a "started fresh" line.
+        let writer = r.bot("Writer", "Writes").await;
+        r.call("prefs.set", json!({ "key": "agent", "value": writer.id })).await.unwrap();
+        let id = main["id"].as_str().unwrap().to_string();
+        assert_eq!(r.app.db(|d| d.get_thread(&id)).unwrap().agent, writer.id);
+        assert!(r.app.db(|d| d.messages(&id)).unwrap().is_empty());
+        r.call("prefs.set", json!({ "key": "agent", "value": agent::ECHO })).await.unwrap();
+        assert_eq!(r.call("threads.main", json!({})).await.unwrap()["id"], main["id"], "kept");
+        assert_eq!(agent_list(&mut r).await.iter().filter(|t| t["main"] == true).count(), 1, "marked in the list");
+
+        // Its OKs are for one step: its card offers no "for this chat", and that answer counts once.
+        r.app.set_mode("run-command", "ask").unwrap();
+        let m = Thread { id: main["id"].as_str().unwrap().into(), agent: agent::ECHO.into(), ..Default::default() };
+        for _ in 0..2 {
+            r.say(&m, "run echo hi").await;
+            let card = card_in(&mut r, &m.id).await;
+            let shown = r.app.db(|d| d.messages(&m.id)).unwrap().into_iter().rev().find(|x| x.role == "approval").unwrap();
+            assert_eq!(shown.meta["onceOnly"], true);
+            r.call("approvals.respond", json!({ "id": card, "decision": "chat" })).await.unwrap();
+            ended(&r.app, &m.id).await; // and the second time round it asks again (card_in)
+        }
+        // With a conversation, the engine for new agents changing leaves it, and what it remembers,
+        // be; saved even while it works.
+        r.say(&m, "run echo mid-turn").await;
+        let card = card_in(&mut r, &m.id).await;
+        r.call("prefs.set", json!({ "key": "agent", "value": writer.id })).await.unwrap();
+        assert_eq!(r.app.db(|d| d.get_setting("pref.agent")).unwrap().as_deref(), Some(writer.id.as_str()));
+        assert_eq!(r.app.db(|d| d.get_thread(&m.id)).unwrap().agent, agent::ECHO);
+        // The bar's picker moves it: refused while it works, then fresh on the new engine.
+        let busy = r.call("threads.engine", json!({ "id": m.id, "engine": writer.id })).await;
+        assert!(busy.unwrap_err().contains("still working"));
+        r.call("approvals.respond", json!({ "id": card, "decision": "deny" })).await.unwrap();
+        ended(&r.app, &m.id).await;
+        assert!(!r.app.db(|d| d.messages(&m.id)).unwrap().iter().any(|x| x.role == "note"), "no fresh start yet");
+        r.call("threads.engine", json!({ "id": m.id, "engine": writer.id })).await.unwrap();
+        let last = r.app.db(|d| d.messages(&m.id)).unwrap().pop().unwrap();
+        assert_eq!((last.role.as_str(), last.text.as_str()), ("note", "Started fresh on Writer"));
+        assert_eq!(r.app.db(|d| d.get_thread(&m.id)).unwrap().agent, writer.id);
+        r.call("threads.engine", json!({ "id": m.id, "engine": agent::ECHO })).await.unwrap();
+        r.call("prefs.set", json!({ "key": "agent", "value": agent::ECHO })).await.unwrap();
+
+        r.app.set_mode("run-command", "always").unwrap();
+        let lead = r.bot("Lead", "Plans").await;
+        let ops = r.bot("Ops", "Runs commands").await;
+        let chat = r.chat(&lead.id);
+        r.say(&chat, "ask Ops run echo x").await;
+        ended(&r.app, &chat.id).await;
+        let o = r.chats_of(&ops).remove(0);
+        assert!(r.call("threads.main", json!({ "id": o.id })).await.unwrap_err().contains("on its own"));
+        // What a chat was allowed "for this chat" goes when it becomes the main agent.
+        r.app.set_mode("run-command", "ask").unwrap();
+        r.say(&chat, "run echo before").await;
+        let card = card_in(&mut r, &chat.id).await;
+        r.call("approvals.respond", json!({ "id": card, "decision": "chat" })).await.unwrap();
+        ended(&r.app, &chat.id).await;
+        assert_eq!(r.call("threads.main", json!({ "id": chat.id })).await.unwrap()["id"], chat.id.as_str());
+        assert_eq!(r.call("threads.main", json!({})).await.unwrap()["id"], chat.id.as_str());
+        let mains: Vec<Value> = agent_list(&mut r).await.into_iter().filter(|t| t["main"] == true).collect();
+        assert_eq!((mains.len(), mains[0]["id"].as_str()), (1, Some(chat.id.as_str())), "moved, not added");
+        r.say(&chat, "run echo after").await;
+        let card = card_in(&mut r, &chat.id).await; // asks again
+        r.call("approvals.respond", json!({ "id": card, "decision": "deny" })).await.unwrap();
+        ended(&r.app, &chat.id).await;
+
+        r.call("threads.rename", json!({ "id": chat.id, "title": "  Launch   planner " })).await.unwrap();
+        assert_eq!(r.app.db(|d| d.get_thread(&chat.id)).unwrap().title, "Launch planner");
+        assert!(r.call("threads.rename", json!({ "id": chat.id, "title": "   " })).await.is_err());
+
+        r.call("threads.delete", json!({ "id": chat.id })).await.unwrap();
+        let again = r.call("threads.main", json!({})).await.unwrap();
+        assert!(again["id"] != chat.id.as_str() && again["title"] == "Main", "a deleted main agent is replaced");
     }
 
     #[tokio::test]

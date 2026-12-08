@@ -158,6 +158,9 @@ pub fn render(t: &Thread, msgs: &[Message]) -> String {
                     attr(status)
                 ));
             }
+            "note" if m.meta.get("kind").and_then(Value::as_str) == Some("fresh") => {
+                s.push_str(&format!("\n<Fresh time={} />\n", attr(&when.to_string())));
+            }
             "approval" => {
                 let get = |k: &str| m.meta.get(k).and_then(Value::as_str).unwrap_or("").to_string();
                 let target: String = get("target").chars().take(300).collect();

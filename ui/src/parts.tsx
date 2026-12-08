@@ -163,14 +163,23 @@ export function Mascot({ size = 40 }: { size?: number }) {
   return <img src={mascot} width={size} height={size} alt="" draggable={false} className="shrink-0 select-none" />;
 }
 
-export function AgentAvatar({ id, size = 36, dot }: { id: string; size?: number; dot?: "busy" | "waiting" }) {
+/** The dot on an agent's picture: what it's doing, if that's worth a look. */
+export type Dot = "busy" | "waiting" | "failed" | "done";
+const DOT_LOOK: Record<Dot, string> = {
+  waiting: "bg-ink",
+  busy: "bg-ink/60 animate-pulse",
+  failed: "bg-[#d4483d]",
+  done: "bg-[#2f9e5b]",
+};
+
+export function AgentAvatar({ id, size = 36, dot }: { id: string; size?: number; dot?: Dot }) {
   const look = AGENT_LOOK[id] ?? botLook(id) ?? { short: id.slice(0, 2) };
   return (
     <span className="relative inline-grid shrink-0 place-items-center bg-[#3a3a3c] text-[#fff]" style={{ width: size, height: size, borderRadius: size * 0.3 }}>
       <span className="font-pixel leading-none" style={{ fontSize: size * 0.46 }}>{look.short}</span>
       {dot && (
         <span
-          className={`absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-side ${dot === "waiting" ? "bg-ink" : "bg-ink/60 animate-pulse"}`}
+          className={`absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-side ${DOT_LOOK[dot]}`}
         />
       )}
     </span>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { FolderOpen, Play } from "lucide-react";
-import { agentName, call, errorText, loadAgents, openThread, toast, useStore, type Schedule } from "./store";
+import { agentName, call, errorText, loadAgents, openThread, shownState, STATE_TEXT, toast, useStore, type Schedule } from "./store";
 import { DeleteButton, LoadProblem } from "./parts";
 import { when } from "./format";
 import { PageShell, Switch } from "./ui";
@@ -20,6 +20,19 @@ export function Schedules() {
   const agents = useStore((s) => s.agents);
   const prefAgent = useStore((s) => s.prefs.agent);
   const chats = useStore((s) => s.threads.length); // a run makes a chat: reload then
+  // Each schedule's runs as the user sees them: the newest one's state shows on the schedule.
+  const threads = useStore((s) => s.threads);
+  const runs = threads.filter((t) => t.schedule != null); // (filtered here: a new list from the store's pick re-renders forever)
+  const busy = useStore((s) => s.busy);
+  const waiting = useStore((s) => s.waiting);
+  // The run that most needs a look (an older one waiting for an OK too), else the newest.
+  const lastRun = (id: number) => {
+    const all = runs
+      .filter((r) => r.schedule === id)
+      .map((t) => ({ t, state: shownState(t, !!busy[t.id], (waiting[t.id] ?? 0) > 0, false) }))
+      .sort((a, b) => b.t.createdAt - a.t.createdAt);
+    return all.find((r) => r.state === "needs-you") ?? all.find((r) => r.state === "failed") ?? all.find((r) => r.state !== "idle") ?? all[0];
+  };
   const installed = (agents ?? []).filter((a) => a.installed);
   const [prompt, setPrompt] = useState("");
   const [agent, setAgent] = useState("");
@@ -149,6 +162,17 @@ export function Schedules() {
                     </button>
                   </>
                 )}
+                {(() => {
+                  const r = lastRun(s.id);
+                  return r && STATE_TEXT[r.state] ? (
+                    <>
+                      {" · "}
+                      <button onClick={() => openThread(r.t.id)} className="font-medium text-ink underline-offset-2 hover:underline">
+                        {STATE_TEXT[r.state]}
+                      </button>
+                    </>
+                  ) : null;
+                })()}
               </p>
             </div>
             <button

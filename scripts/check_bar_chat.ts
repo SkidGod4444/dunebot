@@ -1,27 +1,63 @@
-// The bar's one chat: it goes on while in use and is left after a minute with no question or answer.
-// `bun scripts/check_bar_chat.ts`
-(globalThis as any).window = { dunebot: { platform: "darwin", onEvent() {}, call: async () => ({}) } };
-const { barChatLive, BAR_IDLE_MS } = await import("../ui/src/store");
+// The bar talks to the main agent: the same conversation however long it's quiet, until "Start
+// fresh"; a deleted main agent is replaced (the core makes it: threads.main). And how each agent's
+// state shows. `bun scripts/check_bar_chat.ts`
+const asked: { method: string; params?: any }[] = [];
+let mainId = "m1";
+(globalThis as any).window = {
+  dunebot: {
+    platform: "darwin",
+    onEvent() {},
+    call: async (method: string, params?: any) => {
+      asked.push({ method, params });
+      if (method === "threads.main") return { id: mainId, title: "Main", agent: "claude", cwd: "~", createdAt: 0, updatedAt: 0, preview: "", main: true };
+      if (method === "threads.get") return { thread: { id: params.id }, messages: [] };
+      if (method === "prefs.set") return { prefs: { [params.key]: params.value } };
+      return {};
+    },
+  },
+};
+const { sendFromBar, set, morePressing, shownState, pickMainEngine } = await import("../ui/src/store");
 
-const now = 1_000_000_000;
-const thread = (updatedAt: number, agent = "claude") => ({ id: "t", title: "", agent, cwd: "~", createdAt: 0, updatedAt, preview: "" });
-const msg = (createdAt: number) => ({ id: "m", threadId: "t", role: "assistant" as const, text: "", meta: {}, createdAt });
-const base = { messages: {}, busy: {}, waiting: {}, prefs: { agent: "claude" } };
 let failed = 0;
 const check = (name: string, got: boolean, want: boolean) => {
   console.log(`${got === want ? "PASS" : "FAIL"} ${name}`);
   if (got !== want) failed++;
 };
-check("asked 10 s ago: same chat", barChatLive({ ...base, threads: [thread(now - 10_000)] }, "t", now), true);
-check("exactly a minute: same chat", barChatLive({ ...base, threads: [thread(now - BAR_IDLE_MS)] }, "t", now), true);
-check("61 s quiet: new chat", barChatLive({ ...base, threads: [thread(now - 61_000)] }, "t", now), false);
-check("an hour quiet: new chat", barChatLive({ ...base, threads: [thread(now - 3_600_000)] }, "t", now), false);
-check("answer arrived 5 s ago (chat list older): same chat", barChatLive({ ...base, threads: [thread(now - 120_000)], messages: { t: [msg(now - 5_000)] } }, "t", now), true);
-check("still working after 5 min: same chat", barChatLive({ ...base, threads: [thread(now - 300_000)], busy: { t: true } }, "t", now), true);
-check("waiting for an OK after 5 min: same chat", barChatLive({ ...base, threads: [thread(now - 300_000)], waiting: { t: 1 } }, "t", now), true);
-check("another agent picked: new chat", barChatLive({ ...base, threads: [thread(now, "codex")] }, "t", now), false);
-check("chat deleted: new chat", barChatLive({ ...base, threads: [] }, "t", now), false);
-check("no chat yet: new chat", barChatLive({ ...base, threads: [] }, null, now), false);
+const sentTo = () => asked.filter((a) => a.method === "threads.send").at(-1)?.params?.id;
+
+await sendFromBar("what's on my desktop?");
+check("first question: to the main agent", sentTo() === "m1", true);
+check("spoken: asked to keep it short", asked.filter((a) => a.method === "threads.send").at(-1)?.params?.spoken === true, true);
+const old = Date.now() - 3_600_000;
+set((s) => ({ threads: s.threads.map((t) => ({ ...t, updatedAt: old })) }));
+await sendFromBar("and the biggest file?");
+check("an hour later: the same agent", sentTo() === "m1", true);
+check("never a new chat from the bar", asked.some((a) => a.method === "threads.create"), false);
+// The bar showed another agent's card (bar:thread): a question still goes to the main agent.
+set((s) => ({ threads: [...s.threads, { id: "other", title: "Ops", agent: "codex", cwd: "~", createdAt: 0, updatedAt: 0, preview: "" }], activeId: "other" }));
+await sendFromBar("thanks");
+check("another agent's card shown: still the main agent", sentTo() === "m1", true);
+// Its engine picker is the main agent's: never another agent's whose card the bar shows. It moves
+// the main agent (threads.engine: fresh there if it said anything), then new agents' engine too.
+await pickMainEngine("codex");
+const moved = asked.findIndex((a) => a.method === "threads.engine");
+check("another engine: the main agent moved to it", moved >= 0 && asked[moved].params.id === "m1" && asked[moved].params.engine === "codex", true);
+check("then the engine for new agents", asked.findIndex((a, i) => i > moved && a.method === "prefs.set" && a.params.key === "agent" && a.params.value === "codex") > moved, true);
+check("never another agent moved or started fresh from here", asked.some((a) => (a.method === "threads.fresh" || a.method === "threads.engine") && a.params.id !== "m1"), false);
+mainId = "m2";
+set({ threads: [] }); // the main agent was deleted
+await sendFromBar("hello again");
+check("main agent deleted: a new one", sentTo() === "m2", true);
+
+const t = (state: any, overall = state) => ({ id: "t", title: "", agent: "claude", cwd: "~", createdAt: 0, updatedAt: 0, preview: "", state, overall });
+check("needs you beats everything", morePressing("working", "needs-you") === "needs-you", true);
+check("failed beats working", morePressing("working", "failed") === "failed", true);
+check("working beats done", morePressing("done", "working") === "working", true);
+check("a card here before the core says so", shownState(t("working"), true, true) === "needs-you", true);
+check("a turn started here before the core says so", shownState(t("idle"), true, false) === "working", true);
+check("its bot needs you: the agent shows it", shownState(t("idle", "needs-you"), false, false) === "needs-you", true);
+check("its own state only, for a filed row", shownState(t("idle", "needs-you"), false, false, false) === "idle", true);
+check("done stays news until looked at", shownState(t("done"), false, false) === "done", true);
 
 // Said while the answer was still coming: asked once it has ended and been read (ui/src/held.ts).
 const { hold, afterTurn, cardDone, readWaitOver } = await import("../ui/src/held");

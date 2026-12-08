@@ -1,4 +1,4 @@
-// The answer beside the pointer with the pointer over it: its buttons (Open chats, Close) show in the
+// The answer beside the pointer with the pointer over it: its buttons (Open in Agents, Close) show in the
 // row under the words, never over the answer (they sat over its first line before). Measures that.
 (async () => {
   const dm = window.__dm;

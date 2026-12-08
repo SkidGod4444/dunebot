@@ -5,12 +5,19 @@ import { Bar } from "./Bar";
 import { Setup } from "./Setup";
 import { Caption, showCaption, showNext } from "./Caption";
 import { Pointer } from "./Pointer";
+import { Crew } from "./Crew";
 import { Speaker } from "./speak";
-import { boot, bootBar, bootCaption, get, openThread, send, sendFromBar, set, startChat } from "./store";
+import { boot, bootBar, bootCaption, bootCrew, get, openThread, send, sendFromBar, set, startChat } from "./store";
 
 const isBar = location.hash === "#bar";
 const isSetup = location.hash.startsWith("#setup");
 const isCaption = location.hash === "#caption";
+// Your agents on the screen's edge: characters in a see-through window, no glass.
+const isCrew = location.hash === "#crew";
+if (isCrew) {
+  document.documentElement.classList.add("crew");
+  document.documentElement.dataset.material = "none";
+}
 // The bar and setup float over the desktop; the history window is a normal window.
 document.documentElement.dataset.os = window.dunebot.platform;
 if (isBar) document.documentElement.classList.add("bar", "floating");
@@ -28,8 +35,8 @@ window.dunebot.onLook((look) => {
 });
 // The highlight an agent points with when it teaches: drawn from what the app sends, no store.
 const isPointer = location.hash === "#pointer";
-createRoot(document.getElementById("root")!).render(isPointer ? <Pointer /> : isBar ? <Bar /> : isSetup ? <Setup /> : isCaption ? <Caption /> : <App />);
-if (!isSetup && !isPointer) (isBar ? bootBar() : isCaption ? bootCaption() : boot()).catch(() => set({ coreDown: true }));
+createRoot(document.getElementById("root")!).render(isPointer ? <Pointer /> : isCrew ? <Crew /> : isBar ? <Bar /> : isSetup ? <Setup /> : isCaption ? <Caption /> : <App />);
+if (!isSetup && !isPointer) (isCrew ? bootCrew() : isBar ? bootBar() : isCaption ? bootCaption() : boot()).catch(() => set({ coreDown: true }));
 else if (isSetup) window.dunebot.onEvent((m) => m.event === "core.exit" && set({ coreDown: true }));
 
 // for snapshot scripts

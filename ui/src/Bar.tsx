@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, Maximize2, Mic, Plus, Square } from "lucide-react";
-import { AGENT_LOOK, agentName, barChatLive, call, errorText, get, keysLabel, openThread, savePref, sendFromBar, set, toast as showToast, useStore, type Agent } from "./store";
+import { ArrowUp, Maximize2, Mic, RotateCcw, Square } from "lucide-react";
+import { AGENT_LOOK, agentName, call, errorText, get, keysLabel, openMain, openThread, pickMainEngine, sendFromBar, startFresh, toast as showToast, useStore, type Agent } from "./store";
 import { Mascot, Typing } from "./parts";
 import { botLook, useBots } from "./bots";
 import { afterTurn, cardDone, hold, READ_WAIT_MS, readWaitOver, type Held, type Step } from "./held";
@@ -31,8 +31,8 @@ async function ask(text: string, putBack: (t: string) => void) {
 
 /**
  * The bar is only where you ask: type (tap ⌥⌘) or talk (hold ⌥⌘, or the mic button). There's no
- * conversation in it; the answer appears beside the pointer and is read aloud, and the whole chat
- * is in Chats.
+ * conversation in it; the answer appears beside the pointer and is read aloud, and the whole
+ * conversation is the main agent's, in Agents.
  */
 export function Bar() {
   const ready = useStore((s) => s.ready);
@@ -42,6 +42,10 @@ export function Bar() {
   const activeId = useStore((s) => s.activeId);
   const thread = useStore((s) => s.threads.find((t) => t.id === s.activeId));
   const busy = useStore((s) => (s.activeId ? s.busy[s.activeId] : false));
+  // What's asked here goes to the main agent; the engine picker and Start fresh are its too, even
+  // while the bar shows another agent's card (bar:thread).
+  const main = useStore((s) => s.threads.find((t) => t.main));
+  const mainBusy = useStore((s) => s.threads.some((t) => t.main && (s.busy[t.id] || (s.waiting[t.id] ?? 0) > 0)));
   const prefAgent = useStore((s) => s.prefs.agent) ?? "claude";
   const toast = useStore((s) => s.toast);
   const [text, setText] = useState("");
@@ -62,7 +66,7 @@ export function Bar() {
   };
 
   const glassy = material !== "none";
-  const agent = thread?.agent ?? prefAgent;
+  const agent = main?.agent ?? prefAgent;
   const listening = voice.state === "listening";
   const transcribing = voice.state === "transcribing";
 
@@ -98,11 +102,13 @@ export function Bar() {
       input.current?.select();
     };
     focus();
-    // What you ask from the bar goes on in one chat (the card shows only its latest answer). A new chat
-    // after a minute with no question or answer, with "+", another agent, or when that chat was deleted.
+    // What you ask from the bar goes to the main agent (the card shows only its latest answer); its
+    // conversation goes on until "Start fresh". Back to it if another agent was opened here (a card
+    // of that agent's) or it was deleted.
     const freshen = () => {
       const s = get();
-      if (s.activeId && !barChatLive(s, s.activeId)) set({ activeId: null });
+      // (By the agent marked main: ★ in Agents may have made another one main since.)
+      if (!s.threads.some((t) => t.id === s.activeId && t.main)) openMain().catch(() => {});
     };
     const offFocus = window.dunebot.bar.onFocus((opts) => {
       if (opts?.fresh !== false) freshen();
@@ -136,6 +142,8 @@ export function Bar() {
     const offCardDone = window.dunebot.bar.onCardDone(() => apply(cardDone(held.current, get().activeId)));
     const offEvent = window.dunebot.onEvent((m) => {
       if (m.event === "voice.state" && m.state === "listening") freshen();
+      // The main agent's answer was on the card beside the pointer: seen, so it isn't news on the edge.
+      if (m.event === "turn.ended" && get().threads.some((t) => t.main && t.id === m.threadId)) call("threads.seen", { id: m.threadId }).catch(() => {});
       if (m.event === "turn.ended") return apply(afterTurn(held.current, String(m.threadId), String(m.status), get().activeId));
       if (m.event === "core.exit" && held.current) {
         const said = held.current.text;
@@ -184,14 +192,15 @@ export function Bar() {
     const t = text.trim();
     if (!t) return;
     // What you typed stays in the box for when this answer is done.
-    if (busy) return showToast("Still on the last question: wait for its answer, or press Stop.");
+    if (mainBusy) return showToast("Still on the last question: wait for its answer, or press Stop.");
     setText("");
     await ask(t, setText);
   }
 
+  // The engine for the main agent (and for new agents): another one starts the main agent fresh on
+  // it, since an engine can't take over another's conversation.
   async function pickAgent(id: string) {
-    if (!(await savePref("agent", id))) return;
-    if (thread && thread.agent !== id) set({ activeId: null });
+    await pickMainEngine(id);
     input.current?.focus();
   }
 
@@ -272,7 +281,7 @@ export function Bar() {
                     window.dunebot.bar.last();
                   }
                 }}
-                placeholder={coreDown ? "Dune Bot's core stopped. Quit and reopen it." : thread ? "Ask a follow-up…" : "What should I do on your computer?"}
+                placeholder={coreDown ? "Dune Bot's core stopped. Quit and reopen it." : main?.preview ? "Ask a follow-up…" : "What should I do on your computer?"}
                 className="no-drag field-sizing-content block max-h-40 min-h-9 w-full resize-none bg-transparent py-[7px] text-[16px] leading-[1.4] outline-none"
               />
             )}
@@ -310,17 +319,17 @@ export function Bar() {
                 <Mic size={17} />
               </button>
             )}
-            <label title={bots.length ? "Agent or bot for new chats" : "Agent for new chats"} className="relative flex h-8 items-center gap-1.5 rounded-full border border-line pr-2.5 pl-1 text-[12.5px] font-medium hover:border-muted/50">
+            <label title={bots.length ? "Engine or bot for the main agent" : "Engine for the main agent"} className="relative flex h-8 items-center gap-1.5 rounded-full border border-line pr-2.5 pl-1 text-[12.5px] font-medium hover:border-muted/50">
               <span className="grid size-6 place-items-center rounded-full bg-[#3a3a3c] font-pixel text-[11px] text-[#fff]">
                 {look.short}
               </span>
               {agentName(agent)}
               {installed.length + bots.length > 1 && (
-                <select value={agent} onChange={(e) => pickAgent(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Agent">
+                <select value={agent} onChange={(e) => pickAgent(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Engine">
                   {bots.length ? (
                     <>
                       {installed.length > 0 && (
-                        <optgroup label="Agents">
+                        <optgroup label="Engines">
                           {installed.map((a) => (
                             <option key={a.id} value={a.id}>
                               {a.name}
@@ -347,12 +356,21 @@ export function Bar() {
                 </select>
               )}
             </label>
-            {thread && (
-              <button title="New chat" aria-label="New chat" onClick={() => (set({ activeId: null }), input.current?.focus())} className="grid size-8 place-items-center rounded-full text-muted hover:bg-bubble hover:text-ink">
-                <Plus size={17} />
+            {main && (
+              <button
+                title="Start fresh"
+                aria-label="Start fresh"
+                disabled={mainBusy}
+                onClick={async () => {
+                  if (await startFresh(main.id)) showToast("Started fresh: the main agent's next message begins a new conversation.");
+                  input.current?.focus();
+                }}
+                className="grid size-8 place-items-center rounded-full text-muted hover:bg-bubble hover:text-ink disabled:opacity-40"
+              >
+                <RotateCcw size={16} />
               </button>
             )}
-            <button title="Open chats" aria-label="Open chats" onClick={() => window.dunebot.openMain(activeId ? `thread:${activeId}` : "chat")} className="grid size-8 place-items-center rounded-full text-muted hover:bg-bubble hover:text-ink">
+            <button title="Open in Agents" aria-label="Open in Agents" onClick={() => window.dunebot.openMain(activeId ? `thread:${activeId}` : "chat")} className="grid size-8 place-items-center rounded-full text-muted hover:bg-bubble hover:text-ink">
               <Maximize2 size={15} />
             </button>
           </div>

@@ -10,7 +10,7 @@
   const r = await call("prefs.set", { key: "agent", value: writer.id });
   dm.set({ prefs: r.prefs });
   const end = Date.now() + 5000;
-  const picker = () => document.querySelector("select[aria-label=Agent]");
+  const picker = () => document.querySelector("select[aria-label=Engine]");
   while (Date.now() < end && (picker()?.querySelectorAll("option").length ?? 0) < 3) await sleep(100);
   await sleep(200);
   const label = picker()?.closest("label");

@@ -161,6 +161,10 @@ pub fn history(app: &App, thread: &Thread) -> Value {
     let mut kept: Vec<Value> = Vec::new();
     let mut chars = 0;
     for m in msgs.iter().rev() {
+        // "Start fresh": nothing said before it goes to the engine.
+        if m.role == "note" && m.meta.get("kind").and_then(Value::as_str) == Some("fresh") {
+            break;
+        }
         if m.role != "user" && m.role != "assistant" {
             continue;
         }
