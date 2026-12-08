@@ -139,7 +139,8 @@ export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPrefere
   /** Linux (X11): whether the pointer is on a character now; the window takes clicks while it is. */
   function lookForPointer() {
     if (!win || win.isDestroyed() || !win.isVisible()) return;
-    const on = slotAt(win.getBounds(), screen.getCursorScreenPoint(), count, more, edge === "left" ? "left" : "right", rest) !== null;
+    // Resting, it's small, but pointed at (a name shown) it's grown to full size: its whole slot counts.
+    const on = slotAt(win.getBounds(), screen.getCursorScreenPoint(), count, more, edge === "left" ? "left" : "right", rest && !wide) !== null;
     if (on === overSlot) return;
     overSlot = on;
     applyMouse();

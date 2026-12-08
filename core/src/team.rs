@@ -753,6 +753,17 @@ mod tests {
         assert_eq!(r.call("bots.list", json!({})).await.unwrap(), json!({ "bots": [] }));
         assert_eq!(r.app.db(|d| d.get_setting("pref.agent")).unwrap().as_deref(), Some("echo"));
         assert_eq!(r.app.db(|d| d.get_thread(&main)).unwrap().agent, "echo");
+        // Deleted while the main agent works as it: it moves once that turn ends.
+        let busy_bot = r.call("bots.save", json!({ "name": "Busy", "role": "Works", "engine": "echo" })).await.unwrap();
+        let busy_id = busy_bot["id"].as_str().unwrap().to_string();
+        r.call("prefs.set", json!({ "key": "agent", "value": busy_id })).await.unwrap();
+        assert_eq!(r.app.db(|d| d.get_thread(&main)).unwrap().agent, busy_id);
+        r.app.busy.lock().unwrap().insert(main.clone());
+        r.call("bots.delete", json!({ "id": busy_id })).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        assert_eq!(r.app.db(|d| d.get_thread(&main)).unwrap().agent, busy_id, "not mid-turn");
+        r.app.busy.lock().unwrap().remove(&main);
+        until("the main agent moved", 5, || r.app.db(|d| d.get_thread(&main)).unwrap().agent == "echo").await;
         assert!(r.call("bots.delete", json!({ "id": id })).await.is_err());
         let ledger = r.app.db(|d| d.ledger_list(50)).unwrap();
         assert!(["added", "changed", "deleted"].iter().all(|d| ledger.iter().any(|l| l.action == "bot" && l.decision == *d)));

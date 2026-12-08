@@ -507,6 +507,27 @@ impl App {
         self.start_fresh(id, Some(engine)).await.map(|_| ())
     }
 
+    /// `move_engine` once the agent is done working: one running as a deleted bot couldn't take the
+    /// next question. Nothing to do if it's moved meanwhile (another pick) or been deleted.
+    pub fn move_engine_when_free(self: &Arc<Self>, id: &str, from: &str, engine: &str) {
+        let (app, id, from, engine) = (self.clone(), id.to_string(), from.to_string(), engine.to_string());
+        tokio::spawn(async move {
+            loop {
+                match app.db(|d| d.get_thread(&id)) {
+                    Ok(t) if t.agent == from => {}
+                    _ => return,
+                }
+                if !app.busy.lock().unwrap().contains(&id) {
+                    if let Err(e) = app.move_engine(&id, &engine).await {
+                        eprintln!("dunebot-core: the main agent stays on the deleted bot: {e}");
+                    }
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            }
+        });
+    }
+
     /// The engine for new agents changed (the menu bar, the bar): a main agent with nothing said yet
     /// goes with it, having nothing to lose; one with a conversation keeps its engine and what it
     /// remembers (the bar's picker moves it, with `move_engine`). Never refuses the pick.

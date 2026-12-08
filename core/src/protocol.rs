@@ -323,11 +323,13 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
             let id = s(p, "id")?;
             let bot = crate::team::delete(app, id)?;
             // The main agent ran as this bot: back on the engine the bot ran on, as the bar's pick
-            // goes (else ⌥⌘ would only hear "this chat's bot was deleted"). Still working: it moves
-            // when you next pick an engine.
+            // goes (else ⌥⌘ would only hear "this chat's bot was deleted"); still working, once
+            // that turn ends.
             if let Some(main) = app.main_thread().filter(|t| t.agent == id) {
-                if let Err(e) = app.move_engine(&main.id, &bot.engine).await {
-                    eprintln!("dunebot-core: the main agent stays on the deleted bot for now: {e}");
+                if app.busy.lock().unwrap().contains(&main.id) {
+                    app.move_engine_when_free(&main.id, id, &bot.engine);
+                } else if let Err(e) = app.move_engine(&main.id, &bot.engine).await {
+                    eprintln!("dunebot-core: the main agent stays on the deleted bot: {e}");
                 }
             }
             json!({ "ok": true })

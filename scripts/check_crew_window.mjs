@@ -154,6 +154,10 @@ function rig({ wayland = false, platform = "darwin", fullScreen } = {}) {
   Object.assign(r.pointer, { x: b.x + b.width - 8 - 10, y: b.y + 8 + 40 }); // on the small drawing
   r.crew.lookForPointer();
   check("X11, resting: on the small drawing, it takes them", r.passes.at(-1), false);
+  r.fromPage("crew:size", 1, false, true, true); // pointed at: grown, its name beside it
+  Object.assign(r.pointer, { x: b.x + b.width - 8 - 40, y: b.y + 8 + 6 }); // onto its (grown) face
+  r.crew.lookForPointer();
+  check("X11, resting but pointed at: grown, its whole slot takes clicks", r.passes.at(-1), false);
   r.crew.setEdge("off");
 }
 

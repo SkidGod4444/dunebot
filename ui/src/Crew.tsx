@@ -38,9 +38,10 @@ export function Crew() {
   const named = shown.find((m) => m.id === hover) ?? null;
 
   useEffect(() => bridge?.onEdge(setEdge), []);
+  const rest = resting(shown[0]); // (said again when the main agent goes idle or gets going)
   useEffect(() => {
-    if (ready) bridge?.size(shown.length, more > 0, !!named, resting(shown[0]));
-  }, [ready, shown.length, more > 0, !!named]);
+    if (ready) bridge?.size(shown.length, more > 0, !!named, rest);
+  }, [ready, shown.length, more > 0, !!named, rest]);
   // The one named left (its agent went idle, or was deleted): the window narrows again.
   useEffect(() => {
     if (hover && !named) leave();
