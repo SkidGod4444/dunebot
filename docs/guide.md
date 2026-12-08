@@ -66,7 +66,8 @@ Said while an answer is still coming, a question waits on the card as
 "Next: …" and is asked by itself once that answer has been read. Questions from the bar go to
 your **main agent**: one conversation that goes on however long it's quiet, until you press
 **Start fresh** (↺ in the bar, or in its header in Agents). Picking another engine in the bar starts
-it fresh on that engine. What the main agent does is allowed one step at a time: its cards have
+it fresh on that engine; the menu bar's **Engine for New Agents** leaves it, and what it remembers,
+be. What the main agent does is allowed one step at a time: its cards have
 **Allow once** and **Deny**, never "for this chat", since you talk to it all day.
 
 ## Where the bar opens

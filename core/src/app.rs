@@ -490,22 +490,34 @@ impl App {
         self.db(|d| d.get_thread(&id)).ok()
     }
 
-    /// The engine picked for the bar: the main agent, if there is one, runs on it from now on. With a
-    /// conversation, that starts fresh (an engine can't take over another's session; refused while
-    /// it works); without one, it just moves. An engine or bot that doesn't exist is refused.
-    pub async fn main_follows(self: &Arc<Self>, engine: &str) -> anyhow::Result<()> {
-        let Some(t) = self.main_thread() else { return Ok(()) };
-        let id = t.id.clone();
+    /// An agent runs on another engine from now on (the bar's picker, for the main agent). With
+    /// nothing said yet it just moves; with a conversation it starts fresh (an engine can't take over
+    /// another's session; refused while it works). An engine or bot that doesn't exist is refused.
+    pub async fn move_engine(self: &Arc<Self>, id: &str, engine: &str) -> anyhow::Result<()> {
+        let t = self.db(|d| d.get_thread(id))?;
         if t.agent == engine {
             return Ok(());
         }
-        if self.db(|d| d.messages(&id))?.is_empty() {
+        if self.db(|d| d.messages(id))?.is_empty() {
             crate::team::engine(self, engine).map_err(|e| anyhow!(e))?;
-            self.db(|d| d.set_thread_agent(&id, engine))?;
-            self.thread_changed(&id);
+            self.db(|d| d.set_thread_agent(id, engine))?;
+            self.thread_changed(id);
             return Ok(());
         }
-        self.start_fresh(&id, Some(engine)).await.map(|_| ())
+        self.start_fresh(id, Some(engine)).await.map(|_| ())
+    }
+
+    /// The engine for new agents changed (the menu bar, the bar): a main agent with nothing said yet
+    /// goes with it, having nothing to lose; one with a conversation keeps its engine and what it
+    /// remembers (the bar's picker moves it, with `move_engine`). Never refuses the pick.
+    pub async fn main_follows_new(self: &Arc<Self>, engine: &str) {
+        let Some(t) = self.main_thread() else { return };
+        if t.agent == engine || !self.db(|d| d.messages(&t.id)).is_ok_and(|m| m.is_empty()) {
+            return;
+        }
+        if let Err(e) = self.move_engine(&t.id, engine).await {
+            eprintln!("dunebot-core: the main agent stays on its engine: {e}");
+        }
     }
 
     /// Says a chat changed, as the user sees it (its state included), and so does the agent it's

@@ -338,10 +338,19 @@ export async function sendFromBar(text: string) {
   return (await send(id, text, true)) ? id : null;
 }
 
-/** The bar's engine picker: new agents' engine, and the main agent's (the core moves it, started
- * fresh: an engine can't take over another's conversation), whatever agent's card the bar shows. */
+/** The bar's engine picker: the main agent's engine (fresh on it if it said anything: an engine can't
+ * take over another's conversation), whatever agent's card the bar shows, and new agents' too. False
+ * when the core refused (the toast says why: still working, say). */
 export async function pickMainEngine(engine: string) {
-  return savePref("agent", engine);
+  try {
+    const main = get().threads.find((t) => t.main);
+    if (main) await call("threads.engine", { id: main.id, engine });
+    await savePref("agent", engine);
+    return true;
+  } catch (e) {
+    toast(errorText(e));
+    return false;
+  }
 }
 
 /** "Start fresh" (`engine`: and on that engine from now on). False when the core refused (the toast

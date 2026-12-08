@@ -160,6 +160,11 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
         }
         // `engine`: and on another engine from now on (the bar's picker, for the main agent).
         "threads.fresh" => json!({ "message": app.start_fresh(s(p, "id")?, p.get("engine").and_then(Value::as_str)).await? }),
+        // Another engine for an agent (the bar's picker: the main agent): fresh on it if it said anything.
+        "threads.engine" => {
+            app.move_engine(s(p, "id")?, s(p, "engine")?).await?;
+            json!({ "ok": true })
+        }
         // The agent ⌥⌘ talks to; `id` makes another one it.
         "threads.main" => json!(app.main_agent(p.get("id").and_then(Value::as_str))?),
         "approvals.respond" => app.respond(s(p, "id")?, s(p, "decision")?)?,
@@ -190,11 +195,11 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
         }
         "prefs.set" => {
             let (key, value) = (s(p, "key")?, s(p, "value")?);
-            // Another engine (the bar, the menu bar, Settings): the main agent moves to it as well.
-            if key == "agent" {
-                app.main_follows(value).await?;
-            }
             app.set_pref(key, value)?;
+            // The engine for new agents: a main agent with nothing said yet goes with it.
+            if key == "agent" {
+                app.main_follows_new(value).await;
+            }
             app.settings_json()
         }
         "voice.status" => crate::voice::status(app),
@@ -320,8 +325,8 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
             // The main agent ran as this bot: back on the engine the bot ran on, as the bar's pick
             // goes (else ⌥⌘ would only hear "this chat's bot was deleted"). Still working: it moves
             // when you next pick an engine.
-            if app.main_thread().is_some_and(|t| t.agent == id) {
-                if let Err(e) = app.main_follows(&bot.engine).await {
+            if let Some(main) = app.main_thread().filter(|t| t.agent == id) {
+                if let Err(e) = app.move_engine(&main.id, &bot.engine).await {
                     eprintln!("dunebot-core: the main agent stays on the deleted bot for now: {e}");
                 }
             }

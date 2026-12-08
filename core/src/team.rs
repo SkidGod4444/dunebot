@@ -887,8 +887,8 @@ mod tests {
         r.app.set_pref("agent", agent::ECHO).unwrap();
         let main = r.call("threads.main", json!({})).await.unwrap();
         assert_eq!((main["title"].as_str(), main["agent"].as_str()), (Some("Main"), Some(agent::ECHO)));
-        // Another engine picked (the bar, the menu bar, Settings): the main agent moves to it; with
-        // nothing said yet, without a "started fresh" line.
+        // Another engine for new agents (the menu bar, the bar): the main agent, nothing said yet, goes
+        // with it, without a "started fresh" line.
         let writer = r.bot("Writer", "Writes").await;
         r.call("prefs.set", json!({ "key": "agent", "value": writer.id })).await.unwrap();
         let id = main["id"].as_str().unwrap().to_string();
@@ -909,10 +909,24 @@ mod tests {
             r.call("approvals.respond", json!({ "id": card, "decision": "chat" })).await.unwrap();
             ended(&r.app, &m.id).await; // and the second time round it asks again (card_in)
         }
-        // With a conversation, another engine starts it fresh on that one.
+        // With a conversation, the engine for new agents changing leaves it, and what it remembers,
+        // be; saved even while it works.
+        r.say(&m, "run echo mid-turn").await;
+        let card = card_in(&mut r, &m.id).await;
         r.call("prefs.set", json!({ "key": "agent", "value": writer.id })).await.unwrap();
+        assert_eq!(r.app.db(|d| d.get_setting("pref.agent")).unwrap().as_deref(), Some(writer.id.as_str()));
+        assert_eq!(r.app.db(|d| d.get_thread(&m.id)).unwrap().agent, agent::ECHO);
+        // The bar's picker moves it: refused while it works, then fresh on the new engine.
+        let busy = r.call("threads.engine", json!({ "id": m.id, "engine": writer.id })).await;
+        assert!(busy.unwrap_err().contains("still working"));
+        r.call("approvals.respond", json!({ "id": card, "decision": "deny" })).await.unwrap();
+        ended(&r.app, &m.id).await;
+        assert!(!r.app.db(|d| d.messages(&m.id)).unwrap().iter().any(|x| x.role == "note"), "no fresh start yet");
+        r.call("threads.engine", json!({ "id": m.id, "engine": writer.id })).await.unwrap();
         let last = r.app.db(|d| d.messages(&m.id)).unwrap().pop().unwrap();
         assert_eq!((last.role.as_str(), last.text.as_str()), ("note", "Started fresh on Writer"));
+        assert_eq!(r.app.db(|d| d.get_thread(&m.id)).unwrap().agent, writer.id);
+        r.call("threads.engine", json!({ "id": m.id, "engine": agent::ECHO })).await.unwrap();
         r.call("prefs.set", json!({ "key": "agent", "value": agent::ECHO })).await.unwrap();
 
         r.app.set_mode("run-command", "always").unwrap();

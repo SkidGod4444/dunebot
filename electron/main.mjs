@@ -268,7 +268,7 @@ function call(method, params = {}) {
 // The windows may only use these. They send ids and choices; the core checks everything.
 const ALLOWED = new Set([
   "hello", "threads.list", "threads.create", "threads.get", "threads.delete", "threads.send",
-  "threads.seen", "threads.rename", "threads.fresh", "threads.main",
+  "threads.seen", "threads.rename", "threads.fresh", "threads.engine", "threads.main",
   "threads.cancel", "threads.changes", "threads.undo", "agents.stopAll", "fixes.list", "fixes.add", "fixes.set", "fixes.delete",
   "schedules.list", "schedules.add", "schedules.set", "schedules.delete", "schedules.run", "approvals.respond", "settings.get", "settings.set", "prefs.set", "agents.list", "ledger.list",
   "bots.list", "bots.save", "bots.delete",
@@ -2207,7 +2207,8 @@ function refreshTray() {
         : isMac
           ? []
           : dictation.menu()),
-      { label: "Agent", submenu: agentItems.length ? agentItems : [{ label: "Looking for agents…", enabled: false }] },
+      // For new agents: the main agent keeps its engine and what it remembers (the bar's picker moves it).
+      { label: "Engine for New Agents", submenu: agentItems.length ? agentItems : [{ label: "Looking for agents…", enabled: false }] },
       { type: "separator" },
       ...(newerKnown() ? [{ label: `Dune Bot ${newerKnown()} is out…`, click: () => shell.openExternal(`${RELEASES}/latest`) }] : []),
       { label: "Quit Dune Bot", accelerator: isMac ? "Command+Q" : undefined, click: () => app.quit() },
