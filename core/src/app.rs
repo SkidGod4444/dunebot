@@ -428,17 +428,27 @@ impl App {
     /// "Start fresh": the agent keeps its name, engine and what was said (shown above a line), but
     /// its next message starts a new conversation with the engine: the saved session is dropped, and
     /// what was allowed "for this chat" and the accounts it named go too.
-    pub async fn start_fresh(self: &Arc<Self>, id: &str) -> anyhow::Result<Message> {
-        self.db(|d| d.get_thread(id))?;
+    /// `engine`: and from now on it runs on that one (an engine can't take over another's session).
+    pub async fn start_fresh(self: &Arc<Self>, id: &str, engine: Option<&str>) -> anyhow::Result<Message> {
+        let t = self.db(|d| d.get_thread(id))?;
         if self.busy.lock().unwrap().contains(id) {
             bail!("this agent is still working: stop it first");
+        }
+        let engine = engine.filter(|e| *e != t.agent);
+        if let Some(e) = engine {
+            crate::team::engine(self, e).map_err(|e| anyhow!(e))?;
+            self.db(|d| d.set_thread_agent(id, e))?;
         }
         crate::agent::close_session(self, id).await;
         self.db(|d| d.set_setting(&format!("session.{id}"), ""))?;
         self.tokens.lock().unwrap().remove(id);
         self.grants.lock().unwrap().retain(|(t, _)| t != id);
         crate::asked::forget(id);
-        let m = self.add_message(id, "note", "Started fresh", json!({ "kind": "fresh" }))?;
+        let said = match engine {
+            Some(e) => format!("Started fresh on {}", crate::team::display_name(self, e)),
+            None => "Started fresh".to_string(),
+        };
+        let m = self.add_message(id, "note", &said, json!({ "kind": "fresh" }))?;
         crate::history::save(self, id);
         self.thread_changed(id);
         Ok(m)
@@ -452,8 +462,14 @@ impl App {
             if t.parent.is_some() || t.schedule.is_some() {
                 bail!("a chat Dune Bot started on its own can't be the main agent");
             }
+            let was = self.db(|d| d.get_setting(MAIN_AGENT))?;
             self.db(|d| d.set_setting(MAIN_AGENT, id))?;
-            return Ok(t);
+            // What was allowed "for this chat" there goes: the main agent's OKs are for one step.
+            self.grants.lock().unwrap().retain(|(t, _)| t != id);
+            for c in was.iter().map(String::as_str).chain([id]) {
+                self.thread_changed(c);
+            }
+            return Ok(self.view(t));
         }
         let kept = self.db(|d| d.get_setting(MAIN_AGENT))?.filter(|s| !s.is_empty());
         if let Some(t) = kept.and_then(|id| self.db(|d| d.get_thread(&id)).ok()) {
@@ -462,7 +478,8 @@ impl App {
         let engine = self.db(|d| d.get_setting("pref.agent"))?.filter(|s| !s.is_empty()).unwrap_or_else(|| "claude".into());
         let t = self.create_thread(&engine, "Main", None)?;
         self.db(|d| d.set_setting(MAIN_AGENT, &t.id))?;
-        Ok(t)
+        self.thread_changed(&t.id);
+        Ok(self.view(t))
     }
 
     /// Says a chat changed, as the user sees it (its state included), and so does the agent it's
@@ -486,7 +503,8 @@ impl App {
     /// (a bot's handoff: the chat it all started in; a scheduled run: its schedule) and, for the
     /// rest, the most pressing state among it and the chats filed under it.
     pub fn views(&self) -> anyhow::Result<Vec<Thread>> {
-        let (mut all, from, runs) = self.db(|d| Ok((d.list_threads()?, d.settings_with_prefix("team.from.")?, d.scheduled_chats()?)))?;
+        let (mut all, from, runs, main) =
+            self.db(|d| Ok((d.list_threads()?, d.settings_with_prefix("team.from.")?, d.scheduled_chats()?, d.get_setting(MAIN_AGENT)?)))?;
         let busy = self.busy.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let asking: HashSet<String> = self.pending.lock().unwrap_or_else(|e| e.into_inner()).values().map(|p| p.thread_id.clone()).collect();
         let ids: HashSet<String> = all.iter().map(|t| t.id.clone()).collect();
@@ -502,6 +520,7 @@ impl App {
             }
             t.parent = (root != t.id).then_some(root);
             t.schedule = if t.parent.is_none() { runs.get(&t.id).copied() } else { None };
+            t.main = main.as_deref() == Some(t.id.as_str());
         }
         let mut overall: HashMap<String, &'static str> = HashMap::new();
         for t in &all {
@@ -751,12 +770,13 @@ impl App {
             Mode::Always => "allowed (always)",
             // (Auto has been decided above: it never gets here as Auto.)
             Mode::Ask | Mode::Auto => {
-                if !from_phone && self.grants.lock().unwrap().contains(&(thread_id.to_string(), action)) {
+                let once = from_phone || self.once_only(thread_id, action);
+                if !once && self.grants.lock().unwrap().contains(&(thread_id.to_string(), action)) {
                     "allowed (this chat)"
                 } else {
                     match self.ask(thread_id, action, target, shown, why.as_deref()).await {
                         Some(Decision::Once) => "approved once",
-                        Some(Decision::Chat) if from_phone || action.once_only() => "approved once",
+                        Some(Decision::Chat) if once => "approved once",
                         Some(Decision::Chat) => {
                             self.grants.lock().unwrap().insert((thread_id.to_string(), action));
                             "approved for this chat"
@@ -777,6 +797,13 @@ impl App {
         Ok(())
     }
 
+    /// Whether an OK for `action` in this chat is for this one step only: always for some actions,
+    /// and for everything the main agent does. ⌥⌘ talks to it all day, so "for this chat" there
+    /// would last days (2026-12-08: no standing permissions from the bar).
+    fn once_only(&self, thread_id: &str, action: Action) -> bool {
+        action.once_only() || self.db(|d| d.get_setting(MAIN_AGENT)).ok().flatten().as_deref() == Some(thread_id)
+    }
+
     /// `shown`: what the card shows (the detail without the gate's reason); `why` (Auto, the phone)
     /// says why this one asks.
     async fn ask(&self, thread_id: &str, action: Action, target: &str, shown: &str, why: Option<&str>) -> Option<Decision> {
@@ -784,7 +811,7 @@ impl App {
         let (tx, rx) = oneshot::channel();
         let meta = json!({
             "approvalId": id, "action": action.key(), "label": action.label(),
-            "target": target, "detail": shown, "why": why, "status": "pending", "onceOnly": action.once_only(),
+            "target": target, "detail": shown, "why": why, "status": "pending", "onceOnly": self.once_only(thread_id, action),
         });
         let msg = self.add_message(thread_id, "approval", action.label(), meta.clone()).ok()?;
         self.pending.lock().unwrap().insert(id.clone(), Pending { tx, thread_id: thread_id.to_string(), shown: std::time::Instant::now() });

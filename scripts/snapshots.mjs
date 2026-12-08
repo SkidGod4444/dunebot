@@ -470,12 +470,12 @@ for (const theme of ["light", "dark"])
       else note += res.code ? " pairing code shown" : res.paired ? " paired, Unpair shown" : " token box and three switches";
     }
     if (name === "caption-hover") {
-      // Pointer over the card: Open chats and Close in the row under the words, none over the answer.
+      // Pointer over the card: Open in Agents and Close in the row under the words, none over the answer.
       let res = null;
       try {
         res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
       } catch {}
-      if (!res?.found || !res.row || res.buttons.join() !== "Read answers aloud,Open chats,Close" || res.covered || !res.inCard)
+      if (!res?.found || !res.row || res.buttons.join() !== "Read answers aloud,Open in Agents,Close" || res.covered || !res.inCard)
         problems.push(`${name} ${theme}: buttons ${JSON.stringify(res)}`);
       else note += " buttons in the row under the answer, none over its words";
     }

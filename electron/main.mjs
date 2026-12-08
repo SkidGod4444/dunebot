@@ -267,6 +267,7 @@ function call(method, params = {}) {
 // The windows may only use these. They send ids and choices; the core checks everything.
 const ALLOWED = new Set([
   "hello", "threads.list", "threads.create", "threads.get", "threads.delete", "threads.send",
+  "threads.seen", "threads.rename", "threads.fresh", "threads.main",
   "threads.cancel", "threads.changes", "threads.undo", "agents.stopAll", "fixes.list", "fixes.add", "fixes.set", "fixes.delete",
   "schedules.list", "schedules.add", "schedules.set", "schedules.delete", "schedules.run", "approvals.respond", "settings.get", "settings.set", "prefs.set", "agents.list", "ledger.list",
   "bots.list", "bots.save", "bots.delete",
@@ -2178,7 +2179,7 @@ function refreshTray() {
         ? [{ label: busy.size > 1 ? `Stop all ${busy.size} agents` : "Stop the agent", click: () => stopAgents("the tray") }]
         : []),
       { type: "separator" },
-      { label: "Chats & activity…", click: () => openMain("chat") },
+      { label: "Agents & activity…", click: () => openMain("chat") },
       { label: "What agents may do…", click: () => openMain("permissions") },
       { label: "Settings…", accelerator: isMac ? "Command+," : undefined, click: () => openMain("settings") },
       { label: "Set up Dune Bot…", click: () => openSetup() },

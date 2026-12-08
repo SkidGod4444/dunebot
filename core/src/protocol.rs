@@ -148,7 +148,8 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
             app.thread_changed(id);
             json!({ "ok": true })
         }
-        "threads.fresh" => json!({ "message": app.start_fresh(s(p, "id")?).await? }),
+        // `engine`: and on another engine from now on (the bar's picker, for the main agent).
+        "threads.fresh" => json!({ "message": app.start_fresh(s(p, "id")?, p.get("engine").and_then(Value::as_str)).await? }),
         // The agent ⌥⌘ talks to; `id` makes another one it.
         "threads.main" => json!(app.main_agent(p.get("id").and_then(Value::as_str))?),
         "approvals.respond" => app.respond(s(p, "id")?, s(p, "decision")?)?,

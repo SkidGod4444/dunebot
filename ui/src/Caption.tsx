@@ -338,7 +338,7 @@ export function Caption() {
             ) : null}
             <span className="ml-auto min-w-0 truncate">{thread ? agentName(thread.agent) : ""}</span>
             {id && (
-              <button title="Open chats" aria-label="Open chats" onClick={() => window.dunebot.openMain(`thread:${id}`)} className="grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-bubble hover:text-ink">
+              <button title="Open in Agents" aria-label="Open in Agents" onClick={() => window.dunebot.openMain(`thread:${id}`)} className="grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-bubble hover:text-ink">
                 <Maximize2 size={12} />
               </button>
             )}

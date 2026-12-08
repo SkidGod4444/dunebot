@@ -1,6 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { botOf, loadBots } from "./bots";
 
+/** "needs-you": waiting for an OK; "done"/"failed": finished and not looked at yet. */
+export type AgentState = "working" | "needs-you" | "failed" | "done" | "idle";
+
+/** A chat, shown as an agent: `title` is its name, `agent` its engine (or bot). `parent`/`schedule`:
+ * a chat Dune Bot started on its own (a bot's handoff, a scheduled run), filed under that. `overall`:
+ * the most pressing state of it and the chats filed under it (core/src/app.rs `views`). */
 export type Thread = {
   id: string;
   title: string;
@@ -9,12 +15,47 @@ export type Thread = {
   createdAt: number;
   updatedAt: number;
   preview: string;
+  last?: string;
+  finishedAt?: number;
+  seenAt?: number;
+  parent?: string;
+  schedule?: number;
+  state?: AgentState;
+  overall?: AgentState;
+  /** The main agent: the one the bar (⌥⌘) talks to. */
+  main?: boolean;
+};
+
+/** An agent the user started (not a handoff or a scheduled run). */
+export const isOwnAgent = (t: Thread) => !t.parent && t.schedule == null;
+
+const PRESSING: AgentState[] = ["needs-you", "failed", "working", "done", "idle"];
+/** The more pressing of two states (the core's order, core/src/app.rs `more_pressing`). */
+export function morePressing(a: AgentState, b: AgentState): AgentState {
+  return PRESSING.indexOf(a) <= PRESSING.indexOf(b) ? a : b;
+}
+
+/** What an agent is doing as shown: the core's word, and this window's own events, which can come a
+ * moment before it (a card, a turn starting or ending). `overall`: with the chats filed under it. */
+export function shownState(t: Thread, busy: boolean, waiting: boolean, overall = true): AgentState {
+  const core = (overall ? t.overall : t.state) ?? "idle";
+  const here: AgentState = waiting ? "needs-you" : busy ? "working" : "idle";
+  return morePressing(core, here);
+}
+
+/** What a state says under an agent's name ("" for idle: its last words show instead). */
+export const STATE_TEXT: Record<AgentState, string> = {
+  "needs-you": "Needs your OK",
+  working: "Working…",
+  failed: "Didn't finish",
+  done: "Done",
+  idle: "",
 };
 
 export type Message = {
   id: string;
   threadId: string;
-  role: "user" | "assistant" | "tool" | "approval";
+  role: "user" | "assistant" | "tool" | "approval" | "note";
   text: string;
   meta: Record<string, any>;
   createdAt: number;
@@ -120,7 +161,28 @@ function upsertThread(list: Thread[], t: Thread) {
   return [t, ...list.filter((x) => x.id !== t.id)].sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+/** While the list of agents is being read: how many of their events came meanwhile. The core answers
+ * in a task of its own, so its list can be older than an event that arrived before it: then the list
+ * is read again (as Grok Bot's roster does), never left behind its own events. */
+let listing: { missed: number } | null = null;
+
+export async function loadThreads(): Promise<Thread[]> {
+  let list: Thread[] = [];
+  for (let i = 0; i < 3; i++) {
+    listing = { missed: 0 };
+    try {
+      list = await call<Thread[]>("threads.list");
+    } finally {
+      const missed = listing?.missed ?? 0;
+      listing = null;
+      if (!missed) return list;
+    }
+  }
+  return list;
+}
+
 function onEvent(m: any) {
+  if (listing && (m.event === "thread.updated" || m.event === "thread.deleted")) listing.missed++;
   switch (m.event) {
     case "thread.updated":
       set((s) => ({ threads: upsertThread(s.threads, m.thread) }));
@@ -211,22 +273,31 @@ export async function boot() {
     if (view.startsWith("thread:")) openThread(view.slice(7));
     else set({ view: view as View });
   });
-  const [threads, settings] = await Promise.all([call<Thread[]>("threads.list"), call<Settings>("settings.get"), loadBots()]);
+  const [threads, settings] = await Promise.all([loadThreads(), call<Settings>("settings.get"), loadBots()]);
   set({ ready: true, threads, modes: settings.modes, prefs: settings.prefs });
   const asked = location.hash.match(/^#main:(.+)$/)?.[1];
   if (asked?.startsWith("thread:")) await openThread(asked.slice(7));
   else if (asked && asked !== "chat") set({ view: asked as View });
-  else if (threads[0]) await openThread(threads[0].id);
+  else if (threads.find(isOwnAgent)) await openThread(threads.find(isOwnAgent)!.id);
   loadAgents();
 }
 
-/** The bar: no agent scan (that starts codemax); it goes on with its one chat (Bar.tsx). */
+/** The bar: no engine scan (that starts codemax); it talks to the main agent (Bar.tsx). */
 export async function bootBar() {
   window.dunebot.onEvent(onEvent);
-  const [threads, settings] = await Promise.all([call<Thread[]>("threads.list"), call<Settings>("settings.get"), loadBots()]);
+  const [threads, settings] = await Promise.all([loadThreads(), call<Settings>("settings.get"), loadBots()]);
   set({ ready: true, threads, modes: settings.modes, prefs: settings.prefs, view: "chat", activeId: null });
-  const last = settings.prefs["bar.thread"];
-  if (last && barChatLive({ threads, messages: {}, busy: {}, waiting: {}, prefs: settings.prefs }, last)) await openThread(last);
+  await openMain();
+}
+
+/** The main agent (the core makes one if there's none, or it was deleted), open in the bar. */
+export async function openMain(): Promise<string> {
+  const t = await call<Thread>("threads.main");
+  set((s) => ({ threads: upsertThread(s.threads, t) }));
+  // The answer card knows the bar's agent by this (Caption.tsx).
+  if (get().prefs["bar.thread"] !== t.id) await savePref("bar.thread", t.id);
+  if (get().activeId !== t.id) await openThread(t.id, false);
+  return t.id;
 }
 
 /** The answer beside the pointer: the chats it's asked to show, and your settings (to speak or not). */
@@ -234,7 +305,7 @@ let trackTurns = false;
 export async function bootCaption() {
   trackTurns = true;
   window.dunebot.onEvent(onEvent);
-  const [threads, settings] = await Promise.all([call<Thread[]>("threads.list"), call<Settings>("settings.get"), loadBots()]);
+  const [threads, settings] = await Promise.all([loadThreads(), call<Settings>("settings.get"), loadBots()]);
   set({ ready: true, threads, modes: settings.modes, prefs: settings.prefs, view: "chat", activeId: null });
 }
 
@@ -250,32 +321,26 @@ export function keysLabel(prefs: Record<string, string | null>) {
 }
 
 /** A bar chat with no question or answer for this long is left; the next question starts a new one. */
-export const BAR_IDLE_MS = 60_000;
-
-/** Whether the bar should go on in chat `id`: same agent, and still in use (working, waiting for an
- * OK, or a question or answer in the last minute). */
-export function barChatLive(s: Pick<State, "threads" | "messages" | "busy" | "waiting" | "prefs">, id: string | null, now = Date.now()) {
-  if (!id) return false;
-  const t = s.threads.find((x) => x.id === id);
-  if (!t || t.agent !== (s.prefs.agent ?? "claude")) return false;
-  if (s.busy[id] || (s.waiting[id] ?? 0) > 0) return true;
-  const last = Math.max(t.updatedAt, s.messages[id]?.at(-1)?.createdAt ?? 0);
-  return now - last <= BAR_IDLE_MS;
-}
-
+/** What the bar asks goes to the main agent, whatever the bar last showed (another agent's card);
+ * its conversation goes on until "Start fresh". */
 export async function sendFromBar(text: string) {
   const s = get();
-  let id = barChatLive(s, s.activeId) ? s.activeId : null;
-  if (!id) {
-    const agent = s.prefs.agent ?? "claude";
-    const t = await call<Thread>("threads.create", { agent, cwd: "~" });
-    set((st) => ({ threads: upsertThread(st.threads, t), messages: { ...st.messages, [t.id]: [] }, activeId: t.id }));
-    const r = await call<{ prefs: Record<string, string | null> }>("prefs.set", { key: "bar.thread", value: t.id });
-    set({ prefs: r.prefs });
-    id = t.id;
-  }
+  const open = s.activeId && s.threads.some((t) => t.id === s.activeId && t.main) ? s.activeId : null;
+  const id = open ?? (await openMain());
   // Its answer is read aloud and shown beside the pointer: the agent is asked to keep it short.
   return (await send(id, text, true)) ? id : null;
+}
+
+/** "Start fresh" (`engine`: and on that engine from now on). False when the core refused (the toast
+ * says why). */
+export async function startFresh(id: string, engine?: string) {
+  try {
+    await call("threads.fresh", { id, ...(engine ? { engine } : {}) });
+    return true;
+  } catch (e) {
+    toast(errorText(e));
+    return false;
+  }
 }
 
 /** Finds the agents on this computer. A failure is said where the agents are listed (agentsProblem),
@@ -289,8 +354,10 @@ export async function loadAgents() {
   }
 }
 
-export async function openThread(id: string) {
+/** Opens an agent. `seen`: the user is looking at it now (not the bar opening in the background). */
+export async function openThread(id: string, seen = true) {
   set({ activeId: id, view: "chat" });
+  if (seen) markSeen(id);
   const had = new Set((get().messages[id] ?? []).map((m) => m.id));
   const r = await call<{ thread: Thread; messages: Message[] }>("threads.get", { id });
   set((s) => {
@@ -306,8 +373,14 @@ export async function openThread(id: string) {
   });
 }
 
+/** A finished or failed turn is news until the user looks at its agent. */
+export function markSeen(id: string) {
+  const t = get().threads.find((x) => x.id === id);
+  if (t && (t.state === "done" || t.state === "failed" || t.overall === "done" || t.overall === "failed")) call("threads.seen", { id }).catch(() => {});
+}
+
 export async function startChat(agent: string, cwd: string | null, firstMessage: string) {
-  const t = await call<Thread>("threads.create", { agent, ...(cwd ? { cwd } : {}) });
+  const t = await call<Thread>("threads.create", { agent, title: "New agent", ...(cwd ? { cwd } : {}) });
   set((s) => ({ threads: upsertThread(s.threads, t), messages: { ...s.messages, [t.id]: [] }, activeId: t.id, view: "chat" }));
   if (firstMessage.trim()) await send(t.id, firstMessage);
 }

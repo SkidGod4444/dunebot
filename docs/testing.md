@@ -66,7 +66,7 @@ bun scripts/check_reply.tsx        # every partial state renders; Markdown; noth
 bun scripts/check_reply_live.ts    # the same attacks in the real chats window and the answer card
 bun scripts/check_speech.ts        # what is read aloud: words only, a sentence at a time
 bun scripts/check_speech_sarvam.ts # streamed and fetched whole, in order, stop stays quiet, falls back; Hindi refused mid-answer waits
-bun scripts/check_bar_chat.ts      # the bar's one chat, a new one after a quiet minute, questions said mid-answer
+bun scripts/check_bar_chat.ts      # the bar talks to the main agent (kept, replaced if deleted), agent states, questions said mid-answer
 python3 -I scripts/check_sarvam_live.py core/target/debug/dunebot-core <.env with SARVAM_API_KEY> <out dir>
                                    # real Sarvam through the core's stdin (streaming too); the key in no reply or log
 python3 -I scripts/check_languages_live.py core/target/debug/dunebot-core <.env with SARVAM_API_KEY> <out dir>

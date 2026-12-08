@@ -41,6 +41,9 @@ pub struct Thread {
     /// "idle"), and `overall`: the most pressing of its own and those of the chats filed under it.
     pub state: String,
     pub overall: String,
+    /// The main agent: the one the bar (⌥⌘) talks to.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub main: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -255,6 +258,12 @@ impl Store {
     /// The user looked at it now.
     pub fn set_thread_seen(&self, id: &str, at: i64) -> rusqlite::Result<()> {
         self.conn.execute("UPDATE threads SET seen_at = ?2 WHERE id = ?1", params![id, at])?;
+        Ok(())
+    }
+
+    /// Another engine (or bot) for the chat.
+    pub fn set_thread_agent(&self, id: &str, agent: &str) -> rusqlite::Result<()> {
+        self.conn.execute("UPDATE threads SET agent = ?2 WHERE id = ?1", params![id, agent])?;
         Ok(())
     }
 
