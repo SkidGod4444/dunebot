@@ -75,6 +75,8 @@ const SHOTS = [
     DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-dictation.js"),
   }],
   ["bar-held", "bar", { DUNEBOT_SNAPSHOT_HELD: "1", DUNEBOT_SNAPSHOT_WAIT: "100", DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "bar-held.js") }],
+  // Your agents on the screen's edge: every state, the pointer over the one waiting for an OK.
+  ["crew", "crew", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "crew.js") }],
   ["setup", "setup", {}],
   ["main", "main", {}],
   ["chat", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "chat.js") }],
@@ -468,6 +470,17 @@ for (const theme of ["light", "dark"])
       const want = { "permissions-phone": [false, false], "permissions-phone-code": [true, false], "permissions-phone-paired": [false, true] }[name];
       if (!res?.found || res.switches !== 3 || res.code !== want[0] || res.paired !== want[1]) problems.push(`${name} ${theme}: Phone section ${JSON.stringify(res)}`);
       else note += res.code ? " pairing code shown" : res.paired ? " paired, Unpair shown" : " token box and three switches";
+    }
+    if (name === "crew") {
+      // The main agent and the four that aren't idle, in order; a name beside the one under the
+      // pointer, inside the window; on the edge; nothing any of them said.
+      let res = null;
+      try {
+        res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
+      } catch {}
+      if (!res?.found || res.states.join() !== "idle,working,needs-you,done,failed" || !/Trip planner/.test(res.named) || !/Needs your OK/.test(res.named) || !res.nameInside || !res.onEdge || res.said)
+        problems.push(`${name} ${theme}: ${JSON.stringify(res)}`);
+      else note += " five characters, every state, the name inside the window, nothing they said";
     }
     if (name === "caption-hover") {
       // Pointer over the card: Open in Agents and Close in the row under the words, none over the answer.

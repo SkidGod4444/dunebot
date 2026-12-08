@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, Maximize2, Mic, RotateCcw, Square } from "lucide-react";
-import { AGENT_LOOK, agentName, call, errorText, get, keysLabel, openMain, openThread, savePref, sendFromBar, startFresh, toast as showToast, useStore, type Agent } from "./store";
+import { AGENT_LOOK, agentName, call, errorText, get, keysLabel, openMain, openThread, pickMainEngine, sendFromBar, startFresh, toast as showToast, useStore, type Agent } from "./store";
 import { Mascot, Typing } from "./parts";
 import { botLook, useBots } from "./bots";
 import { afterTurn, cardDone, hold, READ_WAIT_MS, readWaitOver, type Held, type Step } from "./held";
@@ -42,6 +42,10 @@ export function Bar() {
   const activeId = useStore((s) => s.activeId);
   const thread = useStore((s) => s.threads.find((t) => t.id === s.activeId));
   const busy = useStore((s) => (s.activeId ? s.busy[s.activeId] : false));
+  // What's asked here goes to the main agent; the engine picker and Start fresh are its too, even
+  // while the bar shows another agent's card (bar:thread).
+  const main = useStore((s) => s.threads.find((t) => t.main));
+  const mainBusy = useStore((s) => s.threads.some((t) => t.main && (s.busy[t.id] || (s.waiting[t.id] ?? 0) > 0)));
   const prefAgent = useStore((s) => s.prefs.agent) ?? "claude";
   const toast = useStore((s) => s.toast);
   const [text, setText] = useState("");
@@ -62,7 +66,7 @@ export function Bar() {
   };
 
   const glassy = material !== "none";
-  const agent = thread?.agent ?? prefAgent;
+  const agent = main?.agent ?? prefAgent;
   const listening = voice.state === "listening";
   const transcribing = voice.state === "transcribing";
 
@@ -137,6 +141,8 @@ export function Bar() {
     const offCardDone = window.dunebot.bar.onCardDone(() => apply(cardDone(held.current, get().activeId)));
     const offEvent = window.dunebot.onEvent((m) => {
       if (m.event === "voice.state" && m.state === "listening") freshen();
+      // The main agent's answer was on the card beside the pointer: seen, so it isn't news on the edge.
+      if (m.event === "turn.ended" && get().threads.some((t) => t.main && t.id === m.threadId)) call("threads.seen", { id: m.threadId }).catch(() => {});
       if (m.event === "turn.ended") return apply(afterTurn(held.current, String(m.threadId), String(m.status), get().activeId));
       if (m.event === "core.exit" && held.current) {
         const said = held.current.text;
@@ -185,7 +191,7 @@ export function Bar() {
     const t = text.trim();
     if (!t) return;
     // What you typed stays in the box for when this answer is done.
-    if (busy) return showToast("Still on the last question: wait for its answer, or press Stop.");
+    if (mainBusy) return showToast("Still on the last question: wait for its answer, or press Stop.");
     setText("");
     await ask(t, setText);
   }
@@ -193,8 +199,7 @@ export function Bar() {
   // The engine for the main agent (and for new agents): another one starts the main agent fresh on
   // it, since an engine can't take over another's conversation.
   async function pickAgent(id: string) {
-    if (thread && thread.agent !== id && !(await startFresh(thread.id, id))) return;
-    await savePref("agent", id);
+    await pickMainEngine(id);
     input.current?.focus();
   }
 
@@ -275,7 +280,7 @@ export function Bar() {
                     window.dunebot.bar.last();
                   }
                 }}
-                placeholder={coreDown ? "Dune Bot's core stopped. Quit and reopen it." : thread ? "Ask a follow-up…" : "What should I do on your computer?"}
+                placeholder={coreDown ? "Dune Bot's core stopped. Quit and reopen it." : main?.preview ? "Ask a follow-up…" : "What should I do on your computer?"}
                 className="no-drag field-sizing-content block max-h-40 min-h-9 w-full resize-none bg-transparent py-[7px] text-[16px] leading-[1.4] outline-none"
               />
             )}
@@ -350,13 +355,13 @@ export function Bar() {
                 </select>
               )}
             </label>
-            {thread && (
+            {main && (
               <button
                 title="Start fresh"
                 aria-label="Start fresh"
-                disabled={!!busy}
+                disabled={mainBusy}
                 onClick={async () => {
-                  if (activeId && (await startFresh(activeId))) showToast("Started fresh: the main agent's next message begins a new conversation.");
+                  if (await startFresh(main.id)) showToast("Started fresh: the main agent's next message begins a new conversation.");
                   input.current?.focus();
                 }}
                 className="grid size-8 place-items-center rounded-full text-muted hover:bg-bubble hover:text-ink disabled:opacity-40"

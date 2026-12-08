@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { CalendarClock, History, Search, Settings, ShieldCheck, Square, SquarePen, Wrench } from "lucide-react";
-import { agentName, call, errorText, isOwnAgent, openThread, set, shownState, STATE_TEXT, toast, useStore, type AgentState, type Thread } from "./store";
+import { agentName, call, errorText, get, isOwnAgent, markSeen, openThread, set, shownState, STATE_TEXT, toast, useStore, type AgentState, type Thread } from "./store";
 import { AgentAvatar, type Dot } from "./parts";
 import { plainPreview } from "./reply";
 import { Activity } from "./Activity";
@@ -25,6 +25,23 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  // The agent open in front of you: what it finishes is seen (not news on the screen's edge), and so
+  // is what it finished while you were away, once you're back.
+  useEffect(() => {
+    const looking = (id?: string) => {
+      const s = get();
+      return document.hasFocus() && s.view === "chat" && !!s.activeId && (!id || s.activeId === id);
+    };
+    const back = () => looking() && markSeen(get().activeId!);
+    const off = window.dunebot.onEvent((m) => {
+      if (m.event === "turn.ended" && looking(String(m.threadId))) call("threads.seen", { id: m.threadId }).catch(() => {});
+    });
+    window.addEventListener("focus", back);
+    return () => {
+      off();
+      window.removeEventListener("focus", back);
+    };
   }, []);
   return (
     <div className="flex h-full overflow-hidden font-sans text-ink select-none">
@@ -204,7 +221,8 @@ function AgentRow({ t, active, state }: { t: Thread; active: boolean; state: Age
           <span className="ml-auto shrink-0 text-[12px] text-muted">{when(t.updatedAt)}</span>
         </span>
         <span className={`block truncate text-[13px] ${news ? "font-medium text-ink" : "text-muted"}`}>
-          {STATE_TEXT[state] ? (state === "done" && plainPreview(t.preview) ? `Done: ${plainPreview(t.preview)}` : STATE_TEXT[state]) : plainPreview(t.preview) || agentName(t.agent)}
+          {/* Done: its last words, in bold (the dot says done). */}
+          {state === "done" ? plainPreview(t.preview) || STATE_TEXT.done : STATE_TEXT[state] || plainPreview(t.preview) || agentName(t.agent)}
         </span>
       </span>
     </button>

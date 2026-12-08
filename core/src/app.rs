@@ -55,7 +55,8 @@ fn min_read_time() -> Duration {
 /// `dictation.key`: the key dictation listens for (dictation::CHOICES; unset is Right ⌥ / Right Ctrl).
 /// `updates.check`: "off" stops the app asking GitHub once a day for a newer version (unset is on).
 /// `updates.latest`: the newer version GitHub last named ("0.2.0"), "" when there's none.
-pub const PREFS: [&str; 16] = [
+/// `crew`: your agents as characters on the screen's edge: "right" (unset), "left" or "off".
+pub const PREFS: [&str; 17] = [
     "agent",
     "agent.anthropicModel",
     "agent.openaiModel",
@@ -72,6 +73,7 @@ pub const PREFS: [&str; 16] = [
     crate::dictation::KEY_PREF,
     "updates.check",
     "updates.latest",
+    "crew",
 ];
 
 /// "0.2.0": three numbers and two dots, nothing else.
@@ -482,6 +484,24 @@ impl App {
         Ok(self.view(t))
     }
 
+    /// The engine picked for the bar: the main agent, if there is one, runs on it from now on. With a
+    /// conversation, that starts fresh (an engine can't take over another's session; refused while
+    /// it works); without one, it just moves. An engine or bot that doesn't exist is refused.
+    pub async fn main_follows(self: &Arc<Self>, engine: &str) -> anyhow::Result<()> {
+        let Some(id) = self.db(|d| d.get_setting(MAIN_AGENT))?.filter(|s| !s.is_empty()) else { return Ok(()) };
+        let Ok(t) = self.db(|d| d.get_thread(&id)) else { return Ok(()) };
+        if t.agent == engine {
+            return Ok(());
+        }
+        if self.db(|d| d.messages(&id))?.is_empty() {
+            crate::team::engine(self, engine).map_err(|e| anyhow!(e))?;
+            self.db(|d| d.set_thread_agent(&id, engine))?;
+            self.thread_changed(&id);
+            return Ok(());
+        }
+        self.start_fresh(&id, Some(engine)).await.map(|_| ())
+    }
+
     /// Says a chat changed, as the user sees it (its state included), and so does the agent it's
     /// filed under, whose `overall` state may have changed with it.
     pub fn thread_changed(&self, id: &str) {
@@ -649,6 +669,9 @@ impl App {
         }
         if key == "agent.anthropicModel" || key == "agent.openaiModel" {
             crate::api_agent::check_model(value)?;
+        }
+        if key == "crew" && !matches!(value, "right" | "left" | "off") {
+            bail!("crew is \"right\", \"left\" or \"off\"");
         }
         if key == "updates.check" && !matches!(value, "on" | "off") {
             bail!("updates.check is \"on\" or \"off\"");

@@ -104,10 +104,16 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
             let messages = app.db(|d| d.messages(id))?;
             json!({ "thread": thread, "messages": messages })
         }
+        // With what's filed under it (what it asked your bots): left behind, those would turn into
+        // agents of their own.
         "threads.delete" => {
-            agent::cancel(app, s(p, "id")?).await?;
-            app.delete_thread(s(p, "id")?).await?;
-            json!({ "ok": true })
+            let id = s(p, "id")?;
+            let under: Vec<String> = app.views()?.into_iter().filter(|t| t.parent.as_deref() == Some(id)).map(|t| t.id).collect();
+            for t in under.iter().map(String::as_str).chain([id]) {
+                agent::cancel(app, t).await?;
+                app.delete_thread(t).await?;
+            }
+            json!({ "ok": true, "deleted": under.len() + 1 })
         }
         "threads.send" => {
             // From the bar: the answer is spoken and shown as a caption by the pointer (agent::SPOKEN_NOTE).
@@ -131,6 +137,10 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
             let under: Vec<String> = app.views()?.into_iter().filter(|t| t.parent.as_deref() == Some(id)).map(|t| t.id).collect();
             for t in under.iter().map(String::as_str).chain([id]) {
                 app.db(|d| d.set_thread_seen(t, now))?;
+            }
+            // Each says so (its row under the agent shows its own state), then the agent.
+            for t in &under {
+                app.thread_changed(t);
             }
             app.thread_changed(id);
             json!({ "ok": true })
@@ -179,7 +189,12 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
             app.settings_json()
         }
         "prefs.set" => {
-            app.set_pref(s(p, "key")?, s(p, "value")?)?;
+            let (key, value) = (s(p, "key")?, s(p, "value")?);
+            // Another engine (the bar, the menu bar, Settings): the main agent moves to it as well.
+            if key == "agent" {
+                app.main_follows(value).await?;
+            }
+            app.set_pref(key, value)?;
             app.settings_json()
         }
         "voice.status" => crate::voice::status(app),

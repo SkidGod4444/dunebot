@@ -300,6 +300,13 @@ export async function openMain(): Promise<string> {
   return t.id;
 }
 
+/** Your agents on the screen's edge: the list and its events, nothing else (no engine scan). */
+export async function bootCrew() {
+  window.dunebot.onEvent(onEvent);
+  const threads = await loadThreads();
+  set({ ready: true, threads, view: "chat", activeId: null });
+}
+
 /** The answer beside the pointer: the chats it's asked to show, and your settings (to speak or not). */
 let trackTurns = false;
 export async function bootCaption() {
@@ -329,6 +336,12 @@ export async function sendFromBar(text: string) {
   const id = open ?? (await openMain());
   // Its answer is read aloud and shown beside the pointer: the agent is asked to keep it short.
   return (await send(id, text, true)) ? id : null;
+}
+
+/** The bar's engine picker: new agents' engine, and the main agent's (the core moves it, started
+ * fresh: an engine can't take over another's conversation), whatever agent's card the bar shows. */
+export async function pickMainEngine(engine: string) {
+  return savePref("agent", engine);
 }
 
 /** "Start fresh" (`engine`: and on that engine from now on). False when the core refused (the toast

@@ -63,9 +63,11 @@ last one back.
 ## Ask again mid-answer
 
 Said while an answer is still coming, a question waits on the card as
-"Next: …" and is asked by itself once that answer has been read. Questions from the bar continue
-one chat; after a quiet minute, "+" in the bar, or picking another agent, the next one starts a
-new chat.
+"Next: …" and is asked by itself once that answer has been read. Questions from the bar go to
+your **main agent**: one conversation that goes on however long it's quiet, until you press
+**Start fresh** (↺ in the bar, or in its header in Agents). Picking another engine in the bar starts
+it fresh on that engine. What the main agent does is allowed one step at a time: its cards have
+**Allow once** and **Deny**, never "for this chat", since you talk to it all day.
 
 ## Where the bar opens
 
@@ -76,13 +78,28 @@ next to the pointer.
 
 dark by default; **Light**, or **Match the system** (switches with your
 computer), in Settings › Look or menu bar › **Theme**. Every window follows at once: the bar, the
-answer card, setup and the chats.
+answer card, setup and Agents.
 
-## Chats & activity…
+## Agents & activity…
 
-in the menu bar opens the full history window. When an agent needs your OK
-in a chat you didn't ask from the bar, the card appears in the screen's top corner and a
-notification says so.
+in the menu bar opens Agents. Each conversation is an agent: its name (click it to rename it), the
+engine it runs on (Claude Code, Codex, your own key…) and where it works. The list says what each is
+doing: **Needs your OK**, **Working…**, **Didn't finish**, or **Done** until you've looked. The main
+agent is first (★ in an agent's header makes it the main one). What an agent asked one of your bots
+shows under it; a scheduled run is under its schedule in **Schedules** (a dot there when one has
+news). Search looks through all of them. Deleting an agent deletes what it asked your bots too.
+
+When an agent needs your OK in a conversation you didn't ask from the bar, the card appears in the
+screen's top corner and a notification says so.
+
+## Agents on the screen's edge
+
+your main agent, and any other while it works, needs your OK or has news, as a little character at
+the side of your main screen (right by default; Settings › Look: **Left** or **Off**). Each has its
+own colour and shows what it's doing: it hops while working, bounces with a "!" when it needs you,
+smiles with a ✓ when done, droops when it didn't finish. Point at one for its name; click it to open
+it. Only names and states show, never what an agent said. Agents never see the characters in pictures
+of the screen, and clicks around them go to the app underneath. Not under Wayland yet.
 
 ## Settings
 

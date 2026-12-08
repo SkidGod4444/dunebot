@@ -1,0 +1,98 @@
+// The crew's window (electron/crew.mjs), with a stand-in Electron: shown only while it's on and has
+// someone to show, hidden for every picture an agent takes, click-through but for the characters
+// (and everywhere while Dune Bot uses the mouse for an agent), never on Wayland, and only its own page
+// may move it. `node scripts/check_crew_window.mjs`
+import { createCrew } from "../electron/crew.mjs";
+import { placeCrew } from "../electron/crew-place.mjs";
+
+let failed = 0;
+const check = (name, got, want) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${ok ? "" : `: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`}`);
+  if (!ok) failed++;
+};
+
+function rig({ wayland = false } = {}) {
+  const handlers = new Map();
+  const ipcMain = { on: (ch, fn) => handlers.set(ch, fn) };
+  const wa = { x: 0, y: 25, width: 1440, height: 875 };
+  const screen = { getPrimaryDisplay: () => ({ workArea: wa }), on() {} };
+  const made = [];
+  class BrowserWindow {
+    constructor(o) {
+      this.o = o;
+      this.visible = false;
+      this.bounds = { x: o.x, y: o.y, width: o.width, height: o.height };
+      this.sent = [];
+      this.webContents = { send: (ch, v) => this.sent.push([ch, v]), on() {} };
+      made.push(this);
+    }
+    isDestroyed() { return false; }
+    isVisible() { return this.visible; }
+    showInactive() { this.visible = true; }
+    hide() { this.visible = false; }
+    setBounds(b) { this.bounds = b; }
+    setAlwaysOnTop() {}
+    setVisibleOnAllWorkspaces() {}
+    loadURL(u) { this.url = u; }
+  }
+  const passes = [];
+  const opened = [];
+  const crew = createCrew({
+    BrowserWindow, screen, ipcMain, pageUrl: (h) => `page#${h}`, webPreferences: {}, harden() {},
+    passClicks: (w, pass) => passes.push(pass), platform: "darwin", wayland, snapshot: false, log() {},
+    open: (id) => opened.push(id), hideMs: 1,
+  });
+  const win = () => made.at(-1);
+  const fromPage = (ch, ...a) => handlers.get(ch)({ sender: win().webContents }, ...a);
+  const fromElsewhere = (ch, ...a) => handlers.get(ch)({ sender: {} }, ...a);
+  return { crew, win, made, passes, opened, fromPage, fromElsewhere, wa };
+}
+
+{
+  const r = rig();
+  r.crew.setEdge("right");
+  check("on: a window, made hidden, nobody to show yet", [r.made.length, r.win().isVisible(), r.win().o.focusable, r.win().url], [1, false, false, "page#crew"]);
+  r.fromPage("crew:size", 2, false, false);
+  check("two characters: shown, at their size on the right edge", [r.win().isVisible(), r.win().bounds], [true, placeCrew(r.wa, 2, false, "right", false)]);
+  r.fromElsewhere("crew:size", 5, true, true);
+  check("another page can't move or size it", r.win().bounds, placeCrew(r.wa, 2, false, "right", false));
+  check("click-through to start with", r.passes.at(-1), true);
+  r.fromPage("crew:mouse", true);
+  check("the pointer on a character: takes clicks", r.passes.at(-1), false);
+  r.crew.pointerBusy(true);
+  check("Dune Bot clicking for an agent: click-through", r.passes.at(-1), true);
+  r.crew.pointerBusy(false);
+  check("and back after", r.passes.at(-1), false);
+  r.fromPage("crew:mouse", false);
+  r.fromPage("crew:open", "abc");
+  r.fromPage("crew:open", 42);
+  check("a click opens that agent (anything else: the list)", r.opened, ["abc", null]);
+
+  let during = null;
+  const shot = await r.crew.whileHidden(async () => {
+    during = r.win().isVisible();
+    return "picture";
+  });
+  check("hidden while a picture is taken, back after", [during, shot, r.win().isVisible()], [false, "picture", true]);
+
+  r.crew.setEdge("left");
+  check("the left edge", [r.win().bounds.x, r.win().sent.at(-1)], [r.wa.x + 4, ["crew:edge", "left"]]);
+  r.fromPage("crew:size", 0, false, false);
+  check("nobody to show: hidden", r.win().isVisible(), false);
+  r.fromPage("crew:size", 1, false, false);
+  r.crew.setEdge("off");
+  check("off: hidden", r.win().isVisible(), false);
+  let shown = null;
+  await r.crew.whileHidden(async () => (shown = r.win().isVisible()));
+  check("off: a picture doesn't bring it back", [shown, r.win().isVisible()], [false, false]);
+}
+{
+  const r = rig({ wayland: true });
+  r.crew.setEdge("right");
+  check("Wayland: never made (a window can't place itself at the edge there)", r.made.length, 0);
+  check("Wayland: a picture is taken as usual", await r.crew.whileHidden(async () => "picture"), "picture");
+}
+
+console.log(failed ? `${failed} FAILED` : "ALL PASS");
+process.exit(failed ? 1 : 0);

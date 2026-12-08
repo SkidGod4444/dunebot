@@ -21,12 +21,17 @@ export function Schedules() {
   const prefAgent = useStore((s) => s.prefs.agent);
   const chats = useStore((s) => s.threads.length); // a run makes a chat: reload then
   // Each schedule's runs as the user sees them: the newest one's state shows on the schedule.
-  const runs = useStore((s) => s.threads.filter((t) => t.schedule != null));
+  const threads = useStore((s) => s.threads);
+  const runs = threads.filter((t) => t.schedule != null); // (filtered here: a new list from the store's pick re-renders forever)
   const busy = useStore((s) => s.busy);
   const waiting = useStore((s) => s.waiting);
+  // The run that most needs a look (an older one waiting for an OK too), else the newest.
   const lastRun = (id: number) => {
-    const t = runs.filter((r) => r.schedule === id).sort((a, b) => b.createdAt - a.createdAt)[0];
-    return t && { t, state: shownState(t, !!busy[t.id], (waiting[t.id] ?? 0) > 0, false) };
+    const all = runs
+      .filter((r) => r.schedule === id)
+      .map((t) => ({ t, state: shownState(t, !!busy[t.id], (waiting[t.id] ?? 0) > 0, false) }))
+      .sort((a, b) => b.t.createdAt - a.t.createdAt);
+    return all.find((r) => r.state === "needs-you") ?? all.find((r) => r.state === "failed") ?? all.find((r) => r.state !== "idle") ?? all[0];
   };
   const installed = (agents ?? []).filter((a) => a.installed);
   const [prompt, setPrompt] = useState("");

@@ -815,9 +815,13 @@ mod tests {
         r.call("approvals.respond", json!({ "id": card, "decision": "once" })).await.unwrap();
         ended(&r.app, &chat.id).await;
         assert_eq!(agent_of(&mut r, &chat.id).await, ("done".into(), "done".into(), None));
+        let from = r.seen.len();
         r.call("threads.seen", json!({ "id": chat.id })).await.unwrap();
         assert_eq!(agent_of(&mut r, &chat.id).await, ("idle".into(), "idle".into(), None));
         assert_eq!(agent_of(&mut r, &o.id).await.0, "idle");
+        r.drain();
+        let told = r.seen[from..].iter().any(|m| m["event"] == "thread.updated" && m["thread"]["id"] == o.id.as_str() && m["thread"]["state"] == "idle");
+        assert!(told, "the windows hear the chat filed under it is seen too");
 
         // A failed turn is news too; one the user stopped isn't.
         r.say(&chat, "ask Painter draw it").await;
@@ -834,6 +838,12 @@ mod tests {
         let all = r.call("threads.list", json!({})).await.unwrap();
         let v = all.as_array().unwrap().iter().find(|t| t["id"] == run.id.as_str()).unwrap().clone();
         assert_eq!((v["schedule"].as_i64(), v.get("parent")), (Some(7), None));
+
+        // Deleted: with what it asked its bots (left behind, that would become an agent of its own).
+        let gone = r.call("threads.delete", json!({ "id": chat.id })).await.unwrap();
+        assert_eq!(gone["deleted"], 2);
+        assert!(r.chats_of(&ops).is_empty() && agent_list(&mut r).await.iter().all(|t| t["id"] != o.id.as_str()));
+        assert!(agent_list(&mut r).await.iter().any(|t| t["id"] == run.id.as_str()), "a schedule's run isn't the agent's");
     }
 
     #[tokio::test]
@@ -873,6 +883,14 @@ mod tests {
         r.app.set_pref("agent", agent::ECHO).unwrap();
         let main = r.call("threads.main", json!({})).await.unwrap();
         assert_eq!((main["title"].as_str(), main["agent"].as_str()), (Some("Main"), Some(agent::ECHO)));
+        // Another engine picked (the bar, the menu bar, Settings): the main agent moves to it; with
+        // nothing said yet, without a "started fresh" line.
+        let writer = r.bot("Writer", "Writes").await;
+        r.call("prefs.set", json!({ "key": "agent", "value": writer.id })).await.unwrap();
+        let id = main["id"].as_str().unwrap().to_string();
+        assert_eq!(r.app.db(|d| d.get_thread(&id)).unwrap().agent, writer.id);
+        assert!(r.app.db(|d| d.messages(&id)).unwrap().is_empty());
+        r.call("prefs.set", json!({ "key": "agent", "value": agent::ECHO })).await.unwrap();
         assert_eq!(r.call("threads.main", json!({})).await.unwrap()["id"], main["id"], "kept");
         assert_eq!(agent_list(&mut r).await.iter().filter(|t| t["main"] == true).count(), 1, "marked in the list");
 
@@ -887,6 +905,11 @@ mod tests {
             r.call("approvals.respond", json!({ "id": card, "decision": "chat" })).await.unwrap();
             ended(&r.app, &m.id).await; // and the second time round it asks again (card_in)
         }
+        // With a conversation, another engine starts it fresh on that one.
+        r.call("prefs.set", json!({ "key": "agent", "value": writer.id })).await.unwrap();
+        let last = r.app.db(|d| d.messages(&m.id)).unwrap().pop().unwrap();
+        assert_eq!((last.role.as_str(), last.text.as_str()), ("note", "Started fresh on Writer"));
+        r.call("prefs.set", json!({ "key": "agent", "value": agent::ECHO })).await.unwrap();
 
         r.app.set_mode("run-command", "always").unwrap();
         let lead = r.bot("Lead", "Plans").await;

@@ -113,8 +113,13 @@ watching what you type.
 - The card and chats show what you said, the answers and cards that need your OK; **Activity**
   lists every step. **Teach a fix** under a failed answer saves what the agent should do next time.
 - Say something while an answer is still coming and it waits on the card as "Next: …".
-- **Chats & activity…** in the menu bar opens the history window, with **Settings** (look, keys,
+- ⌥⌘ talks to your **main agent**, one conversation until you press **Start fresh**; its OKs are
+  for one step at a time.
+- **Agents & activity…** in the menu bar opens Agents: each conversation is an agent, with what it's
+  doing (needs your OK, working, done), what it asked your bots under it, **Settings** (look, keys,
   AI, voice, updates) and **Permissions** (actions, accounts, phone, bots, what's off limits).
+- Your agents as little characters on the screen's edge while they work, need you or have news
+  (Settings › Look; not under Wayland yet). Only names and states, never what they said.
 - Light or dark: dark by default; Settings › Look, or menu bar › Theme.
 
 Every detail, including the keys' alternatives when another app uses ⌥⌘: [Using Dune Bot](docs/guide.md).

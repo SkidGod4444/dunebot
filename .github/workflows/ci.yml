@@ -80,8 +80,8 @@ jobs:
           python3 -I scripts/core_quit_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
       - name: Pages
         run: bunx tsc --noEmit -p . && bunx vite build
-      - name: New versions and the Dock icon (stand-ins; no request, no windows)
-        run: node scripts/check_updates.mjs && node scripts/check_dock.mjs && node scripts/check_bar_window.mjs && node scripts/check_setup_needed.mjs && node scripts/check_core_process.mjs
+      - name: New versions, the Dock icon and the agents' window on the screen's edge (stand-ins; no request, no windows)
+        run: node scripts/check_updates.mjs && node scripts/check_dock.mjs && node scripts/check_crew_window.mjs && node scripts/check_bar_window.mjs && node scripts/check_setup_needed.mjs && node scripts/check_core_process.mjs
       - name: The answer card follows the pointer (never on it, always on the screen, no flapping at an edge)
         run: node scripts/check_follow.mjs
       - name: Mouse and keyboard steps for each system (a stand-in addon)
@@ -158,12 +158,14 @@ jobs:
       - name: Shortcut keys by layout, reminder dates (macOS)
         if: runner.os == 'macOS'
         run: cargo test --manifest-path native/Cargo.toml --lib -- layout calendar
-      - name: Replies render safely (every partial state, the reply tags, attacks in the real windows) and are spoken as plain words
+      - name: Replies render safely (every partial state, the reply tags, attacks in the real windows) and are spoken as plain words; the main agent and the agents on the screen's edge
         run: |
           bun scripts/check_reply.tsx
           bun scripts/check_speech.ts
           bun scripts/check_steps.ts
           bun scripts/check_store_events.ts
+          bun scripts/check_bar_chat.ts
+          bun scripts/check_crew.ts
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1440x900x24" bun scripts/check_reply_live.ts
           else bun scripts/check_reply_live.ts; fi
       - name: Windows drawn hidden

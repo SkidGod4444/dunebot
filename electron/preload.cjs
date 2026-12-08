@@ -116,6 +116,14 @@ contextBridge.exposeInMainWorld("dunebot", {
     settled: (on) => ipcRenderer.send("caption:settled", !!on),
     testShow: (threadId) => ipcRenderer.send("caption:test-show", String(threadId)),
   },
+  // Your agents on the screen's edge (electron/crew.mjs): the pointer on a character (the window
+  // takes clicks then), how many there are (its size), opening one, and which edge.
+  crew: {
+    mouse: (on) => ipcRenderer.send("crew:mouse", !!on),
+    size: (n, more, wide) => ipcRenderer.send("crew:size", Number(n) || 0, !!more, !!wide),
+    open: (id) => ipcRenderer.send("crew:open", typeof id === "string" ? id : null),
+    onEdge: latest("crew:edge"),
+  },
   // The highlight an agent points with when it teaches (electron/pointer.mjs): what to draw, and
   // "drawn" once it is (the window is shown only then).
   pointer: {

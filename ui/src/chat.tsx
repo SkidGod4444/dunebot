@@ -69,6 +69,7 @@ function UndoChanges({ id, busy }: { id: string; busy: boolean }) {
 /** Deletes the agent, after asking: there's no undo for it. */
 function DeleteChat({ id, title, main }: { id: string; title: string; main?: boolean }) {
   const [asking, setAsking] = useState(false);
+  const filed = useStore((s) => s.threads.filter((t) => t.parent === id).length);
   useEffect(() => setAsking(false), [id]);
   async function remove() {
     setAsking(false);
@@ -91,7 +92,8 @@ function DeleteChat({ id, title, main }: { id: string; title: string; main?: boo
       </button>
       {asking && (
         <Confirm title="Delete this agent?" confirm="Delete" onConfirm={remove} onClose={() => setAsking(false)}>
-          “{title}” and its conversation are removed from Dune Bot. Files it changed stay as they are.
+          “{title}” and its conversation{filed ? `, with the ${filed === 1 ? "chat" : `${filed} chats`} it had with your bots,` : ""} are removed from Dune Bot. Files it
+          changed stay as they are.
           {main && " ⌥⌘ starts a new main agent next time."}
         </Confirm>
       )}

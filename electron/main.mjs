@@ -26,6 +26,7 @@ import { dockFollower } from "./dock.mjs";
 import { appMenuTemplate } from "./app-menu.mjs";
 import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
+import { createCrew } from "./crew.mjs";
 import { forCore as clipboardForCoreAnswer, waylandKind } from "./clipboard.mjs";
 import { barWindowOptions, keepOpen, reopen } from "./bar-window.mjs";
 import { watchCore } from "./core-process.mjs";
@@ -317,6 +318,7 @@ ipcMain.handle("core:call", (e, method, params) => {
       if (r?.prefs) {
         prefs = r.prefs;
         if (params?.key === "look.theme") applyTheme();
+        if (params?.key === "crew" || params?.key === "setup.done") applyCrew();
         if (params?.key === "updates.check") scheduleUpdateChecks(5_000);
         broadcast({ event: "prefs.updated", prefs: r.prefs });
         refreshTray();
@@ -1600,9 +1602,17 @@ async function clipboardForCore(m) {
 // Never on Dune Bot's own windows, and never typing into Dune Bot: an agent must not answer its own
 // cards or change its settings.
 const ACCESSIBILITY_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
-const ownName = (w) => (w === caption ? "answer card" : w === bar ? "bar" : "window");
+const ownName = (w) => (w === caption ? "answer card" : w === bar ? "bar" : crew.is(w) ? "agents on the screen's edge" : "window");
 // The highlight an agent points with when it teaches (electron/pointer.mjs): click-through, always.
 const highlight = createPointer({ BrowserWindow, screen, ipcMain, pageUrl, webPreferences, harden, platform: process.platform, wayland, snapshot: !!snapshot, log, call });
+// Your agents as little characters on the screen's edge (electron/crew.mjs): click-through but for
+// them, out of every picture an agent takes, off on Wayland. A click opens that agent in Agents.
+const crew = createCrew({
+  BrowserWindow, screen, ipcMain, pageUrl, webPreferences, harden, passClicks, platform: process.platform, wayland, snapshot: !!snapshot, log,
+  open: (id) => openMain(id ? `thread:${id}` : "chat"),
+});
+/** Settings › Look's choice, once the first-run setup is done (setup comes first on a first launch). */
+const applyCrew = () => crew.setEdge(prefs["setup.done"] === "1" ? (prefs.crew ?? "right") : "off");
 
 /** Which of Dune Bot's own windows a click at this point would reach, if one would. A window of
  * Dune Bot's behind another app's doesn't count; the card while it follows the pointer, or while
@@ -1611,7 +1621,7 @@ const highlight = createPointer({ BrowserWindow, screen, ipcMain, pageUrl, webPr
  * it's up, even hidden for a picture or in a hidden-window test, so the test checks this rule. */
 function ownWindowAt(x, y) {
   const shown = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && (w.isVisible() || highlight.up(w)));
-  const passes = (w) => highlight.is(w) || (w === caption && (captionMoving || pointerBusy > 0));
+  const passes = (w) => highlight.is(w) || ((w === caption || crew.is(w)) && (pointerBusy > 0 || (w === caption && captionMoving)));
   const hit = (w) => {
     const b = w.getBounds();
     return !passes(w) && x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height;
@@ -1789,6 +1799,7 @@ async function inputForCore(m) {
         pointerBusy++;
         busy = true;
         applyCaptionMouse();
+        crew.pointerBusy(true);
         const deaf = guard ? await guard.raise() : [];
         if (deaf.length)
           throw new Error(`Dune Bot's own ${deaf[0]} didn't answer in time, so Dune Bot can't be sure the ${m.kind} wouldn't land on it, and didn't do it. Try again.`);
@@ -1798,6 +1809,7 @@ async function inputForCore(m) {
       if (busy) {
         pointerBusy--;
         applyCaptionMouse();
+        crew.pointerBusy(false);
         if (guard && !pointerBusy) guard.lower();
       }
     }
@@ -1878,7 +1890,7 @@ function askScreen() {
 async function captureForCore(requestId) {
   try {
     wl?.begin();
-    const shot = await highlight.whileHidden(takeScreenshot); // never with the highlight in it
+    const shot = await highlight.whileHidden(() => crew.whileHidden(takeScreenshot)); // never with the highlight or the crew in it
     log(`screen: picture ${shot.width}x${shot.height}, ${Math.round((shot.data.length * 0.75) / 1024)} KB`);
     await call("screen.result", { requestId, ...shot });
   } catch (err) {
@@ -2731,7 +2743,7 @@ app.whenReady().then(async () => {
     if (process.env.DUNEBOT_SNAPSHOT_THEME) nativeTheme.themeSource = process.env.DUNEBOT_SNAPSHOT_THEME;
     if (snapView === "bar" && process.env.DUNEBOT_SNAPSHOT_HELD) createCaption(); // made at startup, as in the app
     const win =
-      snapView === "bar" ? createBar() : snapView === "caption" ? createCaption() : snapView === "setup" ? openSetup() : snapView === "pointer" ? highlight.window() : openMain(process.env.DUNEBOT_SNAPSHOT_MAIN_VIEW ?? "chat");
+      snapView === "bar" ? createBar() : snapView === "caption" ? createCaption() : snapView === "setup" ? openSetup() : snapView === "pointer" ? highlight.window() : snapView === "crew" ? crew.window() : openMain(process.env.DUNEBOT_SNAPSHOT_MAIN_VIEW ?? "chat");
     takeSnapshot(win);
     return;
   }
@@ -2755,6 +2767,7 @@ app.whenReady().then(async () => {
   sarvamImport();
   prefs = (await call("settings.get").catch(() => ({}))).prefs ?? {};
   applyTheme(); // before any window is shown (the bar and card are made hidden)
+  applyCrew();
   // A version named earlier and since installed (or passed) isn't news any more.
   if (prefs["updates.latest"] && !newerKnown()) await savePref("updates.latest", "");
   refreshTray();
