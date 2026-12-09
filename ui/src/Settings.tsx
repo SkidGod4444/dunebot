@@ -203,7 +203,7 @@ function AiSettings() {
   );
 }
 
-/** A provider's model name, as it writes it. Empty: the default. A new chat uses it. */
+/** A provider's model name, as it writes it. Empty: the default. Each chat (bots' aside) uses it from its next message. */
 function ModelRow({ pref, title, fallback }: { pref: string; title: string; fallback: string }) {
   const saved = useStore((s) => s.prefs[pref]) ?? "";
   const [value, setValue] = useState(saved);
