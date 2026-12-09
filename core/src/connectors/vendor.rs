@@ -214,7 +214,7 @@ pub fn exposed(source: Source, vendor_name: &str) -> String {
 }
 
 fn google(scopes: &[&str], help: &'static str, url: &str) -> Vendor {
-    let builtin = option_env!("DUNEBOT_GOOGLE_CLIENT_ID").map(|id| (id.to_string(), option_env!("DUNEBOT_GOOGLE_CLIENT_SECRET").map(String::from)));
+    let builtin = option_env!("HOPE_GOOGLE_CLIENT_ID").map(|id| (id.to_string(), option_env!("HOPE_GOOGLE_CLIENT_SECRET").map(String::from)));
     Vendor {
         kind: Kind::Mcp { url: url.into() },
         auth: Auth::Registered {
@@ -234,11 +234,11 @@ fn google(scopes: &[&str], help: &'static str, url: &str) -> Vendor {
 
 /// Hope's own app registration with Microsoft (a public client: its ID isn't a secret, and
 /// it signs in personal and work or school accounts). Empty until the maintainer registers one (the
-/// pull request's "To turn it on"); a build can also set it with DUNEBOT_MICROSOFT_CLIENT_ID.
+/// pull request's "To turn it on"); a build can also set it with HOPE_MICROSOFT_CLIENT_ID.
 const MICROSOFT_CLIENT_ID: &str = "";
 
 fn microsoft_client() -> Option<String> {
-    option_env!("DUNEBOT_MICROSOFT_CLIENT_ID")
+    option_env!("HOPE_MICROSOFT_CLIENT_ID")
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .or(Some(MICROSOFT_CLIENT_ID).filter(|s| !s.is_empty()))
@@ -248,10 +248,10 @@ fn microsoft_client() -> Option<String> {
 /// The scopes Hope asks Microsoft for. Never Mail.Send: Hope only drafts.
 pub const MICROSOFT_SCOPES: [&str; 5] = ["offline_access", "User.Read", "Mail.ReadWrite", "Calendars.ReadWrite", "Files.Read"];
 
-/// DUNEBOT_MICROSOFT_STANDIN: a stand-in Microsoft on this computer (`http://127.0.0.1:<port>`, the
+/// HOPE_MICROSOFT_STANDIN: a stand-in Microsoft on this computer (`http://127.0.0.1:<port>`, the
 /// turn test's), playing both the sign-in and Graph. Anything else is ignored.
 fn microsoft_standin() -> Option<String> {
-    let v = std::env::var("DUNEBOT_MICROSOFT_STANDIN").ok()?;
+    let v = std::env::var("HOPE_MICROSOFT_STANDIN").ok()?;
     let port = v.strip_prefix("http://127.0.0.1:")?;
     (!port.is_empty() && port.len() <= 5 && port.chars().all(|c| c.is_ascii_digit())).then_some(v)
 }
@@ -305,7 +305,7 @@ pub fn of(source: Source) -> Vendor {
             redirect: Redirect::Fixed(SLACK_PORT),
             resource: false,
             allow_http: false,
-            builtin: option_env!("DUNEBOT_SLACK_CLIENT_ID").map(|id| (id.to_string(), None)),
+            builtin: option_env!("HOPE_SLACK_CLIENT_ID").map(|id| (id.to_string(), None)),
             help: "Slack lets only your own workspace's apps (or ones in the Slack Marketplace) use its MCP server. Make an app at api.slack.com/apps, turn on PKCE under OAuth & Permissions, add the Redirect URL below, then paste its client ID (the client secret only if PKCE is off).",
         },
         Source::Notion => Vendor {

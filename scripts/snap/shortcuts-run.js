@@ -4,13 +4,13 @@
 // back Hope's own answers about it (the shortcut gives back the text it was given), email
 // addresses masked; other shortcuts' names never leave the page. The page is blanked first.
 (async () => {
-  const call = window.dunebot.call;
+  const call = window.hope.call;
   const NAME = "Hope test";
   const INPUT = "hello from Hope";
   const mask = (s) => String(s ?? "").replace(/[^\s@()"]+@[^\s@()"]+/g, "<email>");
   const t = await call("threads.create", { agent: "echo", cwd: "~" });
   const cards = [];
-  const offCards = window.dunebot.onEvent((m) => {
+  const offCards = window.hope.onEvent((m) => {
     if (m.event !== "approval.request" || m.threadId !== t.id) return;
     const ours = (m.target ?? "").startsWith(`Shortcuts: run "${NAME}"`);
     cards.push(ours ? m.target : "(another card, declined)");
@@ -19,7 +19,7 @@
   const ended = () =>
     new Promise((resolve) => {
       const timer = setTimeout(() => (off(), resolve("timeout")), 200000);
-      const off = window.dunebot.onEvent((m) => {
+      const off = window.hope.onEvent((m) => {
         if (m.event === "turn.ended" && m.threadId === t.id) {
           clearTimeout(timer);
           off();

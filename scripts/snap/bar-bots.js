@@ -2,7 +2,7 @@
 // bar. Hands back the picker's choices for snapshots.mjs.
 (async () => {
   const dm = window.__dm;
-  const call = window.dunebot.call;
+  const call = window.hope.call;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await call("bots.save", { name: "Researcher", role: "Finds sources and quotes them", engine: "echo" });
   const writer = await call("bots.save", { name: "Writer", role: "Turns my notes into a short post", engine: "echo" });

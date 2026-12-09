@@ -13,13 +13,13 @@ function setBots(list: Bot[]) {
 /** Asks the core for the bots (cheap: no agent starts). Every window loads them as it boots. */
 export async function loadBots() {
   try {
-    const r = await window.dunebot.call("bots.list");
+    const r = await window.hope.call("bots.list");
     setBots(r?.bots ?? []);
   } catch {}
 }
 
 // The core says when bots are added, changed or deleted (from any window).
-window.dunebot?.onEvent((m) => {
+window.hope?.onEvent((m) => {
   if (m?.event === "bots.changed") setBots(m.bots ?? []);
 });
 
@@ -50,7 +50,7 @@ export function botLook(id: string) {
  * Action::ALL, in its order), so a bot can be given any of them. The account changes are their own
  * group: their reads follow the chat as for any chat (only when you ask). */
 /** Apple Notes' and Mail's tools exist only on a Mac (core/src/macapps). */
-const MAC = window.dunebot?.platform === "darwin";
+const MAC = window.hope?.platform === "darwin";
 export const MAY: [string, string][] = [
   ["run-command", "Run commands"],
   ["write-file", "Change files"],

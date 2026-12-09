@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 // Built pages get a strict CSP: no remote scripts, styles, images or connections, so model output
 // can't load a tracking image or send data anywhere from the window.
 const csp: Plugin = {
-  name: "dunebot-csp",
+  name: "hope-csp",
   apply: "build",
   transformIndexHtml: (html) =>
     html.replace(

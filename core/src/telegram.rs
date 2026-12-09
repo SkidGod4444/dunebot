@@ -362,7 +362,7 @@ impl Phone {
             Some(t) => redact(msg, &t),
             None => redact_shaped(msg),
         };
-        eprintln!("dunebot-core: telegram: {msg}");
+        eprintln!("hope-core: telegram: {msg}");
     }
 
     /// One Bot API call. Errors are redacted.
@@ -953,7 +953,7 @@ mod tests {
     };
     use std::collections::VecDeque;
 
-    const TOKEN: &str = "123456789:AAFakeTokenForDunebotTests_onlyXYZ0123";
+    const TOKEN: &str = "123456789:AAFakeTokenForHopeTests_onlyXYZ0123abc";
     const ME: i64 = 7001;
 
     #[test]
@@ -982,7 +982,7 @@ mod tests {
         let other = "error at /bot987654321:ZZanotherSecretThatLeaks_0123456789/sendMessage";
         assert!(!redact(other, TOKEN).contains("ZZanother"), "{}", redact(other, TOKEN));
         assert_eq!(redact("12:30 at 10:45, chat 5:abc", TOKEN), "12:30 at 10:45, chat 5:abc");
-        assert!(token_shaped(TOKEN) && !token_shaped("123:abc") && !token_shaped("abc:AAFakeTokenForDunebotTests_onlyXYZ0123"));
+        assert!(token_shaped(TOKEN) && !token_shaped("123:abc") && !token_shaped("abc:AAFakeTokenForHopeTests_onlyXYZ0123abc"));
     }
 
     #[test]
@@ -1057,7 +1057,7 @@ mod tests {
         let body: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
         mock.calls.lock().unwrap().push((method.clone(), body.clone()));
         let result = match method.as_str() {
-            "getMe" => json!({ "id": 123456789, "is_bot": true, "username": "dunebot_test_bot" }),
+            "getMe" => json!({ "id": 123456789, "is_bot": true, "username": "hope_test_bot" }),
             "getUpdates" => {
                 let offset = body["offset"].as_i64().unwrap_or(0);
                 for _ in 0..10 {
@@ -1089,7 +1089,7 @@ mod tests {
     }
 
     async fn rig(name: &str) -> (Arc<App>, Arc<Mock>, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("dunebot-phone-{name}-{}", crate::app::new_id()));
+        let dir = std::env::temp_dir().join(format!("hope-phone-{name}-{}", crate::app::new_id()));
         std::fs::create_dir_all(&dir).unwrap();
         let store = crate::store::Store::open(&dir.join("t.db")).unwrap();
         let app = Arc::new(App::new(crate::protocol::Out::start(), store, dir.clone()));
@@ -1152,7 +1152,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn pairs_only_the_chat_that_sends_the_code() {
         let (app, mock, dir) = rig("pair").await;
-        until("the bot's name", 10, || app.phone.status(&app)["bot"] == json!("@dunebot_test_bot")).await;
+        until("the bot's name", 10, || app.phone.status(&app)["bot"] == json!("@hope_test_bot")).await;
         let code = app.phone.status(&app)["code"].as_str().unwrap().to_string();
         let threads = app.db(|d| d.list_threads()).unwrap().len();
 
@@ -1169,7 +1169,7 @@ mod tests {
 
         // The right code from the user's own chat pairs it.
         let code = app.phone.status(&app)["code"].as_str().unwrap().to_string();
-        mock.message(ME, ME, "private", Some(&format!("/pair@dunebot_test_bot {}", code.to_lowercase())));
+        mock.message(ME, ME, "private", Some(&format!("/pair@hope_test_bot {}", code.to_lowercase())));
         until("pairing", 10, || paired_chat(&app) == Some(ME)).await;
         let st = app.phone.status(&app);
         assert_eq!(st["paired"]["name"], json!("Sai (@sai_test)"));
@@ -1235,7 +1235,7 @@ mod tests {
     async fn the_phone_cant_act_on_the_computer_by_default() {
         let (app, mock, dir) = paired("strict").await;
         // Outside Hope's own folder (its tools never touch that).
-        let elsewhere = std::env::temp_dir().join(format!("dunebot-phone-files-{}", crate::app::new_id()));
+        let elsewhere = std::env::temp_dir().join(format!("hope-phone-files-{}", crate::app::new_id()));
         std::fs::create_dir_all(&elsewhere).unwrap();
         let file = elsewhere.join("from-phone.txt");
         // Permissions say Always for these at the computer: from the phone they're still refused.
@@ -1389,7 +1389,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn reads_need_their_own_switch_then_each_asks_and_the_phone_can_answer() {
         let (app, mock, dir) = paired("files").await;
-        let elsewhere = std::env::temp_dir().join(format!("dunebot-phone-reads-{}", crate::app::new_id()));
+        let elsewhere = std::env::temp_dir().join(format!("hope-phone-reads-{}", crate::app::new_id()));
         std::fs::create_dir_all(&elsewhere).unwrap();
         let note = elsewhere.join("note.txt");
         std::fs::write(&note, "hello-from-the-computer").unwrap();
@@ -1584,7 +1584,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn a_document_from_the_phone_needs_the_file_switch_and_the_computer() {
         let (app, mock, dir) = paired("documents").await;
-        let elsewhere = std::env::temp_dir().join(format!("dunebot-phone-doc-{}", crate::app::new_id()));
+        let elsewhere = std::env::temp_dir().join(format!("hope-phone-doc-{}", crate::app::new_id()));
         std::fs::create_dir_all(&elsewhere).unwrap();
         let pdf = elsewhere.join("lease.pdf");
         std::fs::write(&pdf, include_bytes!("../../scripts/fixtures/documents/plain.pdf")).unwrap();
@@ -1615,7 +1615,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn a_command_reading_a_document_from_the_phone_follows_read_files_rules() {
         let (app, mock, dir) = paired("doccmd").await;
-        let elsewhere = std::env::temp_dir().join(format!("dunebot-phone-doccmd-{}", crate::app::new_id()));
+        let elsewhere = std::env::temp_dir().join(format!("hope-phone-doccmd-{}", crate::app::new_id()));
         std::fs::create_dir_all(&elsewhere).unwrap();
         let pdf = elsewhere.join("lease.pdf");
         std::fs::write(&pdf, include_bytes!("../../scripts/fixtures/documents/plain.pdf")).unwrap();

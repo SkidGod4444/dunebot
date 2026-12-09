@@ -55,29 +55,29 @@ jobs:
         run: |
           cargo build --manifest-path core/Cargo.toml
           PY=$(command -v python3 || command -v python)
-          "$PY" -I scripts/core_smoke.py core/target/debug/dunebot-core "$(mktemp -d)"
-          "$PY" -I scripts/core_location_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-          "$PY" -I scripts/core_point_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-          "$PY" -I scripts/core_reminders_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-          "$PY" -I scripts/core_documents_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-          "$PY" -I scripts/core_clipboard_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-          "$PY" -I scripts/core_microsoft_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-          "$PY" -I scripts/core_selection_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-          "$PY" -I scripts/core_doccmd_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+          "$PY" -I scripts/core_smoke.py core/target/debug/hope-core "$(mktemp -d)"
+          "$PY" -I scripts/core_location_turn.py core/target/debug/hope-core "$(mktemp -d)"
+          "$PY" -I scripts/core_point_turn.py core/target/debug/hope-core "$(mktemp -d)"
+          "$PY" -I scripts/core_reminders_turn.py core/target/debug/hope-core "$(mktemp -d)"
+          "$PY" -I scripts/core_documents_turn.py core/target/debug/hope-core "$(mktemp -d)"
+          "$PY" -I scripts/core_clipboard_turn.py core/target/debug/hope-core "$(mktemp -d)"
+          "$PY" -I scripts/core_microsoft_turn.py core/target/debug/hope-core "$(mktemp -d)"
+          "$PY" -I scripts/core_selection_turn.py core/target/debug/hope-core "$(mktemp -d)"
+          "$PY" -I scripts/core_doccmd_turn.py core/target/debug/hope-core "$(mktemp -d)"
           # Claude and OpenAI with the user's own key: the bundled agent against stand-ins for both APIs.
           bun run agent-host
-          "$PY" -I scripts/core_api_agent_turn.py core/target/debug/dunebot-core dist/agent-host/host.mjs "$(mktemp -d)"
+          "$PY" -I scripts/core_api_agent_turn.py core/target/debug/hope-core dist/agent-host/host.mjs "$(mktemp -d)"
       - name: Apple Notes, Mail, Messages, Calendar, Reminders, Shortcuts and the browser tab through the core (stand-ins for osascript, the app and shortcuts; made-up notes, mail, texts, events, shortcuts and tabs)
         # The stand-in is a script with #!, which Windows can't start as a program; both are macOS's.
         if: runner.os != 'Windows'
         run: |
-          python3 -I scripts/core_notes_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-          python3 -I scripts/core_mail_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-          python3 -I scripts/core_calendar_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-          python3 -I scripts/core_messages_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-          python3 -I scripts/core_shortcuts_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-          python3 -I scripts/core_browser_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
-          python3 -I scripts/core_quit_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+          python3 -I scripts/core_notes_turn.py core/target/debug/hope-core "$(mktemp -d)"
+          python3 -I scripts/core_mail_turn.py core/target/debug/hope-core "$(mktemp -d)"
+          python3 -I scripts/core_calendar_turn.py core/target/debug/hope-core "$(mktemp -d)"
+          python3 -I scripts/core_messages_turn.py core/target/debug/hope-core "$(mktemp -d)"
+          python3 -I scripts/core_shortcuts_turn.py core/target/debug/hope-core "$(mktemp -d)"
+          python3 -I scripts/core_browser_turn.py core/target/debug/hope-core "$(mktemp -d)"
+          python3 -I scripts/core_quit_turn.py core/target/debug/hope-core "$(mktemp -d)"
       - name: Pages
         run: bunx tsc --noEmit -p . && bunx vite build
       - name: New versions, the Dock icon and the agents' window on the screen's edge (stand-ins; no request, no windows)
@@ -173,10 +173,10 @@ jobs:
           # What main tells a page the moment it loads reaches it, though React listens a moment later.
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1440x900x24" node scripts/check_early_messages.mjs
           else node scripts/check_early_messages.mjs; fi
-          # The audit (DUNEBOT_SNAPSHOT_AUDIT) measures every clickable on every page while it's drawn:
+          # The audit (HOPE_SNAPSHOT_AUDIT) measures every clickable on every page while it's drawn:
           # hand cursor, a name, reachable by keyboard, a visible focus, text contrast (WCAG AA 4.5:1),
           # nothing cut off or off the window. The gate below keeps each at zero.
-          export DUNEBOT_SNAPSHOT_AUDIT=1
+          export HOPE_SNAPSHOT_AUDIT=1
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1440x900x24" node scripts/snapshots.mjs snapshots
           else node scripts/snapshots.mjs snapshots; fi
           # The Mac also draws the Windows and Linux versions of the pages, the reference for those systems.
@@ -186,13 +186,13 @@ jobs:
         shell: bash
         run: |
           bun run package
-          APP=$(node -e 'const p={darwin:"out/Dunebot-darwin-%s/Dunebot.app/Contents/MacOS/Dunebot",win32:"out/Dunebot-win32-%s/Dunebot.exe",linux:"out/Dunebot-linux-%s/dunebot"}[process.platform]; console.log(require("path").resolve(p.replace("%s",process.arch)))')
+          APP=$(node -e 'const p={darwin:"out/Hope-darwin-%s/Hope.app/Contents/MacOS/Hope",win32:"out/Hope-win32-%s/Hope.exe",linux:"out/Hope-linux-%s/hope"}[process.platform]; console.log(require("path").resolve(p.replace("%s",process.arch)))')
           if [ "$RUNNER_OS" = Linux ]; then
-            DUNEBOT_SELFCHECK=1 xvfb-run -a "$APP" --no-sandbox
-            DUNEBOT_SNAPSHOT_APP="$APP" xvfb-run -a -s "-screen 0 1440x900x24" node scripts/snapshots.mjs packaged
+            HOPE_SELFCHECK=1 xvfb-run -a "$APP" --no-sandbox
+            HOPE_SNAPSHOT_APP="$APP" xvfb-run -a -s "-screen 0 1440x900x24" node scripts/snapshots.mjs packaged
           else
-            DUNEBOT_SELFCHECK=1 "$APP"
-            DUNEBOT_SNAPSHOT_APP="$APP" node scripts/snapshots.mjs packaged
+            HOPE_SELFCHECK=1 "$APP"
+            HOPE_SNAPSHOT_APP="$APP" node scripts/snapshots.mjs packaged
           fi
           python3 scripts/compare_snapshots.py snapshots "$(node -p process.platform)" packaged "$(node -p process.platform)" 6
       - uses: actions/upload-artifact@v4
@@ -290,11 +290,11 @@ jobs:
         run: cargo build --manifest-path core/Cargo.toml --no-default-features
       - name: The box, the screen, clicks, typing, the token, a stop from GNOME's top bar; then the app's side (stop, idle, GNOME's shortcuts pressed); then where the computer is; then the clipboard (one screen)
         env:
-          DUNEBOT_WL_MONITORS: ${{ matrix.monitors }}
-          DUNEBOT_WL_SCALES: ${{ matrix.scales }}
-          DUNEBOT_WL_LOCATION: "52.51627,13.37770"
-          DUNEBOT_WL_CLIPBOARD_CORE: ${{ matrix.name == 'one-screen' && format('{0}/core/target/debug/dunebot-core', github.workspace) || '' }}
-        run: DUNEBOT_TEST_ELECTRON="$PWD/node_modules/electron/dist/electron" bash wayland/test/run.sh wayland/target/release/dunebot-wayland out
+          HOPE_WL_MONITORS: ${{ matrix.monitors }}
+          HOPE_WL_SCALES: ${{ matrix.scales }}
+          HOPE_WL_LOCATION: "52.51627,13.37770"
+          HOPE_WL_CLIPBOARD_CORE: ${{ matrix.name == 'one-screen' && format('{0}/core/target/debug/hope-core', github.workspace) || '' }}
+        run: HOPE_TEST_ELECTRON="$PWD/node_modules/electron/dist/electron" bash wayland/test/run.sh wayland/target/release/hope-wayland out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -329,8 +329,8 @@ jobs:
           test -x node_modules/electron/dist/electron
       - name: GNOME 49 on Fedora 43 - the box, the screen, clicks, typing; then the app's side
         env:
-          DUNEBOT_WL_MONITORS: ${{ matrix.monitors }}
-          DUNEBOT_WL_SCALES: ${{ matrix.scales }}
+          HOPE_WL_MONITORS: ${{ matrix.monitors }}
+          HOPE_WL_SCALES: ${{ matrix.scales }}
         run: bash wayland/test/fedora.sh node_modules/electron/dist out
       - uses: actions/upload-artifact@v4
         if: always()

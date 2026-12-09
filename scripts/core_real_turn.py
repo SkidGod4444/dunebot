@@ -1,18 +1,18 @@
 """Real agent turns through codemax: a tool call, a follow-up, then a core restart that must resume the session.
-Usage: python3 -I core_real_turn.py <core> <data-dir> [agent] [cwd]   (set DUNEBOT_CODEMAX to a codemax with `serve`)
+Usage: python3 -I core_real_turn.py <core> <data-dir> [agent] [cwd]   (set HOPE_CODEMAX to a codemax with `serve`)
 cwd: the chat's folder (e.g. "~", as the bar uses); default is the chat's own folder.
-With DUNEBOT_IDLE_CLOSE_SECS set, also checks that an idle chat's agent processes are closed and the chat resumes."""
+With HOPE_IDLE_CLOSE_SECS set, also checks that an idle chat's agent processes are closed and the chat resumes."""
 import json, os, queue, subprocess, sys, threading, time
 core, data = sys.argv[1], sys.argv[2]
 agent = sys.argv[3] if len(sys.argv) > 3 else "claude"
 cwd = sys.argv[4] if len(sys.argv) > 4 else None
-idle = int(os.environ.get("DUNEBOT_IDLE_CLOSE_SECS", "0"))
+idle = int(os.environ.get("HOPE_IDLE_CLOSE_SECS", "0"))
 results = []
 
 class Core:
     def __init__(self):
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
-                                  env=dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0"), text=True, bufsize=1)
+                                  env=dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0"), text=True, bufsize=1)
         self.q = queue.Queue(); self.n = 0
         threading.Thread(target=lambda: [self.q.put(json.loads(l)) for l in self.p.stdout], daemon=True).start()
         self.wait(lambda m: m.get("event") == "ready", 10)
@@ -49,18 +49,18 @@ def last_reply(msgs):
 
 c = Core()
 tid = c.call("threads.create", agent=agent, **({"cwd": cwd} if cwd else {}))["id"]
-end, msgs, dt = c.turn(tid, "Use the dunebot run_command tool to run `echo dunebot-ok && uname -s`, then tell me its output in one line.")
+end, msgs, dt = c.turn(tid, "Use the hope run_command tool to run `echo hope-ok && uname -s`, then tell me its output in one line.")
 tools = [m for m in msgs if m["role"] == "tool"]
-check("tool call", bool(tools) and tools[-1]["meta"]["status"] == "done" and "dunebot-ok" in tools[-1]["meta"].get("output", ""),
+check("tool call", bool(tools) and tools[-1]["meta"]["status"] == "done" and "hope-ok" in tools[-1]["meta"].get("output", ""),
       f"{dt:.0f}s status={end and end.get('status')} err={end and end.get('error')} reply={last_reply(msgs)!r}")
 end, msgs, dt = c.turn(tid, "Without using any tool: what was the first word that command printed? Reply with just that word.")
-check("follow-up", "dunebot-ok" in last_reply(msgs).lower(), f"{dt:.0f}s reply={last_reply(msgs)!r}")
+check("follow-up", "hope-ok" in last_reply(msgs).lower(), f"{dt:.0f}s reply={last_reply(msgs)!r}")
 c.close()
 c = Core()
 end, msgs, dt = c.turn(tid, "Without using any tool: what exact command did you run earlier in this chat? One line.")
 check("resumed after restart", "echo" in last_reply(msgs).lower(), f"{dt:.0f}s status={end and end.get('status')} reply={last_reply(msgs)!r}")
 # Stop during a long command, then the chat must still work
-c.call("threads.send", id=tid, text="Use the dunebot run_command tool to run `sleep 58`.")
+c.call("threads.send", id=tid, text="Use the hope run_command tool to run `sleep 58`.")
 started = c.wait(lambda m: m.get("event") == "message.created" and m["message"]["role"] == "tool", 120)
 time.sleep(1.5)
 t0 = time.time()

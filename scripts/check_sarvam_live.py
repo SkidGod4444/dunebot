@@ -10,7 +10,7 @@ KEY = next(l.split("=", 1)[1].strip().strip("'\"") for l in open(key_file, encod
 data = os.path.join(out, "data"); os.makedirs(data, exist_ok=True)
 err_log = os.path.join(out, "core-stderr.log")
 p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(err_log, "w"),
-                     env=dict(os.environ, DUNEBOT_DATA_DIR=data), text=True, bufsize=1)
+                     env=dict(os.environ, HOPE_DATA_DIR=data), text=True, bufsize=1)
 q = queue.Queue(); seen = []
 threading.Thread(target=lambda: [q.put(json.loads(l)) for l in p.stdout], daemon=True).start()
 n = 0
@@ -53,7 +53,7 @@ check("without a key: nothing is read by Sarvam", "error" in r and "off" in r["e
 st = call("voice.key", key=KEY)["result"]
 check("key handed over: Sarvam listens", st.get("engine") == "sarvam", st.get("language", ""))
 
-sentences = {"en": "Dunebot found twelve files in the test folder, and the biggest one is a video.",
+sentences = {"en": "Hope found twelve files in the test folder, and the biggest one is a video.",
              "hi": "आज मौसम बहुत अच्छा है, चलो पार्क में घूमने चलते हैं।"}
 for name, text in sentences.items():
     t = time.time(); r = call("voice.say", text=text); dt = time.time() - t

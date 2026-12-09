@@ -18,7 +18,7 @@ export function App() {
   // ⌘, (Ctrl+, off the Mac) opens Settings, as in other apps.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "," && (window.dunebot.platform === "darwin" ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey) {
+      if (e.key === "," && (window.hope.platform === "darwin" ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey) {
         e.preventDefault();
         set({ view: "settings" });
       }
@@ -34,7 +34,7 @@ export function App() {
       return document.hasFocus() && s.view === "chat" && !!s.activeId && (!id || s.activeId === id);
     };
     const back = () => looking() && markSeen(get().activeId!);
-    const off = window.dunebot.onEvent((m) => {
+    const off = window.hope.onEvent((m) => {
       if (m.event === "turn.ended" && looking(String(m.threadId))) call("threads.seen", { id: m.threadId }).catch(() => {});
     });
     window.addEventListener("focus", back);
@@ -97,7 +97,7 @@ function Sidebar() {
   return (
     <aside className="dm-sidebar flex w-[268px] shrink-0 flex-col border-r border-line bg-side">
       <div className={`drag flex h-[56px] shrink-0 items-center pr-3 ${mac ? "pl-[86px]" : "pl-4"}`}>
-        <span className="font-pixel text-[21px] leading-none text-ink">dune bot</span>
+        <span className="font-pixel text-[21px] leading-none text-ink">hope</span>
         <button
           onClick={() => set({ view: "new", activeId: null })}
           title="New agent"

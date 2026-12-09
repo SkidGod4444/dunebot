@@ -5,7 +5,7 @@
 // need only Node. A Clutter virtual pointer and keyboard made through Shell.Eval are the test's own
 // hands: they answer GNOME's box and press the shortcuts the way a person would. Test-only.
 //
-// usage: node app_side.mjs <helper binary> <out dir>     (DUNEBOT_TEST_ELECTRON: a Linux Electron to
+// usage: node app_side.mjs <helper binary> <out dir>     (HOPE_TEST_ELECTRON: a Linux Electron to
 // run electron_guard.mjs with: the own-window guard, a picture through nativeImage, a second launch)
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
@@ -345,18 +345,18 @@ async function main() {
   const st = await keys.add().catch((e) => ({ error: e.message }));
   check("shortcuts: the user's Ctrl+Alt+Space is left alone; the bar gets the next free one", st.bar === "Super+Alt+Space" && st.stop === "Control+Alt+.", JSON.stringify(st));
   const list = gs("get", LIST, "custom-keybindings");
-  check("shortcuts: the user's own entry stays first in GNOME's list", list.startsWith(`['${USER}'`) && /dunebot-bar/.test(list) && /dunebot-stop/.test(list), list);
+  check("shortcuts: the user's own entry stays first in GNOME's list", list.startsWith(`['${USER}'`) && /hope-bar/.test(list) && /hope-stop/.test(list), list);
   await sleep(2000);
   await handKeys("Super_L Alt_L space");
   await handKeys("Control_L Alt_L period");
   const said = fs.existsSync(fired) ? fs.readFileSync(fired, "utf8").trim().split("\n") : [];
   check("shortcuts: pressing them runs Hope with --bar, then --stop", said.join(",") === "--bar,--stop", said.join(",") || "nothing ran");
   // Hope moved: its shortcuts follow it. One the user removed stays removed.
-  gs("set", LIST, "custom-keybindings", list.replace(/, '[^']*dunebot-stop\/'/, ""));
+  gs("set", LIST, "custom-keybindings", list.replace(/, '[^']*hope-stop\/'/, ""));
   const moved = gnomeKeys({ command: ["/bin/sh", "-c", 'echo "moved $1" >> "$0"', fired], log: () => {} });
   await moved.follow();
   const now = gs("get", LIST, "custom-keybindings");
-  check("shortcuts: one the user removed isn't put back", /dunebot-bar/.test(now) && !/dunebot-stop/.test(now), now);
+  check("shortcuts: one the user removed isn't put back", /hope-bar/.test(now) && !/hope-stop/.test(now), now);
   await sleep(1500);
   await handKeys("Super_L Alt_L space");
   const said2 = fs.existsSync(fired) ? fs.readFileSync(fired, "utf8").trim().split("\n") : [];
@@ -367,15 +367,15 @@ async function main() {
   const now3 = gs("get", LIST, "custom-keybindings");
   const DICTATE = { "Super+Alt+D": "Super_L Alt_L d", "Control+Super+D": "Control_L Super_L d", "Control+Alt+D": "Control_L Alt_L d" };
   check("shortcuts: dictation's key is added on its own yes, on a free combination", !!DICTATE[st3.dictate], JSON.stringify(st3));
-  check("shortcuts: adding dictation's doesn't put back the stop key the user removed", /dunebot-dictate/.test(now3) && !/dunebot-stop/.test(now3) && now3.startsWith(`['${USER}'`), now3);
+  check("shortcuts: adding dictation's doesn't put back the stop key the user removed", /hope-dictate/.test(now3) && !/hope-stop/.test(now3) && now3.startsWith(`['${USER}'`), now3);
   await sleep(1500);
   if (DICTATE[st3.dictate]) await handKeys(DICTATE[st3.dictate]);
   const said3 = fs.existsSync(fired) ? fs.readFileSync(fired, "utf8").trim().split("\n") : [];
   check("shortcuts: pressing dictation's key runs Hope with --dictate", said3.at(-1) === "moved --dictate", said3.at(-1));
 
   // 10. Real Electron: the own-window guard, a picture through nativeImage, a second launch.
-  const ELECTRON = process.env.DUNEBOT_TEST_ELECTRON;
-  if (check("electron: a Linux Electron to run (DUNEBOT_TEST_ELECTRON)", ELECTRON && fs.existsSync(ELECTRON), ELECTRON ?? "not set")) {
+  const ELECTRON = process.env.HOPE_TEST_ELECTRON;
+  if (check("electron: a Linux Electron to run (HOPE_TEST_ELECTRON)", ELECTRON && fs.existsSync(ELECTRON), ELECTRON ?? "not set")) {
     const flags = ["--ozone-platform=wayland", "--no-sandbox", "--disable-gpu"];
     const el = lines(ELECTRON, [...flags, path.join(HERE, "electron_guard.mjs"), `--helper=${HELPER}`], path.join(OUT, "electron.err"), "pipe");
     const send = (o) => el.p.stdin.write(`${JSON.stringify(o)}\n`);
@@ -387,20 +387,20 @@ async function main() {
     if (up?.late?.length) console.log(`note: shown before they painted (ready-to-show never came): ${up.late.join(", ")}`);
     if (check("electron: windows up", up)) {
       // Where GNOME put them can't be read from Electron on Wayland: the shell places them.
-      ev(`global.get_window_actors().map(a => a.meta_window).forEach(w => { if (w.get_title() === 'dunebot-guard') w.move_frame(true, ${100 * target.k}, ${120 * target.k}); if (w.get_title() === 'dunebot-card') w.move_frame(true, ${760 * target.k}, ${120 * target.k}); }); 'ok'`);
+      ev(`global.get_window_actors().map(a => a.meta_window).forEach(w => { if (w.get_title() === 'hope-guard') w.move_frame(true, ${100 * target.k}, ${120 * target.k}); if (w.get_title() === 'hope-card') w.move_frame(true, ${760 * target.k}, ${120 * target.k}); }); 'ok'`);
       await sleep(1000);
       // "title x y" per window, joined by ";" (nothing in it that GVariant's printout escapes).
-      const out = ev(`global.get_window_actors().map(a => a.meta_window).filter(w => (w.get_title() || '').startsWith('dunebot-')).map(w => { const r = w.get_frame_rect(); return [w.get_title(), Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)].join(' '); }).join(';')`);
+      const out = ev(`global.get_window_actors().map(a => a.meta_window).filter(w => (w.get_title() || '').startsWith('hope-')).map(w => { const r = w.get_frame_rect(); return [w.get_title(), Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)].join(' '); }).join(';')`);
       const rows = (out.match(/'([^']*)'/)?.[1] ?? "").replace(/^"|"$/g, "");
       const mid = Object.fromEntries(rows.split(";").filter(Boolean).map((r) => r.split(" ")).map(([t, x, y]) => [t, [Number(x), Number(y)]]));
-      if (check("electron: both windows found on screen", mid["dunebot-guard"] && mid["dunebot-card"], `${JSON.stringify(mid)} from ${String(out).slice(0, 200)}`)) {
+      if (check("electron: both windows found on screen", mid["hope-guard"] && mid["hope-card"], `${JSON.stringify(mid)} from ${String(out).slice(0, 200)}`)) {
         let k = el.mark();
         send({ token: store.t });
         check("electron: opened with the saved OK", await next("open", k), el.all.slice(k).join(" | ").slice(0, 300));
         // Clicking the target raises it over Hope's windows (GNOME ignores always-on-top on
         // Wayland): put them back on top, without the keyboard, as they'd be over the app in use.
         const ontop = async () => {
-          ev(`global.get_window_actors().map(a => a.meta_window).filter(w => (w.get_title() || '').startsWith('dunebot-')).forEach(w => w.raise()); 'ok'`);
+          ev(`global.get_window_actors().map(a => a.meta_window).filter(w => (w.get_title() || '').startsWith('hope-')).forEach(w => w.raise()); 'ok'`);
           await sleep(400);
         };
         const click = async (title, guard, settle = 0, at = mid[title]) => {
@@ -420,10 +420,10 @@ async function main() {
         // A spot on the target, clear of both windows.
         const free = Object.values(D(ax + 40, ay + ah - 40));
         const K = target.k;
-        const clear = (p) => Object.entries(mid).every(([t, [x, y]]) => Math.abs(p[0] - x) > (t === "dunebot-guard" ? 250 : 160) * K || Math.abs(p[1] - y) > (t === "dunebot-guard" ? 170 : 110) * K);
+        const clear = (p) => Object.entries(mid).every(([t, [x, y]]) => Math.abs(p[0] - x) > (t === "hope-guard" ? 250 : 160) * K || Math.abs(p[1] - y) > (t === "hope-guard" ? 170 : 110) * K);
         check("electron: a spot on the target clear of Hope's windows", clear(free), JSON.stringify({ free, mid }));
         const seen = {};
-        for (const title of ["dunebot-guard", "dunebot-card"]) {
+        for (const title of ["hope-guard", "hope-card"]) {
           // (a) The pointer coming from the target: the click goes through, or is swallowed and reported.
           await ask({ park: free }, "parked");
           let c = await click(title, false, 0, free);
@@ -463,7 +463,7 @@ async function main() {
           check(`electron ${title}: after the step, the window takes clicks again`, c.page && !c.under, JSON.stringify(c));
           if (!(c.page && !c.under)) {
             // Which parts of it take clicks now: a smaller area (input region in the wrong units), or none.
-            const [w0, h0] = (title === "dunebot-guard" ? [480, 320] : [300, 200]).map((v) => v * K);
+            const [w0, h0] = (title === "hope-guard" ? [480, 320] : [300, 200]).map((v) => v * K);
             const [cx, cy] = mid[title];
             const where = [];
             for (const f of [0.1, 0.3, 0.45, 0.6, 0.9]) {
@@ -475,24 +475,24 @@ async function main() {
           }
         }
         // Scrolling: with the pointer already on the window (the wheel shield runs), then from outside.
-        for (const [label, from] of [["already on it", mid["dunebot-guard"]], ["from outside", free]]) {
+        for (const [label, from] of [["already on it", mid["hope-guard"]], ["from outside", free]]) {
           await ask({ park: from }, "parked");
           await ontop();
           const t0 = target.mark();
-          const sc = await ask({ scroll: mid["dunebot-guard"] }, "scrolled");
+          const sc = await ask({ scroll: mid["hope-guard"] }, "scrolled");
           const wheeled = sc.lines.some((x) => x.includes('"page_wheel"'));
           const through = target.all.slice(t0).some((x) => x.startsWith("scroll"));
           seen[`scroll ${label}`] = through ? "went through" : sc.hit ? "swallowed, reported" : "neither";
           check(
             `electron: a guarded scroll over the window (pointer ${label}): the page gets no wheel; went through or was reported`,
-            !wheeled && (through || sc.hit === "dunebot-guard"),
+            !wheeled && (through || sc.hit === "hope-guard"),
             JSON.stringify({ hit: sc.hit, wheeled, through }),
           );
         }
         console.log(`note: what GNOME did: ${JSON.stringify(seen)}`);
         await ontop();
         k = el.mark();
-        send({ pixel: mid["dunebot-guard"] });
+        send({ pixel: mid["hope-guard"] });
         const px = await next("pixel", k);
         check(
           "electron: a picture through createFromBitmap keeps its colours (red stays red)",

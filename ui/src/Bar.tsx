@@ -6,7 +6,7 @@ import { botLook, useBots } from "./bots";
 import { afterTurn, cardDone, hold, READ_WAIT_MS, readWaitOver, type Held, type Step } from "./held";
 import { Level } from "./ui";
 
-const mac = window.dunebot.platform === "darwin";
+const mac = window.hope.platform === "darwin";
 
 /** Hope's own logo at the bar's start; it pulses while the chat works. */
 function Logo({ busy }: { busy?: boolean }) {
@@ -22,10 +22,10 @@ function Logo({ busy }: { busy?: boolean }) {
  * stays open with the reason under it, and what you asked goes back in the box. */
 async function ask(text: string, putBack: (t: string) => void) {
   const id = await sendFromBar(text);
-  if (id) window.dunebot.bar.sent(id);
+  if (id) window.hope.bar.sent(id);
   else {
     putBack(text);
-    window.dunebot.bar.open();
+    window.hope.bar.open();
   }
 }
 
@@ -61,7 +61,7 @@ export function Bar() {
   // Words for the box (added to whatever is typed there), with the bar open on them.
   const putInBox = (said: string) => {
     setText((t) => (t.trim() ? `${t.trim()} ${said}` : said));
-    window.dunebot.bar.open();
+    window.hope.bar.open();
     input.current?.focus();
   };
 
@@ -82,7 +82,7 @@ export function Bar() {
     const c = card.current;
     if (!el || !c) return;
     const ro = new ResizeObserver(() => {
-      window.dunebot.bar.resize(el.getBoundingClientRect().height);
+      window.hope.bar.resize(el.getBoundingClientRect().height);
       setCardHeight(c.getBoundingClientRect().height);
     });
     ro.observe(el);
@@ -92,7 +92,7 @@ export function Bar() {
   useEffect(() => {
     if (material === "glass" && sentRadius.current !== radius) {
       sentRadius.current = radius;
-      window.dunebot.glassRadius(radius);
+      window.hope.glassRadius(radius);
     }
   }, [radius, material]);
 
@@ -110,11 +110,11 @@ export function Bar() {
       // (By the agent marked main: ★ in Agents may have made another one main since.)
       if (!s.threads.some((t) => t.id === s.activeId && t.main)) openMain().catch(() => {});
     };
-    const offFocus = window.dunebot.bar.onFocus((opts) => {
+    const offFocus = window.hope.bar.onFocus((opts) => {
       if (opts?.fresh !== false) freshen();
       focus();
     });
-    const offThread = window.dunebot.bar.onThread((id) => {
+    const offThread = window.hope.bar.onThread((id) => {
       if (get().activeId !== id) openThread(id);
     });
     // What you said: sent as a message, never as an answer to a card, and never into a busy turn:
@@ -132,15 +132,15 @@ export function Bar() {
       if (r.held) return;
       window.clearTimeout(readWait.current);
       readWait.current = 0;
-      window.dunebot.bar.held(null);
+      window.hope.bar.held(null);
       if (r.send) ask(r.send, putInBox);
       else if (r.box) {
         putInBox(r.box);
         showToast("That answer stopped. What you said is in the box; press ↩ to send it.");
       }
     };
-    const offCardDone = window.dunebot.bar.onCardDone(() => apply(cardDone(held.current, get().activeId)));
-    const offEvent = window.dunebot.onEvent((m) => {
+    const offCardDone = window.hope.bar.onCardDone(() => apply(cardDone(held.current, get().activeId)));
+    const offEvent = window.hope.onEvent((m) => {
       if (m.event === "voice.state" && m.state === "listening") freshen();
       // The main agent's answer was on the card beside the pointer: seen, so it isn't news on the edge.
       if (m.event === "turn.ended" && get().threads.some((t) => t.main && t.id === m.threadId)) call("threads.seen", { id: m.threadId }).catch(() => {});
@@ -161,7 +161,7 @@ export function Bar() {
       const occupied = id && (s.busy[id] || (s.waiting[id] ?? 0) > 0);
       if (occupied) {
         held.current = hold(held.current, id, said);
-        window.dunebot.bar.held(held.current);
+        window.hope.bar.held(held.current);
         return;
       }
       if (input.current?.value.trim()) {
@@ -171,11 +171,11 @@ export function Bar() {
         ask(said, setText);
       }
     });
-    window.dunebot.bar.agents().then(setAgents).catch(() => {});
+    window.hope.bar.agents().then(setAgents).catch(() => {});
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (["listening", "transcribing"].includes(get().voice.state)) call("voice.cancel");
-      else window.dunebot.bar.hide();
+      else window.hope.bar.hide();
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -278,7 +278,7 @@ export function Bar() {
                   // ↑ with nothing typed: the last answer comes back beside the pointer.
                   if (e.key === "ArrowUp" && !text && !e.nativeEvent.isComposing) {
                     e.preventDefault();
-                    window.dunebot.bar.last();
+                    window.hope.bar.last();
                   }
                 }}
                 placeholder={coreDown ? "Hope's core stopped. Quit and reopen it." : main?.preview ? "Ask a follow-up…" : "What should I do on your computer?"}
@@ -370,7 +370,7 @@ export function Bar() {
                 <RotateCcw size={16} />
               </button>
             )}
-            <button title="Open in Agents" aria-label="Open in Agents" onClick={() => window.dunebot.openMain(activeId ? `thread:${activeId}` : "chat")} className="grid size-8 place-items-center rounded-full text-muted hover:bg-bubble hover:text-ink">
+            <button title="Open in Agents" aria-label="Open in Agents" onClick={() => window.hope.openMain(activeId ? `thread:${activeId}` : "chat")} className="grid size-8 place-items-center rounded-full text-muted hover:bg-bubble hover:text-ink">
               <Maximize2 size={15} />
             </button>
           </div>

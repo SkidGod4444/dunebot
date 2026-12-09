@@ -38,7 +38,7 @@ struct Pending {
 /// An "allow" that arrives sooner than this after the card appeared is refused (the card stays
 /// open): a keystroke or click meant for another app must not approve a command nobody read.
 fn min_read_time() -> Duration {
-    let ms = std::env::var("DUNEBOT_APPROVAL_MIN_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(500);
+    let ms = std::env::var("HOPE_APPROVAL_MIN_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(500);
     Duration::from_millis(ms)
 }
 
@@ -231,7 +231,7 @@ impl App {
 
     /// Asks the app to read or write the clipboard (tools/clipboard.rs; Electron's clipboard, on every
     /// system). `req` has `op`: "read" or "write" (with `text`). macOS may first ask the user whether
-    /// Dunebot may paste from other apps, so this waits a while.
+    /// Hope may paste from other apps, so this waits a while.
     pub async fn clipboard(&self, req: Value) -> Result<Value, String> {
         self.clipboard_within(req, std::time::Duration::from_secs(60)).await
     }
@@ -519,7 +519,7 @@ impl App {
                 }
                 if !app.busy.lock().unwrap().contains(&id) {
                     if let Err(e) = app.move_engine(&id, &engine).await {
-                        eprintln!("dunebot-core: the main agent stays on the deleted bot: {e}");
+                        eprintln!("hope-core: the main agent stays on the deleted bot: {e}");
                     }
                     return;
                 }
@@ -537,7 +537,7 @@ impl App {
             return;
         }
         if let Err(e) = self.move_engine(&t.id, engine).await {
-            eprintln!("dunebot-core: the main agent stays on its engine: {e}");
+            eprintln!("hope-core: the main agent stays on its engine: {e}");
         }
     }
 
@@ -806,12 +806,12 @@ impl App {
             }
             Mode::Auto => match look {
                 Some(Ok(())) => {
-                    eprintln!("dunebot-core: auto: ran a command with nothing risky in it");
+                    eprintln!("hope-core: auto: ran a command with nothing risky in it");
                     self.ledger(thread_id, action, target, "allowed (auto: nothing risky)", detail);
                     return Ok(());
                 }
                 Some(Err(a)) => {
-                    eprintln!("dunebot-core: auto: asked ({})", a.category);
+                    eprintln!("hope-core: auto: asked ({})", a.category);
                     why = Some(a.reason);
                     Mode::Ask
                 }

@@ -21,7 +21,7 @@ impl Out {
                 line.push('\n');
                 if let Err(e) = stdout.write_all(line.as_bytes()).await {
                     // Every later event and answer would be lost without a word: say so once.
-                    eprintln!("dunebot-core: can't write to the app any more ({e}); events stop here");
+                    eprintln!("hope-core: can't write to the app any more ({e}); events stop here");
                     break;
                 }
                 let _ = stdout.flush().await;
@@ -270,7 +270,7 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
                 if american {
                     match app.deepgram.say(&text) {
                         Err(e) if sarvam => {
-                            eprintln!("dunebot-core: voice: Deepgram couldn't read a sentence ({e:#}); Sarvam reads it");
+                            eprintln!("hope-core: voice: Deepgram couldn't read a sentence ({e:#}); Sarvam reads it");
                             app.sarvam.say(&text)
                         }
                         r => r,
@@ -329,7 +329,7 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
                 if app.busy.lock().unwrap().contains(&main.id) {
                     app.move_engine_when_free(&main.id, id, &bot.engine);
                 } else if let Err(e) = app.move_engine(&main.id, &bot.engine).await {
-                    eprintln!("dunebot-core: the main agent stays on the deleted bot: {e}");
+                    eprintln!("hope-core: the main agent stays on the deleted bot: {e}");
                 }
             }
             json!({ "ok": true })

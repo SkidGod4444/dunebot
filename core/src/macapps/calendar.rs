@@ -1,5 +1,5 @@
 //! Apple Calendar and Reminders: read events and reminders, add one. Through EventKit in the app
-//! (native/src/calendar.rs; `App::calendar`), which holds macOS's permission ("Dunebot would like
+//! (native/src/calendar.rs; `App::calendar`), which holds macOS's permission ("Hope would like
 //! to access your calendar"): no scripting, so each occurrence of a repeating event comes back on
 //! its own. Read under the accounts' rule (asked.rs: only when the user's words in this chat name
 //! their calendar or reminders); adding asks first, with the whole event or reminder on the card.
@@ -164,9 +164,9 @@ async fn ask_app(app: &App, mac_app: MacApp, req: Value) -> Result<Value, String
     let pane = if mac_app == MacApp::Reminders { "Reminders" } else { "Calendars" };
     match status {
         "ok" => Ok(answer),
-        "denied" => Err(format!("macOS doesn't let Hope use {name}. The user can allow it in System Settings → Privacy & Security → {pane} → Dunebot, then try again.")),
+        "denied" => Err(format!("macOS doesn't let Hope use {name}. The user can allow it in System Settings → Privacy & Security → {pane} → Hope, then try again.")),
         "write-only" => Err(format!(
-            "macOS lets Hope add to {name} but not see it. The user can give it full access in System Settings → Privacy & Security → {pane} → Dunebot, then try again."
+            "macOS lets Hope add to {name} but not see it. The user can give it full access in System Settings → Privacy & Security → {pane} → Hope, then try again."
         )),
         "restricted" => Err(format!("This Mac doesn't let apps use {name} (a profile or Screen Time restricts it).")),
         "asking" | "not-determined" => Err(format!("macOS is asking the user whether Hope may use {name}: ask them to click Allow, then try again.")),

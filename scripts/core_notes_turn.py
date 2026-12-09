@@ -21,7 +21,7 @@ TRIP = "x-coredata://0A1B2C3D-0000-4000-8000-000000000001/ICNote/p11"
 
 class Core:
     def __init__(self):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0", DUNEBOT_OSASCRIPT=standin, DUNEBOT_NOTES_LOG=calls)
+        env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0", HOPE_OSASCRIPT=standin, HOPE_NOTES_LOG=calls)
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.cards = []; self.decision = "deny"
@@ -125,7 +125,7 @@ modes = {m["action"]: m for m in c.call("settings.get")["modes"]}
 check("Permissions lists both, marked Mac-only", modes.get("notes-read", {}).get("mac") is True and modes.get("notes-write", {}).get("mode") == "ask")
 c.close()
 
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action like 'notes-%'").fetchall()
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute("select action, target, decision, detail from ledger where action like 'notes-%'").fetchall()
 flat = json.dumps(rows)
 check("the activity log has the reads and the new note", any(r[0] == "notes-read" and r[2] == "allowed (always)" for r in rows) and any(r[0] == "notes-write" and r[2] == "approved once" for r in rows)
       and any(r[2] == "blocked (not asked)" for r in rows), f"rows={rows[:3]}")

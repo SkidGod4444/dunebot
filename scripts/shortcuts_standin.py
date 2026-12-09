@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A stand-in for macOS's `shortcuts` command (core/src/macapps/shortcuts.rs), for
 core_shortcuts_turn.py: made-up shortcuts, never the user's. Each call is logged as one JSON line
-to $DUNEBOT_SHORTCUTS_LOG (its arguments, and the input it was given)."""
+to $HOPE_SHORTCUTS_LOG (its arguments, and the input it was given)."""
 import json, os, sys, time
 
 FOLDERS = [("Home", "F0000000-0000-4000-8000-000000000001"), ("Tools", "F0000000-0000-4000-8000-000000000002")]
@@ -18,7 +18,7 @@ SHORTCUTS = [
 ]
 
 def log(entry):
-    with open(os.environ["DUNEBOT_SHORTCUTS_LOG"], "a", encoding="utf-8") as f:
+    with open(os.environ["HOPE_SHORTCUTS_LOG"], "a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
 
 def opt(args, name):

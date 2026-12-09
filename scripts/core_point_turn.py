@@ -1,16 +1,16 @@
 """Teaching through the core, over stdio, with the echo test agent and this script as the app: point_at
 and clear_pointer (core/src/tools/teach.rs). The app is asked to draw at screen points worked out from
 the chat's latest picture, the same way a click is; pointing never asks, never uses up the picture,
-and goes by itself after its time (DUNEBOT_POINTER_MS shortens it here).
+and goes by itself after its time (HOPE_POINTER_MS shortens it here).
 
-Usage: python3 -I scripts/core_point_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
+Usage: python3 -I scripts/core_point_turn.py core/target/debug/hope-core "$(mktemp -d)"
 """
 import json, os, queue, subprocess, sys, threading, time
 
 core, data = sys.argv[1], sys.argv[2]
 # Long enough that the second ring below always comes within the first one's time, even on a slow
 # CI machine (a Windows runner once took over 2.5 s between them).
-env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_POINTER_MS="8000")
+env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_POINTER_MS="8000")
 p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env, text=True, encoding="utf-8", bufsize=1)
 q = queue.Queue()
 threading.Thread(target=lambda: [q.put(json.loads(l)) for l in p.stdout], daemon=True).start()

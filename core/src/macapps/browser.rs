@@ -3,7 +3,7 @@
 //! names the browser in the chat (asked.rs; the user's choice, 2026-12-02).
 //!
 //! Through each browser's own scripting (osascript, JavaScript for Automation), so macOS asks once
-//! per browser ("Dunebot wants to control Safari"). Page text would need "Allow JavaScript from
+//! per browser ("Hope wants to control Safari"). Page text would need "Allow JavaScript from
 //! Apple Events" in Chrome and Brave, which Hope never turns on, and Safari's text wasn't tried
 //! (the user skipped that check), so none of them gives text.
 //!
@@ -116,7 +116,7 @@ async fn tab(app: &App, thread: &Thread, args: &Value) -> Result<String, String>
 
 /// The script osascript runs. Which browsers are open, and which app is in front, come from
 /// AppKit (no Apple events, so nothing is started and nothing is asked); then only the browser
-/// picked is asked for its front tab. Errors start "DUNEBOT: " (mod.rs `why_as`).
+/// picked is asked for its front tab. Errors start "HOPE: " (mod.rs `why_as`).
 const SCRIPT: &str = r#"
 function run(argv) {
   const input = JSON.parse(argv[0]);
@@ -130,8 +130,8 @@ function run(argv) {
   }
   if (input.op === "browser-page") {
     const k = input.browser;
-    if (!IDS[k]) throw new Error("DUNEBOT: Hope reads only Safari, Chrome and Brave.");
-    if (!isOpen(k)) throw new Error("DUNEBOT: That browser isn't open, and Hope doesn't open it.");
+    if (!IDS[k]) throw new Error("HOPE: Hope reads only Safari, Chrome and Brave.");
+    if (!isOpen(k)) throw new Error("HOPE: That browser isn't open, and Hope doesn't open it.");
     const b = Application(IDS[k]);
     const wins = b.windows;
     if (k === "safari") {
@@ -148,7 +148,7 @@ function run(argv) {
     const t = w.activeTab();
     return JSON.stringify({ title: t.title() || "", url: t.url() || "" });
   }
-  throw new Error("DUNEBOT: unknown request");
+  throw new Error("HOPE: unknown request");
 }
 "#;
 

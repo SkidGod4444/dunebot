@@ -1,7 +1,7 @@
 if (process.env.CI !== "true" || process.env.GITHUB_ACTIONS !== "true") { console.log("check_clipboard_live: runs only on CI's machines (GitHub Actions), never on a person's computer: it overwrites the clipboard"); process.exit(0); }
 // The clipboard for real, on CI's Windows, macOS and Linux (X11, under xvfb-run) machines only: it
 // overwrites the machine's clipboard, so the line above refuses to run anywhere else. Through Hope's
-// own path: the real core (core/target/debug/dunebot-core) runs read_clipboard and
+// own path: the real core (core/target/debug/hope-core) runs read_clipboard and
 // write_clipboard with the test agent, and its clipboard.request is answered by the same function
 // main.mjs calls (electron/clipboard.mjs's forCore) on Electron's real clipboard. Another app (a
 // second Electron process, as a password manager would be) puts made-up text, and a made-up
@@ -31,7 +31,7 @@ const say = (s) => console.log(s);
 /** A platform format, as Electron's clipboard names one (electron/clipboard.mjs's `raw`). */
 const raw = (name) => `electron application/osclipboard;format="${name}"`;
 // Each process its own profile folder (two Electrons share one otherwise).
-app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-clipboard-live-profile-")));
+app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "hope-clipboard-live-profile-")));
 
 // ---------- the other app: puts things on the clipboard and reads it, as told over a local socket ----------
 const port = process.argv.find((a) => a.startsWith("--other="))?.slice(8);
@@ -105,11 +105,11 @@ if (port) {
         });
 
       // The core, as main.mjs runs it: its clipboard.request answered by forCore on the real clipboard.
-      const exe = path.join(root, "core", "target", "debug", process.platform === "win32" ? "dunebot-core.exe" : "dunebot-core");
+      const exe = path.join(root, "core", "target", "debug", process.platform === "win32" ? "hope-core.exe" : "hope-core");
       if (!fs.existsSync(exe)) throw new Error(`no core at ${exe}: build it first (cargo build --manifest-path core/Cargo.toml)`);
-      const data = fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-clipboard-live-"));
+      const data = fs.mkdtempSync(path.join(os.tmpdir(), "hope-clipboard-live-"));
       const coreLog = path.join(data, "core-stderr.log");
-      core = spawn(exe, [], { stdio: ["pipe", "pipe", fs.openSync(coreLog, "w")], env: { ...process.env, DUNEBOT_DATA_DIR: data, DUNEBOT_APPROVAL_MIN_MS: "0" } });
+      core = spawn(exe, [], { stdio: ["pipe", "pipe", fs.openSync(coreLog, "w")], env: { ...process.env, HOPE_DATA_DIR: data, HOPE_APPROVAL_MIN_MS: "0" } });
       const replies = new Map();
       const events = [];
       let ready;
@@ -209,7 +209,7 @@ if (port) {
       core.stdin.end();
       await Promise.race([new Promise((res) => (core.exitCode !== null ? res() : core.once("exit", res))), new Promise((res) => setTimeout(res, 15_000))]);
       // The password never reached the core: not in its database, its log, or any line the app logged.
-      const stored = fs.readdirSync(data).filter((f) => f.startsWith("dunebot.db")).map((f) => fs.readFileSync(path.join(data, f)));
+      const stored = fs.readdirSync(data).filter((f) => f.startsWith("hope.db")).map((f) => fs.readFileSync(path.join(data, f)));
       const log = fs.readFileSync(coreLog);
       const leaked = PASSWORDS.filter((p) => stored.some((b) => b.includes(p)) || log.includes(p) || appLog.some((l) => l.includes(p)));
       ok(PASSWORDS.length > 0 && leaked.length === 0, "the made-up passwords never reached the core (its database and log) or the app's log", leaked);

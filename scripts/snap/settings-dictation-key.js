@@ -24,9 +24,9 @@
   card.scrollIntoView({ block: "center" });
   await sleep(200);
   const picked = pickers.find((b) => b.getAttribute("aria-checked") === "true")?.textContent ?? null;
-  // macOS, drawn with Apple's Dictation on (DUNEBOT_SNAPSHOT_APPLE_DICTATION=1): the warning shows.
+  // macOS, drawn with Apple's Dictation on (HOPE_SNAPSHOT_APPLE_DICTATION=1): the warning shows.
   const warnBy = Date.now() + 3000;
-  while (window.dunebot.platform === "darwin" && Date.now() < warnBy && !card.querySelector("[data-apple-dictation]")) await sleep(50);
+  while (window.hope.platform === "darwin" && Date.now() < warnBy && !card.querySelector("[data-apple-dictation]")) await sleep(50);
   const warning = card.querySelector("[data-apple-dictation]")?.textContent ?? null;
-  return { found: true, buttons, before, after: title(), picked, pref: dm.get().prefs["dictation.key"] ?? null, platform: window.dunebot.platform, warnedBefore, warning };
+  return { found: true, buttons, before, after: title(), picked, pref: dm.get().prefs["dictation.key"] ?? null, platform: window.hope.platform, warnedBefore, warning };
 })();

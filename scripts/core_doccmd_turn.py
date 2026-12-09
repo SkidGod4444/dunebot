@@ -15,7 +15,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 core, data = sys.argv[1], sys.argv[2]
 here = os.path.dirname(os.path.abspath(__file__))
 fixtures = os.path.join(here, "fixtures", "documents")
-docs = tempfile.mkdtemp(prefix="dunebot-doccmd-")
+docs = tempfile.mkdtemp(prefix="hope-doccmd-")
 results = []
 WIN = os.name == "nt"
 CAT = "type" if WIN else "cat"
@@ -39,7 +39,7 @@ CP = "copy" if WIN else "cp"
 
 class Core:
     def __init__(self):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0")
+        env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0")
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.cards = []; self.decision = "deny"
@@ -81,7 +81,7 @@ def check(name, cond, extra=""):
     results.append(bool(cond)); print(f"{'PASS' if cond else 'FAIL'} {name} {extra}", flush=True)
 
 def ledger(action):
-    return sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action = ?", (action,)).fetchall()
+    return sqlite3.connect(os.path.join(data, "hope.db")).execute("select action, target, decision, detail from ledger where action = ?", (action,)).fetchall()
 
 c = Core()
 every_card = []

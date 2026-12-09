@@ -14,7 +14,7 @@ if (process.env.CI !== "true" || process.env.GITHUB_ACTIONS !== "true") { consol
 //
 // "ok/FAIL" lines are what Hope promises; "fact" lines are what the desktop did, kept in
 // <out>/clipboard-facts.json (what was measured, for the record).
-// usage (inside the session): node clipboard_side.mjs <core binary> <out dir>   (DUNEBOT_TEST_ELECTRON: a Linux Electron)
+// usage (inside the session): node clipboard_side.mjs <core binary> <out dir>   (HOPE_TEST_ELECTRON: a Linux Electron)
 const fs = await import("node:fs");
 const os = await import("node:os");
 const path = await import("node:path");
@@ -32,14 +32,14 @@ const fenceEarly = (t) => fence(`[Read as the user sent their message: on Waylan
 const HIDDEN = "What's on the clipboard is marked hidden by a password manager, so Hope doesn't read it.";
 
 // Electron emits "ready" only once its main module has loaded, so its side isn't awaited here.
-if (process.versions.electron) ({ other: otherApp, probe }[arg("mode")] ?? dunebot)().catch((e) => { console.error(e); process.exit(1); });
+if (process.versions.electron) ({ other: otherApp, probe }[arg("mode")] ?? hope)().catch((e) => { console.error(e); process.exit(1); });
 else await driver();
 
 // ---------- the other app: a window, and copies of made-up text, with a password manager's mark or not ----------
 async function otherApp() {
   const { app, BrowserWindow, clipboard, ClipboardItem } = await import("electron");
   const say = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
-  app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-clip-wl-other-")));
+  app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "hope-clip-wl-other-")));
   await app.whenReady();
   const win = new BrowserWindow({ title: "other-app", width: 360, height: 220, show: false, backgroundColor: "#ffffff" });
   win.on("page-title-updated", (e) => e.preventDefault());
@@ -68,9 +68,9 @@ async function probe() {
   // As main.mjs works it out, before the app is ready.
   const ozone = app.commandLine.getSwitchValue("ozone-platform");
   const kind = waylandKind(process.env, ozone);
-  app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-clip-wl-probe-")));
+  app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "hope-clip-wl-probe-")));
   await app.whenReady();
-  const win = new BrowserWindow({ title: `dunebot-probe-${arg("tag")}`, width: 240, height: 140, show: false });
+  const win = new BrowserWindow({ title: `hope-probe-${arg("tag")}`, width: 240, height: 140, show: false });
   win.on("page-title-updated", (e) => e.preventDefault());
   await win.loadURL("data:text/html,probe");
   win.show();
@@ -78,15 +78,15 @@ async function probe() {
 }
 
 // ---------- Hope: a window, the core, and the app's answer to it; told what to do on stdin ----------
-async function dunebot() {
+async function hope() {
   const { app, BrowserWindow, clipboard } = await import("electron");
   const { forCore, readClipboard, writeClipboard, waylandKind } = await import(pathToFileURL(path.join(ROOT, "electron", "clipboard.mjs")).href);
   const { barWindowOptions } = await import(pathToFileURL(path.join(ROOT, "electron", "bar-window.mjs")).href);
   const say = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
-  app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-clip-wl-profile-")));
+  app.setPath("userData", fs.mkdtempSync(path.join(os.tmpdir(), "hope-clip-wl-profile-")));
   await app.whenReady();
   const mode = arg("mode");
-  const win = new BrowserWindow({ title: `dunebot-clip-${mode}`, width: 420, height: 260, show: false, backgroundColor: "#ffffff" });
+  const win = new BrowserWindow({ title: `hope-clip-${mode}`, width: 420, height: 260, show: false, backgroundColor: "#ffffff" });
   win.on("page-title-updated", (e) => e.preventDefault());
   await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent("<!doctype html><body style='font:16px sans-serif'>Hope (clipboard check)</body>")}`);
   win.show();
@@ -95,9 +95,9 @@ async function dunebot() {
   const wayland = () => (kind ? { kind, focused: !!BrowserWindow.getFocusedWindow() } : null);
   const appLog = [];
 
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-clip-wl-core-"));
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "hope-clip-wl-core-"));
   const coreLog = path.join(data, "core-stderr.log");
-  const core = spawn(arg("core"), [], { stdio: ["pipe", "pipe", fs.openSync(coreLog, "w")], env: { ...process.env, DUNEBOT_DATA_DIR: data, DUNEBOT_APPROVAL_MIN_MS: "0" } });
+  const core = spawn(arg("core"), [], { stdio: ["pipe", "pipe", fs.openSync(coreLog, "w")], env: { ...process.env, HOPE_DATA_DIR: data, HOPE_APPROVAL_MIN_MS: "0" } });
   const replies = new Map();
   const ended = [];
   // The bar's side: the agent's reads are held (`holdReads`) until the test has the other app back in
@@ -151,7 +151,7 @@ async function dunebot() {
 
   // The bar: what's typed into it (the keys that reach it), sent with Enter as the bar sends a question
   // (threads.send, then the bar closes: main.mjs's bar:sent).
-  const BAR = `dunebot-bar-${mode}`;
+  const BAR = `hope-bar-${mode}`;
   let bar = null;
   let typed = "";
   let sending = null;
@@ -228,7 +228,7 @@ async function dunebot() {
 // ---------- the test: the desktop, the other app, and Hope as above ----------
 async function driver() {
   const [CORE, OUT] = process.argv.slice(2);
-  const ELECTRON = process.env.DUNEBOT_TEST_ELECTRON;
+  const ELECTRON = process.env.HOPE_TEST_ELECTRON;
   let failed = 0;
   let mode = "-";
   const facts = [];
@@ -387,7 +387,7 @@ async function driver() {
     else delete env.XDG_SESSION_TYPE;
     const pr = startElectron(null, ["--mode=probe", `--tag=${tag}`], `clipboard-probe-${tag}.err`, env);
     const said = await pr.started;
-    const T = `dunebot-probe-${tag}`;
+    const T = `hope-probe-${tag}`;
     for (let i = 0; said && i < 50 && !titles().includes(T); i++) await sleep(200);
     const client = ev(`const w = global.get_window_actors().map(a => a.meta_window).find(w => w.get_title() === ${JSON.stringify(T)}); w ? (w.get_client_type() === imports.gi.Meta.WindowClientType.WAYLAND ? "wayland" : "x11") : null`);
     fact(`XDG_SESSION_TYPE ${tag}: what Hope's code says, and what GNOME says the window is`, { said, client });
@@ -403,12 +403,12 @@ async function driver() {
       continue;
     }
     const env = { ...process.env, ...(m === "x11" ? { DISPLAY: display, ...(xauth ? { XAUTHORITY: xauth } : {}) } : {}) };
-    const dune = startElectron(m, [`--mode=${m}`, `--core=${CORE}`], `clipboard-electron-${m}.err`, env);
-    const { p, ask: bot } = dune;
-    const started = await dune.started;
-    const DUNE = `dunebot-clip-${m}`;
-    for (let i = 0; started && i < 50 && !titles().includes(DUNE); i++) await sleep(200);
-    if (!check(started && titles().includes(DUNE), "Hope's window is up", { started, titles: titles() })) {
+    const hopeApp = startElectron(m, [`--mode=${m}`, `--core=${CORE}`], `clipboard-electron-${m}.err`, env);
+    const { p, ask: bot } = hopeApp;
+    const started = await hopeApp.started;
+    const HOPE_TITLE = `hope-clip-${m}`;
+    for (let i = 0; started && i < 50 && !titles().includes(HOPE_TITLE); i++) await sleep(200);
+    if (!check(started && titles().includes(HOPE_TITLE), "Hope's window is up", { started, titles: titles() })) {
       p.kill();
       continue;
     }
@@ -421,11 +421,11 @@ async function driver() {
     fact("Hope thinks it's in front, when the other app is", (await bot({ op: "focused" })).focused);
     let t = tag("copy, behind, no key yet");
     fact("a copy from behind, before any key in its window: wl-paste gets it", { wrote: await raw("raw-write", t), held: held(), pasted: wlPaste() === t });
-    check(await toFront(DUNE), "Hope's window can be put in front", { front: front() });
+    check(await toFront(HOPE_TITLE), "Hope's window can be put in front", { front: front() });
     fact("Hope thinks it's in front, when it is", (await bot({ op: "focused" })).focused);
     t = tag("copy, in front, no key yet");
     fact("a copy in front, before any key: wl-paste gets it", { wrote: await raw("raw-write", t), held: held(), pasted: wlPaste() === t });
-    await toFront(DUNE);
+    await toFront(HOPE_TITLE);
     await pressKey();
     t = tag("copy, in front, after a key");
     await raw("raw-write", t);
@@ -444,7 +444,7 @@ async function driver() {
     await toFront("other-app");
     let a = await raw("raw-read");
     fact("a read from behind: what came back", { kind: a?.kind, current: a?.text === t, text: a?.text?.slice(0, 60), timedOut: a?.timedOut });
-    await toFront(DUNE);
+    await toFront(HOPE_TITLE);
     a = await raw("raw-read");
     check(a?.kind === "text" && a.text === t, "a read in front: exactly what wl-copy copied", a);
 
@@ -458,12 +458,12 @@ async function driver() {
     await toFront("other-app");
     a = await raw("raw-read");
     fact("a read from behind, of the password's offer", { kind: a?.kind, password: a?.text === pw, text: a?.text === pw ? "(the password)" : a?.text?.slice(0, 60), timedOut: a?.timedOut });
-    await toFront(DUNE);
+    await toFront(HOPE_TITLE);
     a = await raw("raw-read");
     check(a?.kind === "hidden" && !("text" in a), "a read in front, of the password's offer: hidden, no text", a);
     await toFront("other-app");
     check(await wlCopy("secret", "x-kde-passwordManagerHint"), "wl-copy --type x-kde-passwordManagerHint secret");
-    await toFront(DUNE);
+    await toFront(HOPE_TITLE);
     a = await raw("raw-read");
     check(a?.kind === "hidden" && !("text" in a), "the mark alone (wl-copy --type): hidden", a);
 
@@ -471,13 +471,13 @@ async function driver() {
     await toFront("other-app");
     t = tag("text for the core");
     await wlCopy(t);
-    await toFront(DUNE);
+    await toFront(HOPE_TITLE);
     await bot({ op: "turn", text: "summarise what I copied" });
     let r = await bot({ op: "turn", text: "cbread" });
     check(r.status === "done" && r.output === fence(t), "read_clipboard, in front: whole and fenced", r);
     await bot({ op: "turn", text: "copy that" });
     // As in use: the user typed their request in Hope's window, so a key was pressed in it.
-    await toFront(DUNE);
+    await toFront(HOPE_TITLE);
     await pressKey();
     t = tag("command from Hope");
     r = await bot({ op: "turn", text: `cbwrite ${JSON.stringify({ text: t })}` });
@@ -488,12 +488,12 @@ async function driver() {
     secrets.push(pw2);
     await toFront("other-app");
     await otherSets("secret", pw2);
-    await toFront(DUNE);
+    await toFront(HOPE_TITLE);
     r = await bot({ op: "turn", text: "cbread" });
     check(r.status === "failed" && r.output === HIDDEN && !r.output.includes(pw2), "read_clipboard, in front, a password's offer: refused, no text", r);
     // In front, but no key since its window came to the front (asked by voice, say).
     await toFront("other-app");
-    await toFront(DUNE);
+    await toFront(HOPE_TITLE);
     t = tag("command, no key since in front");
     r = await bot({ op: "turn", text: `cbwrite ${JSON.stringify({ text: t })}` });
     const noKey = wlPaste();
@@ -502,7 +502,7 @@ async function driver() {
     // Then another app copies, and Hope, in front, reads: theirs, or its own copy that may not have taken?
     const theirs = tag("copied by another app after");
     fact("the other app copies after it", await otherSets("text", theirs));
-    await toFront(DUNE);
+    await toFront(HOPE_TITLE);
     r = await bot({ op: "turn", text: "cbread" });
     fact("read_clipboard in front, after that: what the agent was told", r);
     check(r.output.includes(theirs) || (r.status === "failed" && r.output.includes("may not be what's on the clipboard now") && !r.output.includes(t)), "read_clipboard in front after an unconfirmed copy: what the other app copied, or refused as maybe Hope's own copy", r);
@@ -518,7 +518,7 @@ async function driver() {
     }
     const pw3 = tag("password Lm28!");
     secrets.push(pw3);
-    await toFront(DUNE);
+    await toFront(HOPE_TITLE);
     await toFront("other-app");
     await otherSets("secret", pw3);
     await toFront("other-app");
@@ -535,7 +535,7 @@ async function driver() {
     // 6. Natively: the bar. The user is in the other app, opens the bar, asks naming the clipboard and
     // presses Enter; the bar closes and the other app is in front again before the agent reads.
     if (m === "wayland") {
-      const BAR = `dunebot-bar-${m}`;
+      const BAR = `hope-bar-${m}`;
       const fromBar = async (text, { voice = false } = {}) => {
         await toFront("other-app");
         const opened = await bot({ op: "bar-open" });
@@ -566,7 +566,7 @@ async function driver() {
       check(b.output === fenceEarly(t) || (b.status === "failed" && b.output.includes("may not be what's on the clipboard now")), "the bar, after a copy GNOME dropped: what the other app copied, or refused as maybe Hope's own copy (never other text)", b);
       // A copy of Hope's that takes (a key pressed in its window, as with "copy that") ends that:
       // then another app's copy reaches it again.
-      await toFront(DUNE);
+      await toFront(HOPE_TITLE);
       await pressKey();
       const took = tag("a copy that takes");
       await raw("raw-write", took);

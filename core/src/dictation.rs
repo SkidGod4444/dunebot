@@ -270,14 +270,14 @@ pub fn step(w: Watch, s: Sample, key: Key) -> (Watch, Option<Fire>) {
 
 #[cfg(target_os = "macos")]
 fn watch(on_fire: impl Fn(Fire) + Send + 'static) -> bool {
-    std::thread::Builder::new().name("dunebot-dictation".into()).spawn(move || poll(on_fire, keys::mac::sample)).is_ok()
+    std::thread::Builder::new().name("hope-dictation".into()).spawn(move || poll(on_fire, keys::mac::sample)).is_ok()
 }
 
 #[cfg(target_os = "windows")]
 fn watch(on_fire: impl Fn(Fire) + Send + 'static) -> bool {
     let mut polls = keys::Polls::default();
     std::thread::Builder::new()
-        .name("dunebot-dictation".into())
+        .name("hope-dictation".into())
         .spawn(move || poll(on_fire, move |now| polls.sample(now, keys::win::held())))
         .is_ok()
 }
@@ -287,7 +287,7 @@ fn watch(on_fire: impl Fn(Fire) + Send + 'static) -> bool {
 #[cfg(target_os = "linux")]
 fn watch(on_fire: impl Fn(Fire) + Send + 'static) -> bool {
     let (tx, rx) = std::sync::mpsc::channel();
-    let spawned = std::thread::Builder::new().name("dunebot-dictation".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("hope-dictation".into()).spawn(move || {
         let Some(mut kb) = keys::x11::Keyboard::open() else {
             let _ = tx.send(false);
             return;
@@ -438,9 +438,9 @@ pub async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::Result<V
             let keys = p.get("keys").and_then(Value::as_str).map(str::trim).filter(|k| !k.is_empty() && k.len() < 60);
             *PRESSED.lock().unwrap() = keys.map(str::to_string);
         }
-        // Tests only (DUNEBOT_DICTATION_TEST=1): words as if just said, with no microphone.
+        // Tests only (HOPE_DICTATION_TEST=1): words as if just said, with no microphone.
         "dictation.feed" => {
-            if std::env::var("DUNEBOT_DICTATION_TEST").as_deref() != Ok("1") {
+            if std::env::var("HOPE_DICTATION_TEST").as_deref() != Ok("1") {
                 bail!("dictation.feed is for tests only");
             }
             let text = p.get("text").and_then(Value::as_str).unwrap_or("").to_string();

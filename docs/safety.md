@@ -66,7 +66,7 @@ finds a document by itself, or a copy that no longer looks like one.
 "Allow all … in this chat" covers that one action type, in that
 chat only (history window only; the card beside the pointer offers just "Allow once" and "Don't
 allow", by mouse: it never takes keyboard focus). The core refuses any "allow" that arrives within
-half a second of the card appearing (`DUNEBOT_APPROVAL_MIN_MS` changes this for tests), so a stray
+half a second of the card appearing (`HOPE_APPROVAL_MIN_MS` changes this for tests), so a stray
 click or keystroke can't approve a command nobody read.
 
 ## Apple Notes
@@ -83,7 +83,7 @@ what was searched for, never a note's text.
 ## Messages
 
 (macOS: `search_messages`, `read_messages`, `core/src/macapps/messages.rs`): off until
-you turn on "Read your Messages", and it needs Full Disk Access for Dunebot (the Permissions row
+you turn on "Read your Messages", and it needs Full Disk Access for Hope (the Permissions row
 opens the place). Messages has no scripting for its history, so Hope reads its database
 (`~/Library/Messages/chat.db`) read-only, never copied, decoding the text Messages archives in
 `attributedBody`. Only your own messages named as yours count ("check my messages", "my texts",
@@ -157,7 +157,7 @@ Windows' monitor and clipboard-history marks, KDE's `x-kde-passwordManagerHint`)
 and if the marks can't be checked nothing is read. A picture or files: only their kind and size.
 Text is cut at 20,000 characters (saying so) and fenced as data; the activity log and the logs
 get its length only. On Ask, the card shows the whole text to be copied. The app reads it, so if
-macOS asks whether to allow pasting from other apps, it names Dunebot. On Wayland the desktop
+macOS asks whether to allow pasting from other apps, it names Hope. On Wayland the desktop
 shows the clipboard only to the app in front, and the bar closes as a question goes. So a message
 you send from a Hope window (the bar or a chat; typed or said) that names the clipboard has it
 read as it's sent, while that window is still in front, when reading it is on Always (on Ask
@@ -186,7 +186,7 @@ only when you name it in the chat
 Outlook** and **Add or change Outlook calendar events** ask first, with the whole draft or event
 on the card. It never sends mail (it saves drafts, and never asks Microsoft for Mail.Send), never
 invites anyone, never changes an event with people invited, and never changes OneDrive. It needs
-a Microsoft app registration's client ID: built in (`DUNEBOT_MICROSOFT_CLIENT_ID` at build time)
+a Microsoft app registration's client ID: built in (`HOPE_MICROSOFT_CLIENT_ID` at build time)
 or pasted in Settings; until then it says it isn't set up.
 
 ## The text you've selected

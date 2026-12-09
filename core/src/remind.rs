@@ -16,8 +16,8 @@
 //! restart. One that came due while Hope was closed (or the computer asleep) shows as soon as it
 //! can, marked missed. Each shows once: the database marks it shown before it goes out.
 //!
-//! DUNEBOT_REMINDER_CLOCK: a file holding the time now (ms since 1970), read instead of the clock
-//! each time (tests move it on). DUNEBOT_REMINDER_TICK_MS: how often due reminders are looked for.
+//! HOPE_REMINDER_CLOCK: a file holding the time now (ms since 1970), read instead of the clock
+//! each time (tests move it on). HOPE_REMINDER_TICK_MS: how often due reminders are looked for.
 
 use std::{
     collections::HashMap,
@@ -121,12 +121,12 @@ pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Resul
 
 // ---------- the time ----------
 
-/// The time now (ms): the clock, or the test's (DUNEBOT_REMINDER_CLOCK). A test's file read
+/// The time now (ms): the clock, or the test's (HOPE_REMINDER_CLOCK). A test's file read
 /// mid-write keeps the last time it held: the real clock is days past a test's dates, so falling
 /// back to it would show every reminder at once, as missed.
 fn clock_ms() -> i64 {
     static LAST: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
-    let Some(file) = std::env::var_os("DUNEBOT_REMINDER_CLOCK") else {
+    let Some(file) = std::env::var_os("HOPE_REMINDER_CLOCK") else {
         return crate::store::now_ms();
     };
     match std::fs::read_to_string(file).ok().and_then(|s| s.trim().parse::<i64>().ok()) {
@@ -304,7 +304,7 @@ pub fn notifications_result(p: &Value) -> anyhow::Result<Value> {
 /// Where each system turns Hope's notifications on.
 fn notifications_where(os: &str) -> &'static str {
     match os {
-        "macos" => "System Settings → Notifications → Dunebot",
+        "macos" => "System Settings → Notifications → Hope",
         "windows" => "Settings → System → Notifications",
         _ => "the desktop's settings, under Notifications",
     }
@@ -435,7 +435,7 @@ pub fn show_due(app: &App, now_ms: i64) {
 /// Looks for due reminders every few seconds (the first look a few seconds after starting, once the
 /// app is listening).
 pub fn spawn(app: Arc<App>) {
-    let tick = std::env::var("DUNEBOT_REMINDER_TICK_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(5_000u64).max(20);
+    let tick = std::env::var("HOPE_REMINDER_TICK_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(5_000u64).max(20);
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_millis(tick)).await;
@@ -500,7 +500,7 @@ mod tests {
 
     #[test]
     fn notifications_off_says_where_to_turn_them_on() {
-        assert!(notifications_off("denied", "macos").unwrap().contains("System Settings → Notifications → Dunebot"));
+        assert!(notifications_off("denied", "macos").unwrap().contains("System Settings → Notifications → Hope"));
         assert!(notifications_off("not-determined", "windows").unwrap().contains("Settings → System → Notifications"));
         assert!(notifications_off("denied", "linux").unwrap().contains("under Notifications"));
         assert!(notifications_off("unsupported", "linux").unwrap().contains("can't show"));

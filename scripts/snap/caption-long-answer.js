@@ -6,7 +6,7 @@
 (async () => {
   const dm = window.__dm;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const t = await window.dunebot.call("threads.create", { agent: "echo", cwd: "~" });
+  const t = await window.hope.call("threads.create", { agent: "echo", cwd: "~" });
   dm.caption({ threadId: t.id, side: "below", align: "left", speak: false });
   const box = () => document.querySelector(".dm-caption-scroll");
   const state = () => {

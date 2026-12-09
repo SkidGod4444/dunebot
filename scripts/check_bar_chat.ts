@@ -4,7 +4,7 @@
 const asked: { method: string; params?: any }[] = [];
 let mainId = "m1";
 (globalThis as any).window = {
-  dunebot: {
+  hope: {
     platform: "darwin",
     onEvent() {},
     call: async (method: string, params?: any) => {

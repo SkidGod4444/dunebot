@@ -164,7 +164,7 @@ fn open_stream(core: &pw::core::CoreRc, node: u32, path: String, reply: Reply) -
         *pw::keys::MEDIA_CATEGORY => "Capture",
         *pw::keys::MEDIA_ROLE => "Screen",
     };
-    let stream = match pw::stream::StreamRc::new(core.clone(), "dunebot-screen", props) {
+    let stream = match pw::stream::StreamRc::new(core.clone(), "hope-screen", props) {
         Ok(s) => s,
         Err(e) => return Err((reply, e.to_string())),
     };

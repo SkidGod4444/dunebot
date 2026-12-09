@@ -9,7 +9,7 @@
   const title = () => document.querySelector("main h1")?.textContent ?? null;
   const sections = () => [...document.querySelectorAll("main h2")].map((h) => h.textContent);
   const side = (label) => [...document.querySelectorAll("button")].find((b) => b.textContent === label);
-  const mac = window.dunebot.platform === "darwin";
+  const mac = window.hope.platform === "darwin";
   window.dispatchEvent(new KeyboardEvent("keydown", { key: ",", metaKey: mac, ctrlKey: !mac, bubbles: true }));
   await sleep(300);
   const byKey = title();

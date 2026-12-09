@@ -2,7 +2,7 @@
 (async () => {
   const dm = window.__dm;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const call = window.dunebot.call;
+  const call = window.hope.call;
   await dm.startChat("echo", null, "run npm install");
   const id = dm.get().activeId;
   await call("fixes.add", { threadId: id, failure: "Command didn't run: npm install", detail: "The user declined this action.", fix: "Use bun for anything JavaScript, never npm or yarn" });

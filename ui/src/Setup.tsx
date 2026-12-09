@@ -25,8 +25,8 @@ export type SetupStatus = {
 
 type Tone = "ok" | "todo" | "off" | "busy" | "warn";
 
-const mac = window.dunebot.platform === "darwin";
-const win = window.dunebot.platform === "win32";
+const mac = window.hope.platform === "darwin";
+const win = window.hope.platform === "win32";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function Row(props: {
@@ -78,7 +78,7 @@ export function Setup() {
   const running = useRef(false);
 
   const refresh = async () => {
-    const s = await window.dunebot.setup.status();
+    const s = await window.hope.setup.status();
     setSt(s);
     return s;
   };
@@ -87,8 +87,8 @@ export function Setup() {
   const first = () => refresh().then(() => setProblem(""), (e) => setProblem(errorText(e)));
   useEffect(() => {
     first();
-    const offNav = window.dunebot.onNav((v) => setStep(v));
-    const offEvent = window.dunebot.onEvent((m) => {
+    const offNav = window.hope.onNav((v) => setStep(v));
+    const offEvent = window.hope.onEvent((m) => {
       if (m.event !== "voice.state") return;
       if (m.state === "downloading") setProgress(m.progress ?? 0);
       if (m.state === "ready") {
@@ -113,22 +113,22 @@ export function Setup() {
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => window.dunebot.setup.fit(el.getBoundingClientRect().height));
+    const ro = new ResizeObserver(() => window.hope.setup.fit(el.getBoundingClientRect().height));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  async function ask(what: Parameters<typeof window.dunebot.setup.ask>[0]) {
+  async function ask(what: Parameters<typeof window.hope.setup.ask>[0]) {
     setAsking(what);
     setProblem("");
     try {
       if (what === "mic-test") {
         setHeard("checking");
-        const r = await window.dunebot.setup.ask("mic-test");
+        const r = await window.hope.setup.ask("mic-test");
         setHeard(r?.heard ? "yes" : "no");
         return;
       }
-      const s: SetupStatus = await window.dunebot.setup.ask(what);
+      const s: SetupStatus = await window.hope.setup.ask(what);
       setSt(s);
       if (what === "mic" && s.mic === "granted") await ask("mic-test");
       if (what === "notifications") {
@@ -178,7 +178,7 @@ export function Setup() {
               Couldn't check this computer's settings: {problem}
             </p>
             <div className="flex gap-2">
-              <button onClick={() => window.dunebot.setup.finish(false)} className="no-drag h-10 rounded-full px-4 text-[14px] font-medium text-muted hover:text-ink">
+              <button onClick={() => window.hope.setup.finish(false)} className="no-drag h-10 rounded-full px-4 text-[14px] font-medium text-muted hover:text-ink">
                 Later
               </button>
               <button onClick={first} className="no-drag h-10 rounded-full bg-ink px-5 text-[14px] font-semibold text-white hover:bg-black">
@@ -241,7 +241,7 @@ export function Setup() {
                 : { tone: "ok" as Tone, label: heard === "yes" ? "Hears you" : "Allowed" }
             : st.mic === "not-determined"
               ? { tone: "todo" as Tone, label: "", action: { text: "Allow", run: () => ask("mic") } }
-              : { tone: "off" as Tone, label: "Off", action: { text: "Open Settings", run: () => window.dunebot.setup.openSettings("mic") } })}
+              : { tone: "off" as Tone, label: "Off", action: { text: "Open Settings", run: () => window.hope.setup.openSettings("mic") } })}
       />
   );
 
@@ -308,7 +308,7 @@ export function Setup() {
                 ? { tone: "ok" as Tone, label: "Allowed" }
                 : st.notifications === "not-determined" || st.notifications === "unknown"
                   ? { tone: "todo" as Tone, label: "", action: { text: "Allow", run: () => ask("notifications") } }
-                  : { tone: "off" as Tone, label: "Off", action: { text: "Open Settings", run: () => window.dunebot.setup.openSettings("notifications") } })}
+                  : { tone: "off" as Tone, label: "Off", action: { text: "Open Settings", run: () => window.hope.setup.openSettings("notifications") } })}
           />
         )}
         {(
@@ -328,7 +328,7 @@ export function Setup() {
                 ? { tone: "todo" as Tone, label: "", action: { text: "Allow", run: () => ask("folders") } }
                 : foldersOk
                   ? { tone: "ok" as Tone, label: "Allowed" }
-                  : { tone: "off" as Tone, label: "Some off", action: { text: "Open Settings", run: () => window.dunebot.setup.openSettings("folders") } })}
+                  : { tone: "off" as Tone, label: "Some off", action: { text: "Open Settings", run: () => window.hope.setup.openSettings("folders") } })}
           />
         )}
         <Row
@@ -348,7 +348,7 @@ export function Setup() {
                 ? { tone: "ok" as Tone, label: "Allowed" }
                 : st.screen === "not-determined"
                   ? { tone: "todo" as Tone, label: "", action: { text: "Allow", run: () => ask("screen") } }
-                  : { tone: "off" as Tone, label: "Off", action: { text: "Open Settings", run: () => window.dunebot.setup.openSettings("screen") } })}
+                  : { tone: "off" as Tone, label: "Off", action: { text: "Open Settings", run: () => window.hope.setup.openSettings("screen") } })}
         />
       </div>
 
@@ -396,7 +396,7 @@ export function Setup() {
       </p>
 
       <div className="mt-5 flex items-center gap-2">
-        <button onClick={() => window.dunebot.setup.finish(false)} className="no-drag h-10 rounded-full px-4 text-[14px] font-medium text-muted hover:text-ink">
+        <button onClick={() => window.hope.setup.finish(false)} className="no-drag h-10 rounded-full px-4 text-[14px] font-medium text-muted hover:text-ink">
           Later
         </button>
         <div className="ml-auto flex items-center gap-2">
@@ -410,7 +410,7 @@ export function Setup() {
             </button>
           )}
           <button
-            onClick={() => window.dunebot.setup.finish(true)}
+            onClick={() => window.hope.setup.finish(true)}
             className={`no-drag h-10 rounded-full px-5 text-[14px] font-semibold ${
               allOk || !anyToAsk ? "bg-ink text-white hover:bg-black" : "border border-line bg-white hover:border-muted/50"
             }`}

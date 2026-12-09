@@ -20,7 +20,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 core, data = sys.argv[1], sys.argv[2]
 here = os.path.dirname(os.path.abspath(__file__))
 fixtures = os.path.join(here, "fixtures", "documents")
-docs = tempfile.mkdtemp(prefix="dunebot-docs-")
+docs = tempfile.mkdtemp(prefix="hope-docs-")
 results = []
 
 for name in os.listdir(fixtures):
@@ -41,7 +41,7 @@ with open(os.path.join(docs, "bomb.docx"), "wb") as f:
 
 class Core:
     def __init__(self):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0")
+        env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0")
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.cards = []; self.decision = "deny"
@@ -204,7 +204,7 @@ bot = c.call("bots.save", name="Helper", role="Reads things", engine="echo")
 check("a new bot isn't let read documents", "documents-read" not in (bot.get("may") or []) and "read-file" in (bot.get("may") or []), f"{bot}")
 b = c.chat()
 c.send(b, "ask Helper " + doc(path=os.path.join(docs, "plain.pdf")))
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute(
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute(
     "select action, decision, detail from ledger where action = 'documents-read' and decision = 'blocked (not this bot''s)'").fetchall()
 check("so a bot's read is refused, with no card", rows and rows[-1][2] == "Helper may not read PDF and Word files" and not c.cards, f"{rows} {c.cards}")
 c.call("bots.save", id=bot["id"], name="Helper", role="Reads things", engine="echo", may=(bot.get("may") or []) + ["documents-read"])
@@ -215,9 +215,9 @@ check("a bot let read them asks in its own chat, as any Ask action", len(c.cards
 c.decision = "deny"
 c.close()
 
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action = 'read-file'").fetchall()
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute("select action, target, decision, detail from ledger where action = 'read-file'").fetchall()
 flat = json.dumps(rows, ensure_ascii=False)
-docs_rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action = 'documents-read'").fetchall()
+docs_rows = sqlite3.connect(os.path.join(data, "hope.db")).execute("select action, target, decision, detail from ledger where action = 'documents-read'").fetchall()
 check("the activity log has the reads with the kind and pages, and the refusals", any(r[1].endswith("pages.pdf") and r[2] == "approved for this chat" and r[3] == "a PDF, pages 2-3" for r in docs_rows)
       and any(r[1].endswith("plain.pdf") and r[2] == "declined" for r in docs_rows) and any(r[1].endswith("plain.pdf") and r[2] == "allowed (this chat)" for r in docs_rows)
       and any(r[1].endswith("CV.docx") and r[2] == "allowed (always)" and r[3] == "a Word document" for r in docs_rows) and any(r[2] == "blocked by settings" for r in docs_rows)

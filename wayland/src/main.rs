@@ -1,4 +1,4 @@
-//! dunebot-wayland: Hope's hand and eyes on a Wayland desktop. One JSON request per line on
+//! hope-wayland: Hope's hand and eyes on a Wayland desktop. One JSON request per line on
 //! stdin, one JSON answer per line on stdout ({"id", "ok": true, ...} or {"id", "error"}). The app
 //! (electron/wayland.mjs) starts it only on a Wayland desktop and only while an agent works.
 //!
@@ -34,7 +34,7 @@ mod session;
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
-    eprintln!("dunebot-wayland runs on Linux only");
+    eprintln!("hope-wayland runs on Linux only");
     std::process::exit(2);
 }
 

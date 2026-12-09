@@ -1,9 +1,9 @@
 // The test agent looks at the screen, then clicks, scrolls and drags at points in those pictures,
-// types and presses a shortcut. All stand-ins: the picture comes from DUNEBOT_SCREEN_STUB, and
-// DUNEBOT_INPUT_STUB makes the app log what it would do instead of doing it ("input: stand-in …").
+// types and presses a shortcut. All stand-ins: the picture comes from HOPE_SCREEN_STUB, and
+// HOPE_INPUT_STUB makes the app log what it would do instead of doing it ("input: stand-in …").
 (async () => {
   const dm = window.__dm;
-  const t = await window.dunebot.call("threads.create", { agent: "echo", cwd: "~" });
+  const t = await window.hope.call("threads.create", { agent: "echo", cwd: "~" });
   dm.caption({ threadId: t.id, side: "below", align: "left", speak: false });
   const answers = () => (dm.get().messages[t.id] ?? []).filter((m) => m.role === "assistant" && m.meta.status === "done").length;
   const after = async (n) => {
@@ -21,7 +21,7 @@
     let refused = 0;
     for (;;) {
       const sent = Date.now();
-      const answer = window.dunebot.call("threads.send", { id: t.id, text, spoken: true }).then(
+      const answer = window.hope.call("threads.send", { id: t.id, text, spoken: true }).then(
         () => "sent",
         (e) => `refused: ${e?.message ?? e}`,
       );

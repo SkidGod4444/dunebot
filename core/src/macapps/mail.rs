@@ -271,7 +271,7 @@ fn one_line(s: &str, max: usize) -> String {
     super::notes::one_line(s, max)
 }
 
-/// Mail's script (JavaScript for Automation), as notes.rs's: JSON in argv[0], JSON out, "DUNEBOT: …"
+/// Mail's script (JavaScript for Automation), as notes.rs's: JSON in argv[0], JSON out, "HOPE: …"
 /// refusals. It never sends: no `send` anywhere in it (a test checks).
 const SCRIPT: &str = r#"
 function run(argv) {
@@ -310,13 +310,13 @@ function run(argv) {
       });
       return JSON.stringify({ total: kept.length, messages: messages });
     }
-    throw new Error("DUNEBOT: Mail kept changing while Hope read it (new mail arriving). Try again in a moment.");
+    throw new Error("HOPE: Mail kept changing while Hope read it (new mail arriving). Try again in a moment.");
   }
   if (input.op === "mail-read") {
     // Mail finds an id in any mailbox (an inbox's lookup reaches Sent, Trash, Drafts): only the
     // mailbox searched may be read.
     const box = boxOf(input.mailbox);
-    if (!box.messages.id().includes(input.id)) throw new Error("DUNEBOT: No message with that id in the " + input.mailbox + ". Search again for its id.");
+    if (!box.messages.id().includes(input.id)) throw new Error("HOPE: No message with that id in the " + input.mailbox + ". Search again for its id.");
     const m = box.messages.byId(input.id);
     const list = (r) => { try { return r.address().join(", "); } catch (e) { return ""; } };
     const sent = input.mailbox === "sent";
@@ -332,7 +332,7 @@ function run(argv) {
     if (input.from) {
       const want = input.from.toLowerCase();
       for (const a of Mail.accounts()) for (const e of a.emailAddresses()) if (e.toLowerCase() === want) from = e;
-      if (!from) throw new Error("DUNEBOT: None of the user's Mail accounts has the address " + input.from + ". Leave \"from\" out for Mail's default.");
+      if (!from) throw new Error("HOPE: None of the user's Mail accounts has the address " + input.from + ". Leave \"from\" out for Mail's default.");
     }
     const msg = Mail.OutgoingMessage({ subject: input.subject, content: input.body, visible: false });
     Mail.outgoingMessages.push(msg);
@@ -346,7 +346,7 @@ function run(argv) {
     try { sender = msg.sender(); } catch (e) {}
     return JSON.stringify({ from: sender });
   }
-  throw new Error("DUNEBOT: unknown request");
+  throw new Error("HOPE: unknown request");
 }
 "#;
 

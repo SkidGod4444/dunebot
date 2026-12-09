@@ -83,13 +83,13 @@ jobs:
           got=$(sha256sum "${{ matrix.codemax }}" | cut -d' ' -f1)
           [ "$want" = "$got" ] || { echo "codemax checksum $got, want $want"; exit 1; }
           chmod +x "${{ matrix.codemax }}"
-          echo "DUNEBOT_CODEMAX_BIN=$RUNNER_TEMP/codemax/${{ matrix.codemax }}" >> "$GITHUB_ENV"
+          echo "HOPE_CODEMAX_BIN=$RUNNER_TEMP/codemax/${{ matrix.codemax }}" >> "$GITHUB_ENV"
       - name: Package, check it, archive it
         run: |
-          DUNEBOT_ARCHIVE=1 bun run package
-          APP=$(node -e 'const p={win32:"out/Dunebot-win32-%s/Dunebot.exe",linux:"out/Dunebot-linux-%s/dunebot"}[process.platform]; console.log(require("path").resolve(p.replace("%s",process.arch)))')
-          if [ "$RUNNER_OS" = Linux ]; then DUNEBOT_SELFCHECK=1 xvfb-run -a "$APP" --no-sandbox; else DUNEBOT_SELFCHECK=1 "$APP"; fi
-          [ -f "$(dirname "$APP")/resources/codemax/$(basename "$DUNEBOT_CODEMAX_BIN" | sed 's/-windows-x64//; s/-linux-x64//')" ] || { echo "codemax isn't bundled"; ls -R "$(dirname "$APP")/resources" | head -40; exit 1; }
+          HOPE_ARCHIVE=1 bun run package
+          APP=$(node -e 'const p={win32:"out/Hope-win32-%s/Hope.exe",linux:"out/Hope-linux-%s/hope"}[process.platform]; console.log(require("path").resolve(p.replace("%s",process.arch)))')
+          if [ "$RUNNER_OS" = Linux ]; then HOPE_SELFCHECK=1 xvfb-run -a "$APP" --no-sandbox; else HOPE_SELFCHECK=1 "$APP"; fi
+          [ -f "$(dirname "$APP")/resources/codemax/$(basename "$HOPE_CODEMAX_BIN" | sed 's/-windows-x64//; s/-linux-x64//')" ] || { echo "codemax isn't bundled"; ls -R "$(dirname "$APP")/resources" | head -40; exit 1; }
       # Windows, signed: the packaged folder goes to SignPath as this run's artifact, a person approves
       # the request there (the job waits up to 4 h), and the signed files come back in its place.
       - name: Windows, the unsigned programs for SignPath
@@ -97,8 +97,8 @@ jobs:
         if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
         uses: actions/upload-artifact@v4
         with:
-          name: dunebot-windows-unsigned
-          path: out/Dunebot-win32-x64/
+          name: hope-windows-unsigned
+          path: out/Hope-win32-x64/
           retention-days: 1
           if-no-files-found: error
       - name: Windows, signed by SignPath Foundation (waits for the approval)
@@ -107,7 +107,7 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: dunebot
+          project-slug: hope
           signing-policy-slug: release-signing
           artifact-configuration-slug: windows
           github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
@@ -117,26 +117,26 @@ jobs:
       - name: Windows, the signed programs in place, checked, zipped again
         if: steps.unsigned.outputs.artifact-id != ''
         run: |
-          rm -rf out/Dunebot-win32-x64 && mv out/signed out/Dunebot-win32-x64
-          for f in Dunebot.exe resources/core/dunebot-core.exe resources/codemax/codemax.exe; do
-            [ -f "out/Dunebot-win32-x64/$f" ] || continue
-            w=$(cygpath -w "$PWD/out/Dunebot-win32-x64/$f")
+          rm -rf out/Hope-win32-x64 && mv out/signed out/Hope-win32-x64
+          for f in Hope.exe resources/core/hope-core.exe resources/codemax/codemax.exe; do
+            [ -f "out/Hope-win32-x64/$f" ] || continue
+            w=$(cygpath -w "$PWD/out/Hope-win32-x64/$f")
             status=$(powershell -NoProfile -Command "(Get-AuthenticodeSignature '$w').Status" | tr -d '\r')
             signer=$(powershell -NoProfile -Command "(Get-AuthenticodeSignature '$w').SignerCertificate.Subject" | tr -d '\r')
             echo "$f: $status, $signer"
             [ "$status" = Valid ] && [[ "$signer" == *"SignPath Foundation"* ]] || { echo "$f isn't signed by SignPath Foundation"; exit 1; }
           done
-          DUNEBOT_SELFCHECK=1 out/Dunebot-win32-x64/Dunebot.exe
+          HOPE_SELFCHECK=1 out/Hope-win32-x64/Hope.exe
           v=$(node -p 'require("./package.json").version')
-          rm -f out/Dunebot-*-windows-x64.zip
-          (cd out && "$SYSTEMROOT/System32/tar.exe" -a -c -f "Dunebot-$v-windows-x64.zip" Dunebot-win32-x64)
+          rm -f out/Hope-*-windows-x64.zip
+          (cd out && "$SYSTEMROOT/System32/tar.exe" -a -c -f "Hope-$v-windows-x64.zip" Hope-win32-x64)
       - name: Windows, unsigned (SignPath not set up)
         if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID == ''
         run: echo "::notice::The Windows download is unsigned; SignPath isn't set up yet (docs/code-signing.md)."
       - name: Attach to the draft
         run: |
           cd out
-          for f in Dunebot-*.zip Dunebot-*.tar.gz; do
+          for f in Hope-*.zip Hope-*.tar.gz; do
             [ -f "$f" ] || continue
             sha256sum "$f" > "$f.sha256"
             gh release upload "$GITHUB_REF_NAME" "$f" "$f.sha256" --clobber

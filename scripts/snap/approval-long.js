@@ -16,7 +16,7 @@
   await waitFor(() => pending(id));
   await sleep(400);
   const lines = box();
-  await window.dunebot.call("approvals.respond", { id: pending(id).meta.approvalId, decision: "deny" });
+  await window.hope.call("approvals.respond", { id: pending(id).meta.approvalId, decision: "deny" });
   await waitFor(() => !dm.get().busy[id]);
   await dm.send(id, `newnote ${long}`);
   await waitFor(() => pending(id));

@@ -128,7 +128,7 @@ export function Schedules() {
           </select>
           <button
             title={cwd ?? "Runs in a new folder of its own each time"}
-            onClick={async () => setCwd((await window.dunebot.pickFolder()) ?? undefined)}
+            onClick={async () => setCwd((await window.hope.pickFolder()) ?? undefined)}
             className={`${field} flex w-40 items-center gap-1.5`}
           >
             <FolderOpen size={14} className="shrink-0 text-muted" />

@@ -1,11 +1,11 @@
 //! Apple Messages (iMessage and texts on this Mac): search and read, never send. Messages has no
 //! scripting for its history, so this reads Messages' own database (~/Library/Messages/chat.db),
 //! opened read-only for each request and never copied. macOS keeps that file from any app without
-//! Full Disk Access, which the user gives Dunebot in System Settings, and "Read your Messages" starts
+//! Full Disk Access, which the user gives Hope in System Settings, and "Read your Messages" starts
 //! off (Never). Read under the accounts' rule (asked.rs: only when the user names their own
 //! messages in this chat), and never from the phone: one-time codes and bank alerts come by text.
 //!
-//! DUNEBOT_MESSAGES_DB: another database with Messages' tables (tests, on any system).
+//! HOPE_MESSAGES_DB: another database with Messages' tables (tests, on any system).
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -37,7 +37,7 @@ const APPLE_EPOCH: i64 = 978_307_200;
 
 /// The test database, when set.
 pub fn db_override() -> Option<PathBuf> {
-    std::env::var("DUNEBOT_MESSAGES_DB").ok().filter(|s| !s.is_empty()).map(PathBuf::from)
+    std::env::var("HOPE_MESSAGES_DB").ok().filter(|s| !s.is_empty()).map(PathBuf::from)
 }
 
 fn db_path() -> Option<PathBuf> {
@@ -288,7 +288,7 @@ fn around(id: i64) -> Result<(Vec<Msg>, String), String> {
     Ok((msgs, name))
 }
 
-const NO_ACCESS: &str = "macOS keeps Messages from Hope until the user gives it Full Disk Access: System Settings → Privacy & Security → Full Disk Access → turn on Dunebot (add it with + if it's not listed), then quit and reopen Hope. Tell the user; don't look for the messages another way.";
+const NO_ACCESS: &str = "macOS keeps Messages from Hope until the user gives it Full Disk Access: System Settings → Privacy & Security → Full Disk Access → turn on Hope (add it with + if it's not listed), then quit and reopen Hope. Tell the user; don't look for the messages another way.";
 
 /// Messages' database, read-only, or why not. A file that's there but won't open means macOS is
 /// keeping it (no Full Disk Access).

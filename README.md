@@ -1,4 +1,4 @@
-<img src="assets/icon/dunebot.svg" width="128" height="128" alt="Hope's icon: a white kitten on a black tile">
+<img src="assets/icon/hope.svg" width="128" height="128" alt="Hope's icon: a white kitten on a black tile">
 
 # Hope
 
@@ -64,10 +64,15 @@ and every action goes through one gate that asks you first when it's risky.
 
 | System | Download | Install |
 |---|---|---|
-| macOS, Apple Silicon | `Dunebot-<version>-mac-arm64.zip` | Unzip, move `Dunebot.app` to Applications, open it. Signed and notarized by Apple. |
-| macOS, Intel | `Dunebot-<version>-mac-x64.zip` (0.2.0 beta) | The same. |
-| Windows, x64 | `Dunebot-<version>-windows-x64.zip` (0.1.0) | Unzip anywhere, run `Dunebot.exe`. If SmartScreen warns, click **More info**, then **Run anyway**. |
-| Linux, x64 | `Dunebot-<version>-linux-x64.tar.gz` (0.1.0) | `tar -xzf` it, then run `Dunebot-linux-x64/dunebot`. |
+| macOS, Apple Silicon | `Hope-<version>-mac-arm64.zip` | Unzip, move `Hope.app` to Applications, open it. Signed and notarized by Apple. |
+| macOS, Intel | `Hope-<version>-mac-x64.zip` (0.2.0 beta) | The same. |
+| Windows, x64 | `Hope-<version>-windows-x64.zip` (0.1.0) | Unzip anywhere, run `Hope.exe`. If SmartScreen warns, click **More info**, then **Run anyway**. |
+| Linux, x64 | `Hope-<version>-linux-x64.tar.gz` (0.1.0) | `tar -xzf` it, then run `Hope-linux-x64/hope`. |
+
+Hope was called Dune Bot up to 0.2.0, so those downloads are named `Dunebot-<version>-…` and hold
+`Dunebot.app`, `Dunebot.exe` or `dunebot`.
+Coming from Dune Bot: Hope starts fresh, without its chats, settings or saved keys. Quit Dune Bot
+(its menu bar icon › Quit) and move `Dunebot.app` to the Trash: Hope doesn't replace it.
 
 Each download has a `.sha256` file next to it. To check one, compare the file's contents with what
 `shasum -a 256 <download>` prints (Linux: `sha256sum`; Windows: `Get-FileHash <download>`).
@@ -165,8 +170,11 @@ voice local even with keys saved. Details: [Voice](docs/guide.md#voice).
 
 | | macOS | Windows | Linux |
 |---|---|---|---|
-| Chats, settings, approvals | `~/Library/Application Support/Dunebot` | `%APPDATA%\Dunebot` | `~/.local/share/Dunebot` (settings in `~/.config/Dunebot`) |
-| Log (`main.log`) | `~/Library/Logs/Dunebot` | `%APPDATA%\Dunebot\logs` | `~/.config/Dunebot/logs` |
+| Chats, settings, approvals | `~/Library/Application Support/Hope` | `%APPDATA%\Hope` | `~/.local/share/Hope` (settings in `~/.config/Hope`) |
+| Log (`main.log`) | `~/Library/Logs/Hope` | `%APPDATA%\Hope\logs` | `~/.config/Hope/logs` |
+
+Up to 0.2.0 these folders were named `Dunebot`. Hope never reads or moves them, and keeps agents out
+of them; delete them when you no longer want Dune Bot's chats.
 
 Chats are kept in a database and exported as one MDX file per chat in `history/`. The log is
 written to record what happened, not what was said: lengths and counts, not words. Hope keeps
@@ -204,7 +212,7 @@ macOS, the permissions you gave can be removed in System Settings › Privacy & 
 | The agent can't see the screen after you allowed it | Quit and reopen Hope: macOS applies Screen Recording only after a restart. |
 | A click or typing does nothing | Turn Hope on in System Settings › Privacy & Security › Accessibility. |
 | An agent shows "Not installed" | Install that agent's command-line tool and sign in to it once, then restart Hope. |
-| No reminder banners | Turn notifications on for Dunebot in System Settings › Notifications. Reminders are still kept. |
+| No reminder banners | Turn notifications on for Hope in System Settings › Notifications. Reminders are still kept. |
 | Linux: no tray icon on GNOME | Install the AppIndicator extension. On Wayland, the bar opens where the desktop puts it. |
 | Something else | Look in `main.log` ([where](#where-it-lives)), then [open an issue](https://github.com/SkidGod4444/dunebot/issues). Hope keeps what you said or read out of it, but an agent's own messages land there too: read it before attaching it. |
 
@@ -213,7 +221,7 @@ macOS, the permissions you gave can be removed in System Settings › Privacy & 
 ```sh
 bun install
 bun run build     # the Rust core, the addon and the pages
-bun run start     # opens Hope (macOS: as "Dunebot Dev", with its own permissions)
+bun run start     # opens Hope (macOS: as "Hope Dev", with its own permissions)
 bun run dev       # the same, with hot reload for the pages
 bun run test:core # the core's unit tests and a run with the test agent
 ```

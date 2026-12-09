@@ -19,7 +19,7 @@ if (isCrew) {
   document.documentElement.dataset.material = "none";
 }
 // The bar and setup float over the desktop; the history window is a normal window.
-document.documentElement.dataset.os = window.dunebot.platform;
+document.documentElement.dataset.os = window.hope.platform;
 if (isBar) document.documentElement.classList.add("bar", "floating");
 if (isSetup) document.documentElement.classList.add("setup", "floating");
 // The caption is a solid card in a see-through window: no glass behind it.
@@ -27,7 +27,7 @@ if (isCaption) {
   document.documentElement.classList.add("caption", "floating");
   document.documentElement.dataset.material = "none";
 }
-window.dunebot.onLook((look) => {
+window.hope.onLook((look) => {
   const html = document.documentElement;
   html.dataset.material = look.material;
   if (look.standin) html.dataset.standin = "";
@@ -37,7 +37,7 @@ window.dunebot.onLook((look) => {
 const isPointer = location.hash === "#pointer";
 createRoot(document.getElementById("root")!).render(isPointer ? <Pointer /> : isCrew ? <Crew /> : isBar ? <Bar /> : isSetup ? <Setup /> : isCaption ? <Caption /> : <App />);
 if (!isSetup && !isPointer) (isCrew ? bootCrew() : isBar ? bootBar() : isCaption ? bootCaption() : boot()).catch(() => set({ coreDown: true }));
-else if (isSetup) window.dunebot.onEvent((m) => m.event === "core.exit" && set({ coreDown: true }));
+else if (isSetup) window.hope.onEvent((m) => m.event === "core.exit" && set({ coreDown: true }));
 
 // for snapshot scripts
 (window as any).__dm = { get, set, openThread, send, sendFromBar, startChat, caption: (s: any) => showCaption.current?.(s), next: (t: string | null) => showNext.current?.(t), speechVolume: (v: number) => (Speaker.volume = v), Speaker };

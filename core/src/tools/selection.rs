@@ -58,7 +58,7 @@ pub async fn read(app: &App, thread: &Thread) -> Result<String, String> {
         Err((_, logged)) => ("not read", logged.clone()),
     };
     app.ledger(&thread.id, Action::SelectionRead, TARGET, decision, &detail);
-    eprintln!("dunebot-core: selection: {decision}: {detail}");
+    eprintln!("hope-core: selection: {decision}: {detail}");
     said.map(|r| r.text).map_err(|(why, _)| why)
 }
 
@@ -290,7 +290,7 @@ mod tests {
     }
 
     fn rig() -> (Arc<App>, tokio::sync::mpsc::UnboundedReceiver<String>, Thread) {
-        let dir = std::env::temp_dir().join(format!("dunebot-selection-{}", crate::app::new_id()));
+        let dir = std::env::temp_dir().join(format!("hope-selection-{}", crate::app::new_id()));
         std::fs::create_dir_all(&dir).unwrap();
         let store = crate::store::Store::open(&dir.join("t.db")).unwrap();
         let (out, rx) = crate::protocol::Out::capture();

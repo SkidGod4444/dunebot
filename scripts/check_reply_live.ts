@@ -15,12 +15,12 @@ import { ATTACKS, H } from "./reply_samples";
 const root = path.resolve(import.meta.dir, "..");
 const electron = path.join(root, "node_modules", "electron", "cli.js");
 const exe = process.platform === "win32" ? ".exe" : "";
-const core = path.join(root, "core", "target", "debug", `dunebot-core${exe}`);
+const core = path.join(root, "core", "target", "debug", `hope-core${exe}`);
 
 // Built pages carry a content security policy (vite.config.ts) that refuses anything from outside,
 // and every refusal is reported to the page. The page's own outside picture must be refused (the
 // policy is on and the listener hears it); nothing in the reply may cause a refusal (it tried to load
-// nothing). Dunebot Dev runs without the policy, so the reply's elements are checked too.
+// nothing). Hope Dev runs without the policy, so the reply's elements are checked too.
 const text = ATTACKS;
 const CONTROL = `${H}/control`;
 
@@ -28,7 +28,7 @@ const PAGE = `(async () => {
   const dm = window.__dm;
   const refused = [];
   document.addEventListener("securitypolicyviolation", (e) => refused.push(e.blockedURI));
-  const t = await window.dunebot.call("threads.create", { agent: "echo", cwd: "~" });
+  const t = await window.hope.call("threads.create", { agent: "echo", cwd: "~" });
   if (location.hash === "#caption") dm.caption({ threadId: t.id, side: "below", align: "left", speak: false });
   await dm.openThread(t.id);
   dm.set({ activeId: t.id });
@@ -61,7 +61,7 @@ const fail = (what: string) => {
   failed++;
   console.error("FAIL", what);
 };
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-reply-live-"));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hope-reply-live-"));
 const script = path.join(dir, "page.js");
 fs.writeFileSync(script, PAGE);
 
@@ -73,17 +73,17 @@ for (const view of ["main", "caption"]) {
     cwd: root,
     env: {
       ...process.env,
-      DUNEBOT_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-snap-")),
-      DUNEBOT_APPROVAL_MIN_MS: "0",
-      DUNEBOT_CORE: core,
-      DUNEBOT_SNAPSHOT: shot,
-      DUNEBOT_SNAPSHOT_VIEW: view,
-      DUNEBOT_SNAPSHOT_THEME: "light",
-      DUNEBOT_SNAPSHOT_MATERIAL: "none",
-      DUNEBOT_SNAPSHOT_SCRIPT: script,
-      DUNEBOT_SNAPSHOT_CALLS: "1",
-      DUNEBOT_SNAPSHOT_WAIT: "300",
-      DUNEBOT_CODEMAX: path.join(root, "no-codemax-for-snapshots"),
+      HOPE_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "hope-snap-")),
+      HOPE_APPROVAL_MIN_MS: "0",
+      HOPE_CORE: core,
+      HOPE_SNAPSHOT: shot,
+      HOPE_SNAPSHOT_VIEW: view,
+      HOPE_SNAPSHOT_THEME: "light",
+      HOPE_SNAPSHOT_MATERIAL: "none",
+      HOPE_SNAPSHOT_SCRIPT: script,
+      HOPE_SNAPSHOT_CALLS: "1",
+      HOPE_SNAPSHOT_WAIT: "300",
+      HOPE_CODEMAX: path.join(root, "no-codemax-for-snapshots"),
     },
   });
   let log = "";
@@ -110,7 +110,7 @@ for (const view of ["main", "caption"]) {
   if (r.handlers) fail(`${view}: ${r.handlers} element(s) with handlers`);
   if (r.jsLinks) fail(`${view}: ${r.jsLinks} javascript: link(s)`);
   if (!r.arrived) fail(`${view}: the reply's text isn't on the page (did it arrive?)`);
-  if (!calls.includes("threads.send")) fail(`${view}: call log missing (DUNEBOT_SNAPSHOT_CALLS)`);
+  if (!calls.includes("threads.send")) fail(`${view}: call log missing (HOPE_SNAPSHOT_CALLS)`);
   if (others.length) fail(`${view}: the page made calls of its own: ${others.join(", ")}`);
   const refused: string[] = r.refused;
   if (!refused.includes(CONTROL)) fail(`${view}: control: the page's own outside picture wasn't refused, so this check proves nothing (refused: ${refused.join(", ") || "none"})`);

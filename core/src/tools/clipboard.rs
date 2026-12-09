@@ -3,7 +3,7 @@
 //!
 //! The app holds the clipboard (Electron's, in its main process: electron/clipboard.mjs), so the
 //! core asks it (`App::clipboard`), as it asks for the screen or Calendar. On a Mac that makes any
-//! "paste from other apps" prompt name Dunebot. `read` and `write` below are the whole of it, with
+//! "paste from other apps" prompt name Hope. `read` and `write` below are the whole of it, with
 //! no rule of their own: a caller applies its rule first (the tools here: asked.rs).
 //!
 //! Reading: only once the user's own words in this conversation name the clipboard ("what I
@@ -276,7 +276,7 @@ fn told(r: &Read, os: &str) -> Result<String, String> {
         Got::Files { count: None } => "The clipboard holds files copied in a file manager, not text. Hope doesn't read their names from the clipboard: ask the user which files they mean.".into(),
         Got::Empty => "The clipboard has no text Hope can see: it's empty.".into(),
         Got::Other => "The clipboard holds something that isn't text, a picture or files, so Hope can't read it.".into(),
-        Got::Unreadable if os == "macos" => return Err("The clipboard says it holds text, but none came back. macOS may be keeping Hope from pasting from other apps: the user can allow Dunebot in System Settings → Privacy & Security → Paste from Other Apps, then try again.".into()),
+        Got::Unreadable if os == "macos" => return Err("The clipboard says it holds text, but none came back. macOS may be keeping Hope from pasting from other apps: the user can allow Hope in System Settings → Privacy & Security → Paste from Other Apps, then try again.".into()),
         Got::Unreadable => return Err("The clipboard says it holds text, but none came back. Ask the user to copy it again, then try again.".into()),
     };
     if r.when_asked && !matches!(r.got, Got::Text { .. }) {

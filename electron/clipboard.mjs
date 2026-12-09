@@ -1,7 +1,7 @@
 // The clipboard, for the core's read_clipboard and write_clipboard (core/src/tools/clipboard.rs).
 // Electron's own clipboard (Electron 45: async, W3C-shaped) on macOS, Windows and Linux (X11 and
 // Wayland), handed in so scripts/check_clipboard.mjs can hand in a fake with made-up content. Read
-// here, in the app, so a Mac's "paste from other apps" prompt, if macOS shows one, names Dunebot.
+// here, in the app, so a Mac's "paste from other apps" prompt, if macOS shows one, names Hope.
 //
 // What leaves: the text (at most MAX_TEXT characters, and how many there are in all); or only the
 // kind and size of an image or of files; or that a password manager marked it hidden, checked

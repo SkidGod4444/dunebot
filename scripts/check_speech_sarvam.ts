@@ -4,7 +4,7 @@
 // Usage: bun scripts/check_speech_sarvam.ts
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const g = globalThis as any;
-g.window = { setTimeout, clearTimeout, setInterval, clearInterval, dunebot: { call: async () => ({}) } };
+g.window = { setTimeout, clearTimeout, setInterval, clearInterval, hope: { call: async () => ({}) } };
 const blobs = new Map<string, Blob>();
 let n = 0;
 URL.createObjectURL = (b: Blob) => (blobs.set(`blob:${++n}`, b), `blob:${n}`);

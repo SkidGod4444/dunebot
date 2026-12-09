@@ -11,8 +11,8 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 The Windows download's own programs, each built in this repository's GitHub Actions release
 workflow (`.github/workflows/release.yml`) from the tagged source:
 
-- `Dunebot.exe` (the app)
-- `resources/core/dunebot-core.exe` (Hope's core)
+- `Hope.exe` (the app)
+- `resources/core/hope-core.exe` (Hope's core)
 - `resources/codemax/codemax.exe` (the bundled agent runner, when the release includes it)
 
 Electron's own libraries ship as Electron publishes them, unsigned by this project. The macOS
@@ -50,12 +50,12 @@ step 4 exist, so tagging a release before then still works, unsigned.
 1. **Apply** at [signpath.org](https://signpath.org) for free open-source signing. Turn on
    multi-factor sign-in for GitHub and for SignPath first; their terms require both.
 2. **Ask SignPath, when applying,** about these three files:
-   - `Dunebot.exe` is Electron's program, renamed and given Hope's icon and details by the build.
+   - `Hope.exe` is Electron's program, renamed and given Hope's icon and details by the build.
    - The `.node` addon is a Windows DLL, but not in their list of signable file types. It's left out
      for now.
    - `codemax.exe` is built from the maintainer's other repository, SkidGod4444/codemax-cli.
 3. **Set up SignPath**, once accepted:
-   - Project slug `dunebot`.
+   - Project slug `hope`.
    - Add the predefined "GitHub.com" trusted build system and link it to the project.
    - Artifact configuration slug `windows`, holding [`.signpath/windows.xml`](../.signpath/windows.xml).
    - Signing policy slug `release-signing`.

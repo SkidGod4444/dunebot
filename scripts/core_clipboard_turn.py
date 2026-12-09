@@ -30,7 +30,7 @@ TO_COPY = "ls -la ~/projects‮ && echo Mango-kiwi-5520"
 
 class Core:
     def __init__(self):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0")
+        env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0")
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.cards = []; self.decision = "deny"
@@ -251,7 +251,7 @@ c.send(b, "what's on my clipboard? copy it too")
 c.requests = []
 c.send(b, "ask Helper cbread")
 c.send(b, "ask Helper " + write("copy this"))
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute(
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute(
     "select action, decision, detail from ledger where action like 'clipboard-%' and decision = 'blocked (not asked)'").fetchall()
 check("another bot's chat never uses it, even when the user named it in theirs", not c.requests
       and any(r[0] == "clipboard-read" and "Another bot handed this over" in r[2] for r in rows)
@@ -270,7 +270,7 @@ c.call("settings.set", action="clipboard-read", mode="always")
 c.call("settings.set", action="clipboard-write", mode="always")
 c.close()
 
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action like 'clipboard-%'").fetchall()
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute("select action, target, decision, detail from ledger where action like 'clipboard-%'").fetchall()
 flat = json.dumps(rows, ensure_ascii=False)
 check("the activity log has the reads, copies and refusals", any(r[0] == "clipboard-read" and r[2] == "allowed (always)" for r in rows)
       and any(r[0] == "clipboard-write" and r[2] == "allowed (always)" and r[3] == f"{len(TO_COPY)} characters" for r in rows)

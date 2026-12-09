@@ -13,10 +13,10 @@ const LIST = "org.gnome.settings-daemon.plugins.media-keys";
 const ONE = "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding";
 const BASE = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/";
 const KEYS = [
-  { id: "bar", path: `${BASE}dunebot-bar/`, name: "Hope: ask", arg: "--bar", choices: ["<Control><Alt>space", "<Super><Alt>space", "<Control><Shift>space"] },
-  { id: "stop", path: `${BASE}dunebot-stop/`, name: "Hope: stop every agent", arg: "--stop", choices: ["<Control><Alt>period", "<Super><Alt>period", "<Control><Shift>period"] },
+  { id: "bar", path: `${BASE}hope-bar/`, name: "Hope: ask", arg: "--bar", choices: ["<Control><Alt>space", "<Super><Alt>space", "<Control><Shift>space"] },
+  { id: "stop", path: `${BASE}hope-stop/`, name: "Hope: stop every agent", arg: "--stop", choices: ["<Control><Alt>period", "<Super><Alt>period", "<Control><Shift>period"] },
   // Wayland lets apps see no held keys, so dictation is pressed once to start and once to type.
-  { id: "dictate", path: `${BASE}dunebot-dictate/`, name: "Hope: dictate", arg: "--dictate", choices: ["<Super><Alt>d", "<Control><Super>d", "<Control><Alt>d"] },
+  { id: "dictate", path: `${BASE}hope-dictate/`, name: "Hope: dictate", arg: "--dictate", choices: ["<Super><Alt>d", "<Control><Super>d", "<Control><Alt>d"] },
 ];
 /** What setup's first "Add" adds; dictation's has its own. */
 const FIRST = ["bar", "stop"];

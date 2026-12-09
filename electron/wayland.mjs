@@ -1,4 +1,4 @@
-// Hope's eyes and hand on a Wayland desktop (GNOME): the dunebot-wayland helper (wayland/), which
+// Hope's eyes and hand on a Wayland desktop (GNOME): the hope-wayland helper (wayland/), which
 // asks GNOME for the screen plus the keyboard and pointer in one box, remembered with a token. The
 // helper runs only while an agent uses the screen or the mouse and keyboard; the session closes again
 // when that has been idle a while (GNOME shows an orange dot while it's open).
@@ -57,7 +57,7 @@ export function createWayland({ binary, log, token, onStopped, idleMs = 45_000, 
     if (child) return child;
     if (!binary || !fs.existsSync(binary)) throw new Error("This build of Hope has no Wayland helper, so it can't see the screen or use the mouse and keyboard here.");
     const env = { ...process.env };
-    delete env.DUNEBOT_WL_DEBUG; // its debug lines are for the helper's own test
+    delete env.HOPE_WL_DEBUG; // its debug lines are for the helper's own test
     child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"], env });
     const me = child;
     // It couldn't start at all (a broken build): every request waiting fails with the reason.
@@ -224,7 +224,7 @@ export function createWayland({ binary, log, token, onStopped, idleMs = 45_000, 
     const on = (p, st) => p && p.x >= st.x && p.y >= st.y && p.x < st.x + st.w && p.y < st.y + st.h;
     const st = streams.find((x) => on(lastPoint, x)) ?? streams.find((x) => x.x === 0 && x.y === 0) ?? streams[0];
     if (!st) throw new Error("GNOME shared no screen with Hope.");
-    if (!frameDir) frameDir = fs.mkdtempSync(path.join(process.env.XDG_RUNTIME_DIR || os.tmpdir(), "dunebot-screen-"));
+    if (!frameDir) frameDir = fs.mkdtempSync(path.join(process.env.XDG_RUNTIME_DIR || os.tmpdir(), "hope-screen-"));
     const file = path.join(frameDir, "frame.bgra");
     try {
       const r = await request("frame", { node: st.node, path: file }, 10_000);

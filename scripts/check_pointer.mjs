@@ -4,7 +4,7 @@
 // when it goes.   node scripts/check_pointer.mjs
 //
 // The hidden-window run (the real page, the core and the test agent, a stand-in click under the
-// highlight) is in the snapshot suite: DUNEBOT_SNAPSHOT_ONLY=pointer node scripts/snapshots.mjs <folder>,
+// highlight) is in the snapshot suite: HOPE_SNAPSHOT_ONLY=pointer node scripts/snapshots.mjs <folder>,
 // which reads its log with `pointerRun` below.
 import path from "node:path";
 import { fileURLToPath } from "node:url";

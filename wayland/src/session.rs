@@ -238,7 +238,7 @@ async fn begin(token: Option<&str>) -> Result<Begun, String> {
     match begin_once(token).await {
         Err(e) if e != "cancelled" => {
             if crate::hand::debug() {
-                eprintln!("dunebot-wayland: setting up the session failed ({e}); once more");
+                eprintln!("hope-wayland: setting up the session failed ({e}); once more");
             }
             tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
             begin_once(token).await

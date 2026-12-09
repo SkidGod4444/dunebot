@@ -35,18 +35,17 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let data_dir = std::env::var_os("DUNEBOT_DATA_DIR")
+    let data_dir = std::env::var_os("HOPE_DATA_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            let base = dirs::data_dir().unwrap_or_else(std::env::temp_dir);
-            move_renamed(&base.join("Deskmate"), &base.join("Dunebot"));
-            base.join("Dunebot")
+            // Hope starts fresh: the folders from before the renames ("Deskmate", "Dunebot") stay
+            // where they are, untouched, and agents are kept out of them (policy.rs).
+            dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("Hope")
         });
     std::fs::create_dir_all(&data_dir)?;
-    rename_old_db(&data_dir);
 
     let out = protocol::Out::start();
-    let store = store::Store::open(&data_dir.join("dunebot.db"))?;
+    let store = store::Store::open(&data_dir.join("hope.db"))?;
     let app = Arc::new(app::App::new(out, store, data_dir));
     #[cfg(feature = "voice")]
     if let [_, flag, file] = std::env::args().collect::<Vec<_>>().as_slice() {
@@ -71,7 +70,7 @@ async fn main() -> anyhow::Result<()> {
     }
     // The chord (macOS; ⌥⌘ unless Settings picks other keys): only when the desktop app asks for it,
     // never in tests.
-    if std::env::var("DUNEBOT_CHORD").as_deref() == Ok("1") {
+    if std::env::var("HOPE_CHORD").as_deref() == Ok("1") {
         let chosen = app.db(|d| d.get_setting("pref.keys.chord")).ok().flatten();
         keys::choose(chosen.as_deref());
         let rt = tokio::runtime::Handle::current();
@@ -114,42 +113,3 @@ fn on_chord(app: &std::sync::Arc<app::App>, fire: keys::Fire) {
     };
     app.out.event("chord", serde_json::json!({ "kind": kind }));
 }
-
-/// The app was called "Deskmate" until 2026-11-16: its folder (chats, history, settings, the speech model)
-/// moves to Hope's once. What the new folder already has (the shell may have started it) stays;
-/// the rest moves, and the old folder goes once it's empty.
-fn move_renamed(old: &std::path::Path, new: &std::path::Path) {
-    if !old.is_dir() {
-        return;
-    }
-    if !new.exists() {
-        if std::fs::rename(old, new).is_ok() {
-            return;
-        }
-        let _ = std::fs::create_dir_all(new);
-    }
-    if let Ok(entries) = std::fs::read_dir(old) {
-        for e in entries.flatten() {
-            let to = new.join(e.file_name());
-            if !to.exists() {
-                let _ = std::fs::rename(e.path(), to);
-            }
-        }
-    }
-    let _ = std::fs::remove_dir(old); // only when empty
-}
-
-/// The database's old name (and SQLite's side files with it), once.
-fn rename_old_db(dir: &std::path::Path) {
-    let old = dir.join("deskmate.db");
-    if !old.exists() || dir.join("dunebot.db").exists() {
-        return;
-    }
-    for ext in ["", "-wal", "-shm"] {
-        let from = dir.join(format!("deskmate.db{ext}"));
-        if from.exists() {
-            let _ = std::fs::rename(from, dir.join(format!("dunebot.db{ext}")));
-        }
-    }
-}
-

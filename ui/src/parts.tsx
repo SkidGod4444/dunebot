@@ -212,7 +212,7 @@ export function AssistantBubble({ m }: { m: Message }) {
 
 /** One line per streamed reply in the app's log (numbers only, never the text). */
 export function noteStream(s: StreamStats) {
-  window.dunebot.note?.(`reply shown: ${s.chars} characters, ${s.updates} updates, ${s.frames} frames, longest pause ${s.longestGapMs} ms`);
+  window.hope.note?.(`reply shown: ${s.chars} characters, ${s.updates} updates, ${s.frames} frames, longest pause ${s.longestGapMs} ms`);
 }
 
 export { Typing };

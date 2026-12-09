@@ -1,7 +1,7 @@
 // A Markdown reply (the test agent's `markdown`, ui/src/reply.tsx), fully shown.
 (async () => {
   const dm = window.__dm;
-  const t = await window.dunebot.call("threads.create", { agent: "echo", cwd: "~" });
+  const t = await window.hope.call("threads.create", { agent: "echo", cwd: "~" });
   await dm.openThread(t.id);
   dm.set({ activeId: t.id });
   await dm.send(t.id, "markdown");

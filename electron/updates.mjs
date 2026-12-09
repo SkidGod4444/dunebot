@@ -29,7 +29,7 @@ export async function newerRelease(fetchFn, current) {
   // otherwise send the session's cookies and the system's language).
   const r = await fetchFn(LATEST, {
     credentials: "omit",
-    headers: { accept: "application/vnd.github+json", "accept-language": "en", "user-agent": "Dunebot-update-check" },
+    headers: { accept: "application/vnd.github+json", "accept-language": "en", "user-agent": "Hope-update-check" },
   });
   if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
   const release = await r.json();

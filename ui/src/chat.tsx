@@ -429,7 +429,7 @@ export function NewChat() {
             </button>
             <button
               onClick={async () => {
-                const f = await window.dunebot.pickFolder();
+                const f = await window.hope.pickFolder();
                 if (f) setFolder(f);
               }}
               aria-pressed={!!folder}

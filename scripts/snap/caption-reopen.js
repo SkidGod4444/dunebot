@@ -6,7 +6,7 @@
 // The answer must then be read aloud (the stand-in stream from caption-voice-ask.js, volume 0).
 (async () => {
   const dm = window.__dm;
-  const call = window.dunebot.call;
+  const call = window.hope.call;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const rate = 22050;
   const chunk = () => {
@@ -34,13 +34,13 @@
 
   // 1. Main shows two cards; the first one's close arrives after the second was shown.
   const numbers = [];
-  window.dunebot.caption.onShow((s) => numbers.push(s.n));
+  window.hope.caption.onShow((s) => numbers.push(s.n));
   const a = await call("threads.create", { agent: "echo", cwd: "~" });
-  window.dunebot.caption.testShow(a.id);
+  window.hope.caption.testShow(a.id);
   await sleep(200);
-  window.dunebot.caption.testShow(a.id);
+  window.hope.caption.testShow(a.id);
   await sleep(200);
-  window.dunebot.caption.hide(numbers[0]);
+  window.hope.caption.hide(numbers[0]);
   await sleep(200);
 
   // 2. A card with nothing to say fades at once; its close timer (320 ms) is caught as it is set.

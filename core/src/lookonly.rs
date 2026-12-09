@@ -37,8 +37,10 @@ pub fn check(cmd: &str, cwd: &Path, data_dir: &Path) -> Check {
     let lower = cmd.to_lowercase();
     let data = std::fs::canonicalize(data_dir).unwrap_or_else(|_| data_dir.to_path_buf());
     let named = [data_dir, data.as_path()].iter().any(|d| lower.contains(&d.display().to_string().to_lowercase()));
-    if named || lower.contains("dunebot.db") || lower.contains("application support/dunebot") {
-        return ask("dunebot-folder", "it names Hope's own folder");
+    // Its folders by name too, the ones from before the rename (Dunebot) included.
+    let own = ["hope.db", "dunebot.db", "application support/hope", "application support/dunebot", ".local/share/hope", ".local/share/dunebot", ".config/hope", ".config/dunebot"];
+    if named || own.iter().any(|o| lower.contains(o)) {
+        return ask("hope-folder", "it names Hope's own folder");
     }
     let segs = Parser::new(cmd).parse()?;
     // The folders a command might run in (None: unknown). A `cd` narrows them only for what follows
@@ -2026,7 +2028,7 @@ mod tests {
 
     fn run(cmd: &str) -> Check {
         let cwd = policy::home().unwrap();
-        let data = cwd.join("Library/Application Support/Dunebot");
+        let data = cwd.join("Library/Application Support/Hope");
         check(cmd, &cwd, &data)
     }
 
@@ -2070,7 +2072,7 @@ mod tests {
             "wget -qO- https://example.com",
             "git status",
             "git log --oneline -5",
-            "git -C ~/Desktop/Codes/dunebot diff --stat",
+            "git -C ~/Desktop/Codes/hope diff --stat",
             "git branch -a",
             "ps aux | grep node",
             "ping -c 2 example.com",
@@ -2197,7 +2199,10 @@ mod tests {
             ("cat <<EOF\nhi\nEOF", "unparsed"),
             ("echo $((1+2))", "unparsed"),
             ("echo 'unclosed", "unparsed"),
-            ("sqlite3 \"$HOME/Library/Application Support/Dunebot/dunebot.db\" .tables", "dunebot-folder"),
+            ("sqlite3 \"$HOME/Library/Application Support/Hope/hope.db\" .tables", "hope-folder"),
+            ("ls \"$HOME/Library/Application Support/Dunebot\"", "hope-folder"),
+            ("ls ~/.config/Hope", "hope-folder"),
+            ("cat ~/.local/share/Dunebot/history/a.mdx", "hope-folder"),
             ("printenv", "env"),
             ("pbpaste", "other-apps"),
             ("open -a Safari", "other-apps"),

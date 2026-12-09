@@ -57,7 +57,7 @@ export function Connectors() {
     );
   useEffect(() => {
     load();
-    return window.dunebot.onEvent((m) => {
+    return window.hope.onEvent((m) => {
       if (m?.event === "connectors.changed") load();
     });
   }, []);

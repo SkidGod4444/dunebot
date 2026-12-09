@@ -213,7 +213,7 @@ pub(super) fn one_line(s: &str, max: usize) -> String {
 }
 
 /// The script osascript runs (JavaScript for Automation). Its input is JSON in argv[0]; it answers
-/// JSON, and refuses with "DUNEBOT: …" (mod.rs `why`). Searching happens inside Notes (`whose`); only
+/// JSON, and refuses with "HOPE: …" (mod.rs `why`). Searching happens inside Notes (`whose`); only
 /// the hits' text is fetched, one note at a time.
 const SCRIPT: &str = r#"
 function run(argv) {
@@ -253,7 +253,7 @@ function run(argv) {
   if (input.op === "read") {
     const n = Notes.notes.byId(input.id);
     const title = n.name();
-    if (n.passwordProtected()) throw new Error("DUNEBOT: That note is locked, so Hope can't read it. The user can open it in Notes.");
+    if (n.passwordProtected()) throw new Error("HOPE: That note is locked, so Hope can't read it. The user can open it in Notes.");
     return JSON.stringify({
       title: title, folder: folderOf(n), created: when(n.creationDate()), modified: when(n.modificationDate()),
       attachments: n.attachments.length, text: (n.plaintext() || "").slice(0, 20000)
@@ -266,7 +266,7 @@ function run(argv) {
       const look = (fs) => { for (const f of fs) { if (f.name().toLowerCase() === want) return f; const sub = look(f.folders()); if (sub) return sub; } return null; };
       try { folder = look(Notes.defaultAccount().folders()); } catch (e) {}
       if (!folder) for (const a of Notes.accounts()) { folder = look(a.folders()); if (folder) break; }
-      if (!folder) throw new Error("DUNEBOT: Notes has no folder named \"" + input.folder + "\". Leave the folder out to use the default one.");
+      if (!folder) throw new Error("HOPE: Notes has no folder named \"" + input.folder + "\". Leave the folder out to use the default one.");
     } else {
       folder = Notes.defaultAccount().defaultFolder();
     }
@@ -276,7 +276,7 @@ function run(argv) {
     try { id = note.id(); } catch (e) {}
     return JSON.stringify({ id: id, folder: folder.name() });
   }
-  throw new Error("DUNEBOT: unknown request");
+  throw new Error("HOPE: unknown request");
 }
 "#;
 

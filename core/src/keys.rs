@@ -466,7 +466,7 @@ pub(crate) mod mac {
 #[cfg(target_os = "macos")]
 pub fn watch(on_fire: impl Fn(Fire) + Send + 'static) -> bool {
     std::thread::Builder::new()
-        .name("dunebot-chord".into())
+        .name("hope-chord".into())
         .spawn(move || {
             let start = std::time::Instant::now();
             let mut state = State::default();

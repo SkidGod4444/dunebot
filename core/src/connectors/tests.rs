@@ -353,7 +353,7 @@ fn requests(m: &Shared) -> usize {
 // ---------- the app and the browser ----------
 
 fn new_app(m: &Shared) -> (Arc<App>, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("dunebot-conn-{}", crate::app::new_id()));
+    let dir = std::env::temp_dir().join(format!("hope-conn-{}", crate::app::new_id()));
     std::fs::create_dir_all(&dir).unwrap();
     let store = crate::store::Store::open(&dir.join("t.db")).unwrap();
     let app = Arc::new(App::new(crate::protocol::Out::start(), store, dir.clone()));
@@ -770,10 +770,10 @@ async fn x_takes_a_pasted_key_searches_when_asked_posts_after_ok_and_a_revoked_k
     assert_eq!(until_settled(&app, Source::X).await["state"], "connected");
     // Not asked: refused, X never called.
     let quiet = chat(&app, "make the window 3 x 4 inches", Origin::User);
-    assert!(call(&app, &quiet, "x_search", &json!({ "query": "dune bot" })).await.is_err());
+    assert!(call(&app, &quiet, "x_search", &json!({ "query": "hope app" })).await.is_err());
     assert_eq!(requests(&m), 0);
     let t = chat(&app, "what are people saying on X about us?", Origin::User);
-    let text = call(&app, &t, "x_search", &json!({ "query": "dune bot" })).await.unwrap();
+    let text = call(&app, &t, "x_search", &json!({ "query": "hope app" })).await.unwrap();
     assert!(text.contains("@fan (A Fan)") && text.contains("[From the user's X."), "{text}");
     // Posting waits for the OK card.
     let (app2, t2) = (app.clone(), t.clone());
@@ -792,7 +792,7 @@ async fn x_takes_a_pasted_key_searches_when_asked_posts_after_ok_and_a_revoked_k
     assert_eq!(m.lock().unwrap().x_posts.len(), 1, "declined: not posted");
     // The key is revoked at X: Reconnect.
     m.lock().unwrap().x_key = "revoked".into();
-    let e = call(&app, &t, "x_search", &json!({ "query": "dune bot" })).await.unwrap_err();
+    let e = call(&app, &t, "x_search", &json!({ "query": "hope app" })).await.unwrap_err();
     assert!(e.contains("Reconnect"), "{e}");
     assert_eq!(until_settled(&app, Source::X).await["state"], "reconnect");
     assert_no_secret(&app, &dir, &[key], &[text, e]);
@@ -1100,7 +1100,7 @@ async fn microsoft_365_is_read_only_when_the_users_own_words_asked() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_work_account_whose_admins_must_approve_dune_bot_is_told_so_plainly() {
+async fn a_work_account_whose_admins_must_approve_hope_is_told_so_plainly() {
     let m = start_mock().await;
     let (app, dir) = new_app(&m);
     // Microsoft turns the sign-in down at the token address: consent the organization doesn't allow.

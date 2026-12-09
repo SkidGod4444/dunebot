@@ -4,7 +4,7 @@ has gone. The test agent runs a made-up command that starts a long sleep in the 
 macOS and Linux. Usage: python3 -I core_quit_turn.py <core> <data-dir>"""
 import json, os, queue, subprocess, sys, tempfile, threading, time
 core, data = sys.argv[1], sys.argv[2]
-work = tempfile.mkdtemp(prefix="dunebot-quit-")
+work = tempfile.mkdtemp(prefix="hope-quit-")
 pidfile = os.path.join(work, "sleep.pid")
 results = []
 
@@ -20,7 +20,7 @@ def alive(pid):
     st = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
     return bool(st) and not st.startswith("Z")
 
-env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0")
+env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0")
 p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"), env=env, text=True, bufsize=1)
 q = queue.Queue()
 threading.Thread(target=lambda: [q.put(json.loads(l)) for l in p.stdout], daemon=True).start()

@@ -1863,7 +1863,7 @@ mod location {
 
     define_class!(
         #[unsafe(super(NSObject))]
-        #[name = "DunebotLocationDelegate"]
+        #[name = "HopeLocationDelegate"]
         struct Delegate;
 
         impl Delegate {
@@ -2120,13 +2120,13 @@ mod location_windows;
 #[cfg(target_os = "linux")]
 mod location_linux;
 
-/// One more entry in the import table, built only with `--cfg dunebot_pad` (scripts/native.mjs does
+/// One more entry in the import table, built only with `--cfg hope_pad` (scripts/native.mjs does
 /// that when needed): Xcode 27's linker (ld 27106.1) leaves the symbol-name table 4 bytes off the
 /// 8-byte boundary when the table has an odd number of entries, and macOS 27 refuses to load the
 /// library ("mis-aligned LINKEDIT string pool").
-#[cfg(all(target_os = "macos", dunebot_pad))]
+#[cfg(all(target_os = "macos", hope_pad))]
 #[unsafe(no_mangle)]
-pub extern "C" fn dunebot_native_pad() -> usize {
+pub extern "C" fn hope_native_pad() -> usize {
     unsafe extern "C" {
         fn getppid() -> i32;
     }

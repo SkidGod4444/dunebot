@@ -2,7 +2,7 @@
 // it waits ("Next" on the card), then goes by itself once that answer has ended. Speech is off.
 (async () => {
   const dm = window.__dm;
-  const call = window.dunebot.call;
+  const call = window.hope.call;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await call("settings.set", { action: "run-command", mode: "always" });
   await call("prefs.set", { key: "agent", value: "echo" });
@@ -14,7 +14,7 @@
   let end = Date.now() + 5000;
   while (Date.now() < end && !dm.get().busy[id]) await sleep(50);
   if (!dm.get().busy[id]) return { ok: false, why: "the first answer never started" };
-  window.dunebot.testTranscript("and how big is it?");
+  window.hope.testTranscript("and how big is it?");
   await sleep(400);
   const early = (await users()).length;
   end = Date.now() + 20000;

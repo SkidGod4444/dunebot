@@ -103,7 +103,7 @@ export function createHost({ send, key, baseURL }) {
       transport: { type: "http", url: server.url, headers: server.headers, fetch: loopbackFetch },
       // The core's endpoint is a plain MCP server: it starts with `initialize`.
       protocolVersionDiscovery: false,
-      clientName: "dunebot-api-agent",
+      clientName: "hope-api-agent",
     });
     tools = await mcp.tools();
     // A chat reopened after its agent was closed: the conversation so far, as plain text.

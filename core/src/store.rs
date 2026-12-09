@@ -658,7 +658,7 @@ mod tests {
     #[test]
     fn a_database_from_before_agents_opens_with_every_chat() {
         // 0.2.0's chats table: no state columns.
-        let dir = std::env::temp_dir().join(format!("dunebot-store-{}", now_ms()));
+        let dir = std::env::temp_dir().join(format!("hope-store-{}", now_ms()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("old.db");
         {

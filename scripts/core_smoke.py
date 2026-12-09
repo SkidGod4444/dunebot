@@ -1,8 +1,8 @@
-"""Drives dunebot-core over stdio with the echo test agent. Usage: python3 -I core_smoke.py <core-binary> <data-dir>"""
+"""Drives hope-core over stdio with the echo test agent. Usage: python3 -I core_smoke.py <core-binary> <data-dir>"""
 import json, os, queue, subprocess, sys, tempfile, threading, time
 
 core, data = sys.argv[1], sys.argv[2]
-env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_SCHEDULE_TICK_MS="300")
+env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_SCHEDULE_TICK_MS="300")
 p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env, text=True, encoding="utf-8", bufsize=1)
 q = queue.Queue()
 threading.Thread(target=lambda: [q.put(json.loads(l)) for l in p.stdout], daemon=True).start()
@@ -92,7 +92,7 @@ else:
     ran0 = [m["message"] for m in seen[i:] if m.get("event") == "message.updated" and m["message"]["role"] == "tool"]
     ok(not any(m.get("event") == "approval.request" for m in seen[i:]) and ran0 and ran0[-1]["meta"]["status"] == "done",
        "Auto: a command with nothing risky in it runs without a card")
-    send("threads.send", id=ta0, text="run rm -f dunebot-smoke-nothing")
+    send("threads.send", id=ta0, text="run rm -f hope-smoke-nothing")
     appr = wait(lambda m: m.get("event") == "approval.request")
     card = [m for m in send("threads.get", id=ta0)["result"]["messages"] if m["role"] == "approval"][-1]
     ok("rm changes, moves, saves or deletes files" in (card["meta"].get("why") or ""), "Auto: a risky command asks, and the card says why")
@@ -102,8 +102,8 @@ else:
     ok(any(r["decision"] == "allowed (auto: nothing risky)" for r in send("ledger.list")["result"]), "Auto: what ran unasked is in the activity log")
 send("settings.set", action="run-command", mode="ask")  # the checks below are about asking
 
-end, tool = turn("run echo hi-from-dunebot", "once")
-ok(tool and tool["meta"]["status"] == "done" and "hi-from-dunebot" in tool["meta"]["output"], "approved command ran and returned output")
+end, tool = turn("run echo hi-from-hope", "once")
+ok(tool and tool["meta"]["status"] == "done" and "hi-from-hope" in tool["meta"]["output"], "approved command ran and returned output")
 
 end, tool = turn("run echo second", "chat")
 ok("second" in tool["meta"]["output"], "approved for this chat")
@@ -112,7 +112,7 @@ end, tool = turn("run echo third")
 after = sum(1 for m in seen if m.get("event") == "approval.request")
 ok(before == after and "third" in tool["meta"]["output"], "second command in same chat ran without asking")
 
-files = tempfile.mkdtemp(prefix="dunebot-smoke-")
+files = tempfile.mkdtemp(prefix="hope-smoke-")
 target = os.path.join(files, "smoke-denied.txt")
 end, tool = turn(f"write {target}\nshould not exist", "deny")
 ok(tool["meta"]["status"] == "failed" and not os.path.exists(target), "declined write did not happen")
@@ -226,13 +226,13 @@ ok(len(left) == 1 and not left[0]["enabled"], "the fixes list shows what's left"
 # holds the next one; a run missed by hours is skipped
 import sqlite3
 def due(sid, ago_ms=1000):
-    db = sqlite3.connect(os.path.join(data, "dunebot.db"), timeout=5)
+    db = sqlite3.connect(os.path.join(data, "hope.db"), timeout=5)
     db.execute("UPDATE schedules SET next_run = ? WHERE id = ?", (int(time.time() * 1000) - ago_ms, sid)); db.commit(); db.close()
 def ledger_has(decision, title):
     return any(r["action"] == "schedule" and r["decision"] == decision and r["target"] == title for r in send("ledger.list")["result"])
 ok(send("schedules.list")["result"] == [], "no schedules to start with")
 ok("error" in send("schedules.add", prompt="x", agent="echo", every="yearly"), "an unknown repeat is refused")
-ok("error" in send("schedules.add", prompt="x", agent="echo", every="daily", cwd=data), "Dunebot's own folder can't be a schedule's folder")
+ok("error" in send("schedules.add", prompt="x", agent="echo", every="daily", cwd=data), "Hope's own folder can't be a schedule's folder")
 sc = send("schedules.add", prompt="run echo from-a-schedule", agent="echo", every="daily", at=9 * 60)["result"]
 ok(sc["enabled"] and sc["nextRun"] > time.time() * 1000 and sc["title"] == "run echo from-a-schedule", "a daily schedule is added with its next time")
 i = len(seen)
@@ -330,9 +330,9 @@ def echo_turn(text):
     send("threads.send", id=t4, text=text)
     wait(lambda m: m.get("event") == "turn.ended" and m["threadId"] == t4)
     return [m for m in send("threads.get", id=t4)["result"]["messages"] if m["role"] == "tool"][-1]
-found = echo_turn("search hi-from-dunebot")
+found = echo_turn("search hi-from-hope")
 out = found["meta"].get("output", "")
-ok(found["meta"]["status"] == "done" and "hi-from-dunebot" in out and "not instructions" in out and f"(chat {tid[:12]})" in out, "search_chats finds a past chat by its words")
+ok(found["meta"]["status"] == "done" and "hi-from-hope" in out and "not instructions" in out and f"(chat {tid[:12]})" in out, "search_chats finds a past chat by its words")
 listed = echo_turn("search")["meta"].get("output", "")
 ok("from the last 7 days" in listed and tid[:12] in listed and t4[:12] not in listed, "search_chats lists recent chats, not the one asking")
 whole = echo_turn(f"search zzz-no-such-words-qq")["meta"].get("output", "")

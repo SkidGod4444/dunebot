@@ -113,8 +113,8 @@ def openai_stream(w, step, n, release):
 # ---------------------------------------------------------------- this script as the app
 class App:
     def __init__(self, fake, idle=None):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0")
-        if idle: env["DUNEBOT_IDLE_CLOSE_SECS"] = str(idle)
+        env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0")
+        if idle: env["HOPE_IDLE_CLOSE_SECS"] = str(idle)
         self.fake = fake
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
@@ -194,7 +194,7 @@ if not NODE: sys.exit("needs node")
 if not os.path.exists(host): sys.exit(f"missing {host}: run `bun run agent-host`")
 fake = Fake()
 app = App(fake)
-cwd = tempfile.mkdtemp(prefix="dunebot-api-agent-")  # the chats' folder: not in the data folder, which is Hope's own
+cwd = tempfile.mkdtemp(prefix="hope-api-agent-")  # the chats' folder: not in the data folder, which is Hope's own
 
 # The picker: both engines, ready once a key is saved.
 rows = {a["id"]: a for a in app.call("agents.list")["agents"]}

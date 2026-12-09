@@ -228,7 +228,7 @@ html.bar[data-standin] .dm-card { backdrop-filter: blur(28px) saturate(170%); }
 
 /* Tables in replies: a quiet header (Streamdown fills it with `muted`, the app's grey text colour). */
 .md [data-streamdown="table-header"] { background: rgba(120, 120, 128, 0.16); }
-/* A picture or link in a reply that Dunebot won't load or open (reply.tsx). */
+/* A picture or link in a reply that Hope won't load or open (reply.tsx). */
 .md .dm-blocked { display: inline-block; padding: 0 6px; border-radius: 7px; background: rgba(120, 120, 128, 0.16); color: var(--dm-ink, inherit); font-size: 0.86em; }
 /* Streamdown sizes a code block it hasn't drawn yet as 200 px tall (content-visibility), which made
    a streaming reply, and the bar with it, jump for a frame. Replies are short: draw them as they are. */

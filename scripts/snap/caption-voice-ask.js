@@ -4,7 +4,7 @@
 // stand-in stream from caption-stream.js, volume 0): the log's "speech:" line says it was streamed.
 (async () => {
   const dm = window.__dm;
-  const call = window.dunebot.call;
+  const call = window.hope.call;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const rate = 22050;
   const chunk = () => {

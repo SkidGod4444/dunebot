@@ -144,7 +144,7 @@ async fn run_due(app: &Arc<App>) {
 }
 
 pub fn spawn(app: Arc<App>) {
-    let tick = std::env::var("DUNEBOT_SCHEDULE_TICK_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(20_000);
+    let tick = std::env::var("HOPE_SCHEDULE_TICK_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(20_000);
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_millis(tick)).await;

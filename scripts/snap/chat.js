@@ -12,7 +12,7 @@
   await dm.send(id, "write notes.md\nhello from the snapshot");
   await waitFor(() => (dm.get().waiting[id] ?? 0) > 0);
   const card = dm.get().messages[id].find((m) => m.role === "approval" && m.meta.status === "pending");
-  if (card) await window.dunebot.call("approvals.respond", { id: card.meta.approvalId, decision: "once" });
+  if (card) await window.hope.call("approvals.respond", { id: card.meta.approvalId, decision: "once" });
   await waitFor(() => !dm.get().busy[id]);
   await sleep(500);
 })();

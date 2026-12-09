@@ -9,13 +9,13 @@
 // Groups:
 //   standin   made-up data and stand-ins (osascript, shortcuts, the app, the clipboard, the addon)
 //   windows   hidden test windows: replies in real windows, early messages, every page drawn + audit
-//   packaged  the app packaged here WITHOUT codemax (DUNEBOT_PACKAGE_CODEMAX=0), its self-check, its pages
+//   packaged  the app packaged here WITHOUT codemax (HOPE_PACKAGE_CODEMAX=0), its self-check, its pages
 //   live      this Mac's keychain: a made-up key locked and unlocked as the app does (macOS may
 //             ask). Only when you choose it. The real mouse, keyboard, clipboard and notification
 //             checks (check_input_live, check_dictation_keys_live, check_clipboard_live,
 //             check_reminders_live) run on CI's machines only and exit at once on a Mac, by design:
 //             nobody's own screen or clipboard is used, so they aren't listed here.
-//   agent     real agent turns through your coding agent (DUNEBOT_CODEMAX, your account; made-up
+//   agent     real agent turns through your coding agent (HOPE_CODEMAX, your account; made-up
 //             folders and screens). Only when you choose it.
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -34,12 +34,12 @@ const arg = (name) => {
 };
 const groups = new Set((arg("--groups") ?? "standin,windows,packaged").split(","));
 const only = arg("--only") ? new Set(arg("--only").split(",")) : null;
-const logs = fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-test-mac-"));
+const logs = fs.mkdtempSync(path.join(os.tmpdir(), "hope-test-mac-"));
 const tmp = (name) => fs.mkdtempSync(path.join(logs, `${name}-`));
-const core = path.join(root, "core", "target", "debug", "dunebot-core");
+const core = path.join(root, "core", "target", "debug", "hope-core");
 const py = (script, ...rest) => ["python3", "-I", `scripts/${script}`, core, tmp(script.replace(/\.py$/, "")), ...rest];
 const arch = process.arch;
-const packagedApp = path.join(root, "out", `Dunebot-darwin-${arch}`, "Dunebot.app", "Contents", "MacOS", "Dunebot");
+const packagedApp = path.join(root, "out", `Hope-darwin-${arch}`, "Hope.app", "Contents", "MacOS", "Hope");
 
 /** [name, group, command, timeout s, extra env] */
 const SUITES = [
@@ -91,12 +91,12 @@ const SUITES = [
   ["crew-window", "standin", ["node", "scripts/check_crew_window.mjs"], 60],
   ["early-messages", "windows", ["node", "scripts/check_early_messages.mjs"], 180],
   ["reply-windows", "windows", ["bun", "scripts/check_reply_live.ts"], 300],
-  ["snapshots", "windows", ["node", "scripts/snapshots.mjs", path.join(logs, "snapshots")], 1500, { DUNEBOT_SNAPSHOT_AUDIT: "1" }],
+  ["snapshots", "windows", ["node", "scripts/snapshots.mjs", path.join(logs, "snapshots")], 1500, { HOPE_SNAPSHOT_AUDIT: "1" }],
   ["audit", "windows", ["node", "scripts/audit.mjs", path.join(logs, "snapshots"), "--max", "cursor=0,name=0,keyboard=0,focus=0,contrast=0,clipped=0,offWindow=0"], 120],
-  // Signed as a release is (the Developer ID in git config dunebot.signIdentity, if this Mac has one), not notarized.
-  ["package", "packaged", ["bun", "run", "package"], 1800, { DUNEBOT_PACKAGE_CODEMAX: "0" }],
-  ["selfcheck", "packaged", [packagedApp], 180, { DUNEBOT_SELFCHECK: "1" }],
-  ["snapshots-packaged", "packaged", ["node", "scripts/snapshots.mjs", path.join(logs, "packaged")], 1500, { DUNEBOT_SNAPSHOT_APP: packagedApp }],
+  // Signed as a release is (the Developer ID in git config hope.signIdentity, if this Mac has one), not notarized.
+  ["package", "packaged", ["bun", "run", "package"], 1800, { HOPE_PACKAGE_CODEMAX: "0" }],
+  ["selfcheck", "packaged", [packagedApp], 180, { HOPE_SELFCHECK: "1" }],
+  ["snapshots-packaged", "packaged", ["node", "scripts/snapshots.mjs", path.join(logs, "packaged")], 1500, { HOPE_SNAPSHOT_APP: packagedApp }],
   ["same-pages", "packaged", ["python3", "scripts/compare_snapshots.py", path.join(logs, "snapshots"), "darwin", path.join(logs, "packaged"), "darwin", "6"], 120],
   ["keychain", "live", ["node", "scripts/check_keychain.mjs"], 120],
   ["agent-real", "agent", py("core_real_turn.py", "claude"), 900],

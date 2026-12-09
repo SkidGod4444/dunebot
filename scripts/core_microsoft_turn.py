@@ -1,6 +1,6 @@
 """Microsoft 365 through the core (core/src/connectors/microsoft.rs), with this script playing Microsoft:
 its sign-in (PKCE, rotating refresh tokens) and Graph, on 127.0.0.1, with made-up mail, events and
-files, never anyone's real account. The core is pointed at it with DUNEBOT_MICROSOFT_STANDIN. Through
+files, never anyone's real account. The core is pointed at it with HOPE_MICROSOFT_STANDIN. Through
 the test agent:
  - with no Microsoft app built in and no client ID pasted, connecting says plainly it isn't set up,
    and Microsoft isn't asked; Settings shows the redirect URI to register and wants no secret;
@@ -157,7 +157,7 @@ direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 class Core:
     def __init__(self):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0", DUNEBOT_MICROSOFT_STANDIN=STANDIN)
+        env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0", HOPE_MICROSOFT_STANDIN=STANDIN)
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.decision = "deny"; self.cards = []; self.events = []
@@ -338,7 +338,7 @@ check("a new bot can't change Outlook", "outlook-mail-write" not in bot.get("may
 mine = c.chat()
 c.send(mine, "check my outlook")
 c.send(mine, "ask Helper " + ms("find"))
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select detail from ledger where action = 'microsoft-account' and decision = 'blocked (not asked)'").fetchall()
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute("select detail from ledger where action = 'microsoft-account' and decision = 'blocked (not asked)'").fetchall()
 check("another bot's turn never reads it", len(MS.requests) == before and any("Another bot handed this over" in r[0] for r in rows), f"{rows[-2:]}")
 
 # ---------- a token Graph stops taking ----------
@@ -362,12 +362,12 @@ server.shutdown()
 
 # ---------- what's left behind ----------
 check("nothing was ever sent", MS.sends == 0 and not [r for r in MS.requests if "send" in r.lower()], f"{MS.sends}")
-flat = json.dumps(sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger").fetchall())
+flat = json.dumps(sqlite3.connect(os.path.join(data, "hope.db")).execute("select action, target, decision, detail from ledger").fetchall())
 words = [INJECTION, "Can we meet", "Thursday?", "Priya Shah", "Board review", "Standup", "Room 4", "Marketing", "Q3 budget"]
 check("the activity log holds no word of the mail, events or files", not [x for x in words if x in flat], [x for x in words if x in flat])
 log = open(os.path.join(data, "core-stderr.log"), encoding="utf-8", errors="replace").read()
 check("the core's log holds none either", not [x for x in words if x in log], [x for x in words if x in log])
-db = "".join(open(os.path.join(data, f), "rb").read().decode("latin-1") for f in os.listdir(data) if f.startswith("dunebot.db"))
+db = "".join(open(os.path.join(data, f), "rb").read().decode("latin-1") for f in os.listdir(data) if f.startswith("hope.db"))
 check("no token in the activity log, the core's log or the database", not [t for t in MS.issued if t in flat or t in log or t in db])
 print("ALL PASS" if all(results) else f"{results.count(False)} FAILED")
 sys.exit(0 if all(results) else 1)

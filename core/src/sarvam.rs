@@ -124,7 +124,7 @@ impl Sarvam {
         let mut text = Vec::new();
         let mut lang = String::new();
         for (a, b) in parts(audio, crate::voice::RATE, MAX_PART_SECS) {
-            let boundary = format!("dunebot{}", crate::app::new_id());
+            let boundary = format!("hope{}", crate::app::new_id());
             let wav = wav_pcm16(&audio[a..b], crate::voice::RATE);
             let fields = [("model", STT_MODEL), ("mode", words.mode()), ("language_code", "unknown"), ("keyterms", KEYTERMS)];
             let body = multipart(&boundary, &fields, "speech.wav", "audio/wav", &wav);

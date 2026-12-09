@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """A stand-in for osascript running Hope's Notes and Mail scripts (core/src/macapps), for tests:
-a few made-up notes and messages, no Notes or Mail app. The core runs it when DUNEBOT_OSASCRIPT names it. It answers
+a few made-up notes and messages, no Notes or Mail app. The core runs it when HOPE_OSASCRIPT names it. It answers
 the script's JSON the way Notes would, fails the way osascript does, and writes each request to
-DUNEBOT_NOTES_LOG (one JSON line) so a test can see what reached "Notes"."""
+HOPE_NOTES_LOG (one JSON line) so a test can see what reached "Notes"."""
 import json, os, sys
 
 NOTES = [
@@ -23,7 +23,7 @@ args = sys.argv[1:]
 if len(args) != 5 or args[:3] != ["-l", "JavaScript", "-e"] or "function run(argv)" not in args[3]:
     fail(f"stand-in: unexpected arguments {args[:3]}", -2741)
 req = json.loads(args[4])
-log = os.environ.get("DUNEBOT_NOTES_LOG")
+log = os.environ.get("HOPE_NOTES_LOG")
 if log:
     with open(log, "a", encoding="utf-8") as f:
         f.write(json.dumps(req) + "\n")
@@ -42,26 +42,26 @@ MAIL = {
 }
 
 op = req.get("op")
-# The browser (macapps/browser.rs): DUNEBOT_STANDIN_BROWSER names a JSON file the test rewrites between
+# The browser (macapps/browser.rs): HOPE_STANDIN_BROWSER names a JSON file the test rewrites between
 # turns: {"running": ["safari", …], "front": "chrome" | null, "pages": {"safari": {"title", "url"} |
 # {"private": true} | {"none": true}}, "denied": "safari"} (macOS refusing Hope control of it).
 if op in ("browser-which", "browser-page"):
-    state = json.load(open(os.environ["DUNEBOT_STANDIN_BROWSER"], encoding="utf-8"))
+    state = json.load(open(os.environ["HOPE_STANDIN_BROWSER"], encoding="utf-8"))
     if op == "browser-which":
         print(json.dumps({"running": state.get("running", []), "front": state.get("front")}))
         sys.exit(0)
     k = req.get("browser")
     if k not in ("safari", "chrome", "brave"):
-        fail("DUNEBOT: Hope reads only Safari, Chrome and Brave.", -2700)
+        fail("HOPE: Hope reads only Safari, Chrome and Brave.", -2700)
     if k not in state.get("running", []):
-        fail("DUNEBOT: That browser isn't open, and Hope doesn't open it.", -2700)
+        fail("HOPE: That browser isn't open, and Hope doesn't open it.", -2700)
     if state.get("denied") == k:
         fail("Not authorized to send Apple events to the browser.", -1743)
     print(json.dumps(state.get("pages", {}).get(k, {"none": True})))
     sys.exit(0)
-# DUNEBOT_STANDIN_MAIL_CLOSED: Mail was closed and is slow to load (the core's wait is shortened);
+# HOPE_STANDIN_MAIL_CLOSED: Mail was closed and is slow to load (the core's wait is shortened);
 # opened on the first request, still loading on the next.
-closed = bool(os.environ.get("DUNEBOT_STANDIN_MAIL_CLOSED"))
+closed = bool(os.environ.get("HOPE_STANDIN_MAIL_CLOSED"))
 if op == "mail-open":
     mark = (log or "/nonexistent") + ".mail-opened"
     first = closed and not os.path.exists(mark)
@@ -80,11 +80,11 @@ elif op == "mail-read":
     box = req.get("mailbox", "inbox")
     m = next((m for m in MAIL[box] if m["id"] == req.get("id")), None)
     if m is None:
-        fail(f"DUNEBOT: No message with that id in the {box}. Search again for its id.", -2700)
+        fail(f"HOPE: No message with that id in the {box}. Search again for its id.", -2700)
     print(json.dumps({k: m[k] for k in ("from", "to", "cc", "date", "subject", "account", "attachments", "text")}))
 elif op == "mail-draft":
     if req.get("from") and req["from"] != "me@example.org":
-        fail(f"DUNEBOT: None of the user's Mail accounts has the address {req['from']}. Leave \"from\" out for Mail's default.", -2700)
+        fail(f"HOPE: None of the user's Mail accounts has the address {req['from']}. Leave \"from\" out for Mail's default.", -2700)
     print(json.dumps({"from": req.get("from") or "Me <me@example.org>"}))
 elif op == "search":
     words = [w.lower() for w in req.get("words", [])]
@@ -106,12 +106,12 @@ elif op == "read":
     if n is None:
         fail("Error: Can't get object.", -1728)
     if n["locked"]:
-        fail("DUNEBOT: That note is locked, so Hope can't read it. The user can open it in Notes.", -2700)
+        fail("HOPE: That note is locked, so Hope can't read it. The user can open it in Notes.", -2700)
     print(json.dumps({k: n[k] for k in ("title", "folder", "created", "modified", "attachments", "text")}))
 elif op == "create":
     folder = req.get("folder") or "Notes"
     if folder.lower() not in ("notes", "private"):
-        fail(f'DUNEBOT: Notes has no folder named "{folder}". Leave the folder out to use the default one.', -2700)
+        fail(f'HOPE: Notes has no folder named "{folder}". Leave the folder out to use the default one.', -2700)
     print(json.dumps({"id": "x-coredata://0A1B2C3D-0000-4000-8000-000000000001/ICNote/p99", "folder": folder.capitalize()}))
 else:
-    fail("DUNEBOT: unknown request", -2700)
+    fail("HOPE: unknown request", -2700)

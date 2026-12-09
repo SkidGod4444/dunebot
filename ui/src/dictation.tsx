@@ -29,7 +29,7 @@ export function useDictation(onNote: (sentence: string) => void): boolean {
   const [typing, setTyping] = useState(false);
   useEffect(
     () =>
-      window.dunebot.onEvent((m) => {
+      window.hope.onEvent((m) => {
         if (m.event === "dictation.state") {
           setTyping(m.state === "typing");
           if (m.message) onNote(String(m.message));
@@ -44,9 +44,9 @@ export function useDictation(onNote: (sentence: string) => void): boolean {
 export function DictationSetting() {
   const on = useStore((s) => s.prefs.dictation) !== "off";
   const picked = useStore((s) => s.prefs["dictation.key"]);
-  const platform = window.dunebot.platform;
+  const platform = window.hope.platform;
   const mac = platform === "darwin";
-  const wayland = platform === "linux" && !!window.dunebot.wayland;
+  const wayland = platform === "linux" && !!window.hope.wayland;
   const choices = dictationKeys(mac);
   const chosen = choices.find((c) => c.name === picked) ?? choices[0];
   const twice = chosen.name === "ctrl-twice";
@@ -56,7 +56,7 @@ export function DictationSetting() {
   useEffect(() => {
     if (!mac || !twice) return setApple(false);
     let live = true;
-    window.dunebot.appleDictation?.().then((yes) => live && setApple(yes)).catch(() => {});
+    window.hope.appleDictation?.().then((yes) => live && setApple(yes)).catch(() => {});
     return () => {
       live = false;
     };

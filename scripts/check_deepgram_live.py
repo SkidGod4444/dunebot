@@ -18,7 +18,7 @@ if not DG:
 data = os.path.join(out, "data"); os.makedirs(data, exist_ok=True)
 err_log = os.path.join(out, "core-stderr.log")
 p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(err_log, "w"),
-                     env=dict(os.environ, DUNEBOT_DATA_DIR=data), text=True, bufsize=1)
+                     env=dict(os.environ, HOPE_DATA_DIR=data), text=True, bufsize=1)
 q = queue.Queue(); seen = []
 threading.Thread(target=lambda: [q.put(json.loads(l)) for l in p.stdout], daemon=True).start()
 n = 0

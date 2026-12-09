@@ -1,6 +1,6 @@
 // The crew (your agents on the screen's edge): who's there, in what order, and where the window goes.
 // `bun scripts/check_crew.ts`
-(globalThis as any).window = { dunebot: { platform: "darwin", onEvent() {}, call: async () => ({}) } };
+(globalThis as any).window = { hope: { platform: "darwin", onEvent() {}, call: async () => ({}) } };
 const { crewOf, hueOf } = await import("../ui/src/crew-list");
 const { placeCrew, slotAt, SIZE, REST, PAD, GAP, MORE, MAX, WIDE } = await import("../electron/crew-place.mjs");
 

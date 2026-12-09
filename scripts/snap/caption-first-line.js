@@ -3,7 +3,7 @@
 // command runs, the card shows "Running a command" beside the dots; with the answer, it's gone.
 (async () => {
   const dm = window.__dm;
-  const call = window.dunebot.call;
+  const call = window.hope.call;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const rate = 22050;
   const chunk = () => {

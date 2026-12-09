@@ -12,7 +12,7 @@ type Box = { x: number; y: number; width: number; height: number };
 type Show = { gen: number; ring: Box; size: { width: number; height: number }; side: "below" | "above"; round: boolean; label: string };
 type Bridge = { onShow: (fn: (s: Show) => void) => () => void; onHide: (fn: () => void) => () => void; drawn: (gen: number) => void };
 
-const bridge = (window.dunebot as unknown as { pointer?: Bridge }).pointer;
+const bridge = (window.hope as unknown as { pointer?: Bridge }).pointer;
 /** The ring sits this far outside the control, and the label this far from the ring (pointer.mjs leaves the room). */
 const OUT = 5;
 const GAP = 8;

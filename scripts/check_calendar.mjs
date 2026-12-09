@@ -4,7 +4,7 @@
 // on the app's behalf, not the terminal's; the first run on a new build identity shows macOS's two
 // boxes (click Allow). Its picture, page text and chat data are deleted unread.
 //
-//   node scripts/check_calendar.mjs [path/to/Dunebot.app]     (default: this Mac's out/ build)
+//   node scripts/check_calendar.mjs [path/to/Hope.app]     (default: this Mac's out/ build)
 //   node scripts/check_calendar.mjs --add [app]   also ADDS to the user's real calendar and reminders:
 //     one all-day event over two days and one reminder due in 3 minutes, titled "Hope test (delete
 //     me)", then reads them back. Only with the user's yes; they delete both afterwards.
@@ -25,22 +25,22 @@ const add = !!addArg;
 const only = addArg?.split("=")[1] ?? null;
 if (only && !["event", "reminder"].includes(only)) throw new Error("--add=event or --add=reminder");
 const given = process.argv.slice(2).find((a) => !a.startsWith("--"));
-const app = path.resolve(given ?? path.join(root, "out", `Dunebot-darwin-${process.arch}`, "Dunebot.app"));
+const app = path.resolve(given ?? path.join(root, "out", `Hope-darwin-${process.arch}`, "Hope.app"));
 if (!fs.existsSync(app)) throw new Error(`no app at ${app} (bun run package first)`);
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-calendar-check-"));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hope-calendar-check-"));
 const shot = path.join(dir, "shot.png");
 const env = {
-  DUNEBOT_DATA_DIR: path.join(dir, "data"),
-  DUNEBOT_SNAPSHOT: shot,
-  DUNEBOT_SNAPSHOT_VIEW: "main",
-  DUNEBOT_SNAPSHOT_SCRIPT: add ? path.join(dir, "calendar-add.js") : path.join(root, "scripts", "snap", "calendar-check.js"),
-  DUNEBOT_SNAPSHOT_ADDON: "1",
-  DUNEBOT_SNAPSHOT_MATERIAL: "none",
-  DUNEBOT_CODEMAX: path.join(dir, "no-codemax"),
-  DUNEBOT_APPROVAL_MIN_MS: "0",
+  HOPE_DATA_DIR: path.join(dir, "data"),
+  HOPE_SNAPSHOT: shot,
+  HOPE_SNAPSHOT_VIEW: "main",
+  HOPE_SNAPSHOT_SCRIPT: add ? path.join(dir, "calendar-add.js") : path.join(root, "scripts", "snap", "calendar-check.js"),
+  HOPE_SNAPSHOT_ADDON: "1",
+  HOPE_SNAPSHOT_MATERIAL: "none",
+  HOPE_CODEMAX: path.join(dir, "no-codemax"),
+  HOPE_APPROVAL_MIN_MS: "0",
 };
 if (add)
-  fs.writeFileSync(env.DUNEBOT_SNAPSHOT_SCRIPT, fs.readFileSync(path.join(root, "scripts", "snap", "calendar-add.js"), "utf8").replace("const ONLY = null;", `const ONLY = ${JSON.stringify(only)};`));
+  fs.writeFileSync(env.HOPE_SNAPSHOT_SCRIPT, fs.readFileSync(path.join(root, "scripts", "snap", "calendar-add.js"), "utf8").replace("const ONLY = null;", `const ONLY = ${JSON.stringify(only)};`));
 const args = ["-n", "-W", ...Object.entries(env).flatMap(([k, v]) => ["--env", `${k}=${v}`]), app];
 const r = spawnSync("open", args, { encoding: "utf8", timeout: 300_000 });
 let res = null;

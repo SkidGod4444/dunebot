@@ -5,7 +5,7 @@
 // Commands come as JSON lines on stdin (the saved OK first, never in argv or env); events go out
 // on stdout. Test-only.
 //
-// usage: electron --ozone-platform=wayland electron_guard.mjs --helper=<dunebot-wayland>
+// usage: electron --ozone-platform=wayland electron_guard.mjs --helper=<hope-wayland>
 import { app, BrowserWindow, ipcMain, nativeImage } from "electron";
 import { createInterface } from "node:readline";
 import path from "node:path";
@@ -57,8 +57,8 @@ const guard = createGuard({ ipcMain, windows: () => [win, card].filter(Boolean),
 
 app.whenReady().then(async () => {
   // A plain window (the bar, the chats window) and one like the answer card (never focused).
-  win = makeWindow("dunebot-guard", "#ff0000", { width: 480, height: 320 });
-  card = makeWindow("dunebot-card", "#00ff00", { width: 300, height: 200, focusable: false, alwaysOnTop: true });
+  win = makeWindow("hope-guard", "#ff0000", { width: 480, height: 320 });
+  card = makeWindow("hope-card", "#00ff00", { width: 300, height: 200, focusable: false, alwaysOnTop: true });
   // Shown as main.mjs shows its windows: once painted, or after 3 s if GNOME never lets them paint.
   const late = [];
   await Promise.all(

@@ -4,7 +4,7 @@
 (async () => {
   const dm = window.__dm;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const call = window.dunebot.call;
+  const call = window.hope.call;
   await call("schedules.add", { prompt: "List what changed in my notes folder since yesterday", agent: "echo", every: "weekdays", at: 9 * 60 });
   for (const [prompt, at] of [["Summarise my unread email subjects", 8 * 60], ["Check the disk space left", 12 * 60], ["Back up the notes folder to the archive drive", 20 * 60]])
     await call("schedules.add", { prompt, agent: "echo", every: "daily", at });

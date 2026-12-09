@@ -21,7 +21,7 @@ function ThemeSettings() {
         <Segmented label="Theme" value={now} options={THEMES} onChange={pick} />
       </div>
       <p className="mt-1.5 text-[13px] text-muted">
-        The bar, the answer card, setup and this window. Match the system switches with your computer's light and dark. Also in the {window.dunebot.platform === "darwin" ? "menu bar" : "tray menu"}: Theme.
+        The bar, the answer card, setup and this window. Match the system switches with your computer's light and dark. Also in the {window.hope.platform === "darwin" ? "menu bar" : "tray menu"}: Theme.
       </p>
     </div>
   );
@@ -46,7 +46,7 @@ function CrewSettings() {
       <p className="mt-1.5 text-[13px] text-muted">
         Your main agent, and any other while it works, needs your OK or has news, as a little character at the side of your main screen. Point at one for
         its name; click it to open it. Agents never see them in pictures of the screen; your own screen shares do.
-        {window.dunebot.platform === "linux"
+        {window.hope.platform === "linux"
           ? " Not under Wayland yet: there a window can't place itself at the screen's edge."
           : " They step aside for full-screen apps."}
       </p>
@@ -62,7 +62,7 @@ function UpdateSettings() {
   const prefs = useStore((s) => s.prefs);
   const on = prefs["updates.check"] !== "off";
   const latest = prefs["updates.latest"];
-  const menu = window.dunebot.platform === "darwin" ? "menu bar" : "tray menu";
+  const menu = window.hope.platform === "darwin" ? "menu bar" : "tray menu";
   return (
     <div className="rounded-2xl border border-line px-4 py-3.5">
       <div className="flex items-center gap-4">
@@ -101,7 +101,7 @@ export function SettingsPage() {
       <ThemeSettings />
       <CrewSettings />
       <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Keys</h2>
-      {window.dunebot.platform === "darwin" && <KeySettings />}
+      {window.hope.platform === "darwin" && <KeySettings />}
       <DictationSetting />
       <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">AI</h2>
       <AiSettings />
@@ -168,8 +168,8 @@ function VoiceSettings() {
               : "Listening (English) and reading aloud stay on this computer. Nothing is sent."}
         </p>
       </div>
-      <KeyRow title="Sarvam key" api={window.dunebot.sarvam} placeholder="Paste your key from dashboard.sarvam.ai" onStatus={setSt} />
-      <KeyRow title="Deepgram key" hint="American voice for English" api={window.dunebot.deepgram} placeholder="Paste your key from console.deepgram.com" onStatus={setDg} />
+      <KeyRow title="Sarvam key" api={window.hope.sarvam} placeholder="Paste your key from dashboard.sarvam.ai" onStatus={setSt} />
+      <KeyRow title="Deepgram key" hint="American voice for English" api={window.hope.deepgram} placeholder="Paste your key from console.deepgram.com" onStatus={setDg} />
     </div>
   );
 }
@@ -195,9 +195,9 @@ function AiSettings() {
           tool still asks first where Permissions says Ask.
         </p>
       </div>
-      <KeyRow title="Anthropic key" api={window.dunebot.anthropic} placeholder="Paste your key from platform.claude.com (sk-ant-…)" onStatus={saved(setClaude)} />
+      <KeyRow title="Anthropic key" api={window.hope.anthropic} placeholder="Paste your key from platform.claude.com (sk-ant-…)" onStatus={saved(setClaude)} />
       <ModelRow pref="agent.anthropicModel" title="Claude model" fallback="claude-opus-5-5" />
-      <KeyRow title="OpenAI key" api={window.dunebot.openai} placeholder="Paste your key from platform.openai.com (sk-…)" onStatus={saved(setOpenai)} />
+      <KeyRow title="OpenAI key" api={window.hope.openai} placeholder="Paste your key from platform.openai.com (sk-…)" onStatus={saved(setOpenai)} />
       <ModelRow pref="agent.openaiModel" title="OpenAI model" fallback="gpt-6.2-astra" />
     </div>
   );

@@ -219,7 +219,7 @@ mod engine {
         let (stop_tx, stop_rx) = mpsc::channel();
         let (ok_tx, ok_rx) = mpsc::channel();
         let app2 = app.clone();
-        let mic = std::thread::Builder::new().name("dunebot-mic-test".into()).spawn(move || record(&app2, stop_rx, ok_tx))?;
+        let mic = std::thread::Builder::new().name("hope-mic-test".into()).spawn(move || record(&app2, stop_rx, ok_tx))?;
         match ok_rx.recv_timeout(Duration::from_secs(5)) {
             Ok(Ok(())) => {}
             Ok(Err(e)) => bail!(e),
@@ -263,7 +263,7 @@ mod engine {
         let (ok_tx, ok_rx) = mpsc::channel();
         let app2 = app.clone();
         let rt = tokio::runtime::Handle::current();
-        std::thread::Builder::new().name("dunebot-mic".into()).spawn(move || {
+        std::thread::Builder::new().name("hope-mic".into()).spawn(move || {
             let r = record(&app2, stop_rx, ok_tx);
             let hit_limit = matches!(r, Ok((_, _, true)));
             let _ = done_tx.send(r.map(|(s, rate, _)| (s, rate)));
@@ -305,13 +305,13 @@ mod engine {
         }
         static ONCE: std::sync::Once = std::sync::Once::new();
         ONCE.call_once(|| {
-            let _ = std::thread::Builder::new().name("dunebot-mic-ready".into()).spawn(|| {
+            let _ = std::thread::Builder::new().name("hope-mic-ready".into()).spawn(|| {
                 let t0 = std::time::Instant::now();
                 let r = (|| -> Result<Duration, String> {
                     let device = cpal::default_host().default_input_device().ok_or("no microphone found")?;
                     let config = device.default_input_config().map_err(|e| e.to_string())?;
                     let found = t0.elapsed();
-                    let err = |e: cpal::Error| eprintln!("dunebot-core: microphone: {e}");
+                    let err = |e: cpal::Error| eprintln!("hope-core: microphone: {e}");
                     let stream = match config.sample_format() {
                         cpal::SampleFormat::F32 => device.build_input_stream::<f32, _, _>(config.into(), |_, _| {}, err, None),
                         cpal::SampleFormat::I16 => device.build_input_stream::<i16, _, _>(config.into(), |_, _| {}, err, None),
@@ -324,12 +324,12 @@ mod engine {
                 })();
                 match r {
                     Ok(found) => eprintln!(
-                        "dunebot-core: microphone: made ready in {} ms (finding it {}, building {}); not started, nothing heard",
+                        "hope-core: microphone: made ready in {} ms (finding it {}, building {}); not started, nothing heard",
                         t0.elapsed().as_millis(),
                         found.as_millis(),
                         (t0.elapsed() - found).as_millis()
                     ),
-                    Err(e) => eprintln!("dunebot-core: microphone: couldn't make it ready ({e})"),
+                    Err(e) => eprintln!("hope-core: microphone: couldn't make it ready ({e})"),
                 }
             });
         });
@@ -349,7 +349,7 @@ mod engine {
             let rate = config.sample_rate();
             let channels = config.channels() as usize;
             let buf = Arc::new(Mutex::new(Vec::<f32>::with_capacity(rate as usize * 10)));
-            let err = |e: cpal::Error| eprintln!("dunebot-core: microphone: {e}");
+            let err = |e: cpal::Error| eprintln!("hope-core: microphone: {e}");
             let stream = match config.sample_format() {
                 cpal::SampleFormat::F32 => {
                     let b = buf.clone();
@@ -394,7 +394,7 @@ mod engine {
                 let all = t0.elapsed();
                 if all.as_millis() >= 300 {
                     eprintln!(
-                        "dunebot-core: microphone: open took {} ms (finding it {}, building {}, starting {})",
+                        "hope-core: microphone: open took {} ms (finding it {}, building {}, starting {})",
                         all.as_millis(),
                         found.as_millis(),
                         (built - found).as_millis(),
@@ -465,7 +465,7 @@ mod engine {
                     // The mic stopped when asked; the text waits while the app unlocks the voice keys.
                     let waited = app.sarvam.wait_for_keys(Duration::from_secs(60));
                     if waited.as_millis() >= 300 {
-                        eprintln!("dunebot-core: voice: waited {:.1} s for the voice keys", waited.as_secs_f32());
+                        eprintln!("hope-core: voice: waited {:.1} s for the voice keys", waited.as_secs_f32());
                     }
                     // The key didn't come (the keychain said no), and this computer has no model yet.
                     if !app.sarvam_on() && !model_path(&app).exists() {
@@ -522,13 +522,13 @@ mod engine {
             match app.sarvam.transcribe(&audio, words) {
                 Ok((text, lang)) => {
                     // Numbers only, never words.
-                    eprintln!("dunebot-core: sarvam: {:.1} s of {lang} speech in {:.1} s", audio.len() as f32 / RATE as f32, t0.elapsed().as_secs_f32());
+                    eprintln!("hope-core: sarvam: {:.1} s of {lang} speech in {:.1} s", audio.len() as f32 / RATE as f32, t0.elapsed().as_secs_f32());
                     crate::speak_stream::hint(app);
                     let text = clean(&text);
                     let note = if text.is_empty() { Some("Didn't catch that.") } else { None };
                     return Ok((text, note));
                 }
-                Err(e) if model_path(app).exists() => eprintln!("dunebot-core: sarvam: {e}; this computer's model listened instead"),
+                Err(e) if model_path(app).exists() => eprintln!("hope-core: sarvam: {e}; this computer's model listened instead"),
                 Err(e) => bail!("{e}"),
             }
         }
@@ -553,7 +553,7 @@ mod engine {
         Ok((text, note))
     }
 
-    /// `dunebot-core --transcribe <file.wav>`: the same path as push-to-talk, from a file (tests).
+    /// `hope-core --transcribe <file.wav>`: the same path as push-to-talk, from a file (tests).
     pub fn cli(app: &Arc<App>, file: &str) -> anyhow::Result<()> {
         let path = model_path(app);
         if !path.exists() {
@@ -680,7 +680,7 @@ mod tests {
     async fn a_key_on_its_way_counts_as_sarvam() {
         use crate::app::App;
         use super::engine::{listens_here, model_path};
-        let dir = std::env::temp_dir().join(format!("dunebot-listens-{}", crate::app::new_id()));
+        let dir = std::env::temp_dir().join(format!("hope-listens-{}", crate::app::new_id()));
         std::fs::create_dir_all(&dir).unwrap();
         let store = crate::store::Store::open(&dir.join("t.db")).unwrap();
         let app = App::new(crate::protocol::Out::start(), store, dir.clone());

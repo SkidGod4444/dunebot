@@ -1,5 +1,5 @@
 // What every view would trip a person up on, from a snapshot run with the audit on:
-//   DUNEBOT_SNAPSHOT_AUDIT=1 node scripts/snapshots.mjs <dir> && node scripts/audit.mjs <dir> [--all] [--max kind=n,...]
+//   HOPE_SNAPSHOT_AUDIT=1 node scripts/snapshots.mjs <dir> && node scripts/audit.mjs <dir> [--all] [--max kind=n,...]
 // One line per view and theme with the count of each kind (electron/main.mjs AUDIT), then the
 // examples of the kinds that aren't zero (--all: every one). --max fails the run when a kind's total
 // is above its number, so a fixed kind stays fixed.
@@ -29,7 +29,7 @@ for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".json") && !f.ends
   for (const k of KINDS)
     for (const ex of j.audit[k].slice(0, all ? Infinity : 4)) rows.push(`    ${k}: ${ex}`);
 }
-if (!views) throw new Error(`no audited views in ${dir} (run the snapshots with DUNEBOT_SNAPSHOT_AUDIT=1)`);
+if (!views) throw new Error(`no audited views in ${dir} (run the snapshots with HOPE_SNAPSHOT_AUDIT=1)`);
 console.log(rows.join("\n"));
 console.log(`\n${views} views: ${KINDS.map((k) => `${k} ${total[k]}`).join(", ")}`);
 const over = Object.entries(max).filter(([k, n]) => total[k] > n);

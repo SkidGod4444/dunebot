@@ -25,7 +25,7 @@ const check = (name, ok, got) => {
   if (!ok) failed++;
 };
 
-app.setName("dunebot-keychain-check");
+app.setName("hope-keychain-check");
 app.whenReady().then(async () => {
   try {
     if (process.platform === "linux") {

@@ -75,7 +75,7 @@ fn find(dir: &Path, id: &str) -> Option<PathBuf> {
 /// Writes (or rewrites) a chat's file. Never fails the caller: a problem is only logged.
 pub fn save(app: &App, thread_id: &str) {
     if let Err(e) = try_save(app, thread_id) {
-        eprintln!("dunebot-core: couldn't save chat history: {e}");
+        eprintln!("hope-core: couldn't save chat history: {e}");
     }
 }
 
@@ -371,7 +371,7 @@ mod tests {
 
     #[tokio::test]
     async fn memory_has_what_was_said_not_what_tools_returned() {
-        let dir = std::env::temp_dir().join(format!("dunebot-mem-{}", crate::app::new_id()));
+        let dir = std::env::temp_dir().join(format!("hope-mem-{}", crate::app::new_id()));
         std::fs::create_dir_all(&dir).unwrap();
         let store = crate::store::Store::open(&dir.join("t.db")).unwrap();
         let app = App::new(crate::protocol::Out::start(), store, dir.clone());

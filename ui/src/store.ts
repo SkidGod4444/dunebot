@@ -103,7 +103,7 @@ type State = {
 let state: State = {
   ready: false,
   coreDown: false,
-  platform: window.dunebot?.platform ?? "darwin",
+  platform: window.hope?.platform ?? "darwin",
   threads: [],
   messages: {},
   busy: {},
@@ -132,7 +132,7 @@ export function useStore<T>(pick: (s: State) => T): T {
 }
 
 export const call = <T = any>(method: string, params?: Record<string, unknown>): Promise<T> =>
-  window.dunebot.call(method, params);
+  window.hope.call(method, params);
 
 import { errorText } from "./errors";
 export { errorText };
@@ -268,8 +268,8 @@ function onEvent(m: any) {
 type Settings = { modes: ModeRow[]; prefs: Record<string, string | null> };
 
 export async function boot() {
-  window.dunebot.onEvent(onEvent);
-  window.dunebot.onNav((view) => {
+  window.hope.onEvent(onEvent);
+  window.hope.onNav((view) => {
     if (view.startsWith("thread:")) openThread(view.slice(7));
     else set({ view: view as View });
   });
@@ -284,7 +284,7 @@ export async function boot() {
 
 /** The bar: no engine scan (that starts codemax); it talks to the main agent (Bar.tsx). */
 export async function bootBar() {
-  window.dunebot.onEvent(onEvent);
+  window.hope.onEvent(onEvent);
   const [threads, settings] = await Promise.all([loadThreads(), call<Settings>("settings.get"), loadBots()]);
   set({ ready: true, threads, modes: settings.modes, prefs: settings.prefs, view: "chat", activeId: null });
   await openMain();
@@ -302,7 +302,7 @@ export async function openMain(): Promise<string> {
 
 /** Your agents on the screen's edge: the list and its events, nothing else (no engine scan). */
 export async function bootCrew() {
-  window.dunebot.onEvent(onEvent);
+  window.hope.onEvent(onEvent);
   const threads = await loadThreads();
   set({ ready: true, threads, view: "chat", activeId: null });
 }
@@ -311,7 +311,7 @@ export async function bootCrew() {
 let trackTurns = false;
 export async function bootCaption() {
   trackTurns = true;
-  window.dunebot.onEvent(onEvent);
+  window.hope.onEvent(onEvent);
   const [threads, settings] = await Promise.all([loadThreads(), call<Settings>("settings.get"), loadBots()]);
   set({ ready: true, threads, modes: settings.modes, prefs: settings.prefs, view: "chat", activeId: null });
 }

@@ -10,8 +10,8 @@
 //! user's choice, 2026-12-02). So a schedule, a bot or a web page can't start one. What comes back
 //! (names, a shortcut's output) is fenced as data.
 //!
-//! DUNEBOT_SHORTCUTS: a stand-in for the `shortcuts` command (tests, other systems).
-//! DUNEBOT_SHORTCUTS_WAIT_SECS: how long a run may take (default 120).
+//! HOPE_SHORTCUTS: a stand-in for the `shortcuts` command (tests, other systems).
+//! HOPE_SHORTCUTS_WAIT_SECS: how long a run may take (default 120).
 
 use std::time::Duration;
 
@@ -34,7 +34,7 @@ pub fn owns(name: &str) -> bool {
 }
 
 pub fn stand_in() -> Option<String> {
-    std::env::var("DUNEBOT_SHORTCUTS").ok().filter(|s| !s.is_empty())
+    std::env::var("HOPE_SHORTCUTS").ok().filter(|s| !s.is_empty())
 }
 
 pub fn tools() -> Vec<Value> {
@@ -231,13 +231,13 @@ enum Ran {
 }
 
 fn wait_secs() -> u64 {
-    std::env::var("DUNEBOT_SHORTCUTS_WAIT_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(120)
+    std::env::var("HOPE_SHORTCUTS_WAIT_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(120)
 }
 
 /// Runs a shortcut by id. Its input (text) goes in a file of its own, and its output comes back
 /// as text through another; both are deleted after.
 async fn run_by_id(id: &str, input: &str) -> Ran {
-    let dir = std::env::temp_dir().join(format!("dunebot-shortcut-{}", crate::app::new_id()));
+    let dir = std::env::temp_dir().join(format!("hope-shortcut-{}", crate::app::new_id()));
     if let Err(e) = std::fs::create_dir(&dir) {
         return Ran::Couldnt(format!("Hope couldn't make a folder for the shortcut's input and output: {e}"));
     }

@@ -1,8 +1,8 @@
 import { ArrowUp, File, Folder, Loader2, Maximize2, Mic, ShieldAlert, Volume2 } from 'lucide-react'
 import { Bar, Collapse, Stage, States, Stream, Window, type Act, type Layout, type Point } from '../../kit'
-import './dunebot.css'
+import './hope.css'
 
-// Dunebot, as it is used: tap ⌥⌘, the bar rises, a question is typed and
+// Hope, as it is used: tap ⌥⌘, the bar rises, a question is typed and
 // sent. The bar goes and the answer card opens beside the pointer. It looks in
 // the folder without asking and follows the pointer while it works. To delete
 // anything it asks, on an amber card, and holds still while it waits, so the
@@ -144,7 +144,7 @@ async function script(a: Act<S>) {
   await a.wait(2400)
 }
 
-export default function DunebotDemo() {
+export default function HopeDemo() {
   return (
     <Stage<S>
       width={760}
@@ -239,7 +239,7 @@ function Downloads({ g, win, gone }: { g: Geo; win: NonNullable<Geo['win']>; gon
   )
 }
 
-/** The ⌥⌘ bar: Dunebot's spark, the question, the mic (a send arrow once typed) and the agent chip. */
+/** The ⌥⌘ bar: Hope's spark, the question, the mic (a send arrow once typed) and the agent chip. */
 function AskBar({ s, g, compact }: { s: S; g: Geo; compact: boolean }) {
   return (
     <div className="dm-bar" data-show={s.bar || undefined} style={{ left: g.bar.x, top: g.bar.y, width: g.bar.w }}>
@@ -342,7 +342,7 @@ function Card({ s }: { s: S }) {
   )
 }
 
-/** Dunebot's own mark, as the bar draws it (ui/src/Bar.tsx). */
+/** Hope's own mark, as the bar draws it (ui/src/Bar.tsx). */
 function Spark() {
   return (
     <svg className="dm-spark" width="22" height="22" viewBox="0 0 40 40" aria-hidden>

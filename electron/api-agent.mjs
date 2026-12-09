@@ -22,7 +22,7 @@ const running = new Map(); // requestId -> the utility process
 function cleanEnv() {
   const env = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (/^(ANTHROPIC|OPENAI|AI_GATEWAY|VERCEL)_|^NODE_OPTIONS$|^DUNEBOT_/.test(k)) continue;
+    if (/^(ANTHROPIC|OPENAI|AI_GATEWAY|VERCEL)_|^NODE_OPTIONS$|^HOPE_/.test(k)) continue;
     env[k] = v;
   }
   return env;

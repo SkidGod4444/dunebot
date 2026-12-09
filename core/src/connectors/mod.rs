@@ -607,7 +607,7 @@ pub fn tools(app: &App) -> Vec<Value> {
                 "name": "x_search",
                 "description": format!("{read_lead} Searches posts on X from the last 7 days (X charges the user per post read: keep max_results low)."),
                 "inputSchema": { "type": "object", "properties": {
-                    "query": { "type": "string", "description": "An X search query, e.g. \"dune bot -is:retweet lang:en\"" },
+                    "query": { "type": "string", "description": "An X search query, e.g. \"rust lang -is:retweet lang:en\"" },
                     "max_results": { "type": "integer", "minimum": 10, "maximum": 100, "description": "10 to 100 (default 10)" }
                 }, "required": ["query"] },
             }));

@@ -3,7 +3,7 @@
 (async () => {
   const dm = window.__dm;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const call = window.dunebot.call;
+  const call = window.hope.call;
   await call("bots.save", { name: "Researcher", role: "Finds sources and quotes them, with a link for every claim", engine: "echo" });
   await call("bots.save", { name: "Writer", role: "Turns my notes into a short post, plain words, no hype", engine: "echo" });
   await call("bots.save", { name: "Ops", role: "Runs commands on my machine carefully, one at a time", engine: "echo", may: ["run-command", "read-file"] });

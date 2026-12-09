@@ -26,8 +26,8 @@ export function PhoneSettings() {
   const [problem, setProblem] = useState("");
   useEffect(() => {
     call<PhoneStatus>("phone.status").then(setPh, () => {});
-    window.dunebot.telegram.status().then(setKey, () => {});
-    const off = window.dunebot.onEvent((m) => {
+    window.hope.telegram.status().then(setKey, () => {});
+    const off = window.hope.onEvent((m) => {
       if (m.event === "phone.updated") setPh(m as PhoneStatus);
     });
     // For snapshot scripts (window.__dm.phone): draw a given state. It changes only what's drawn.
@@ -74,7 +74,7 @@ export function PhoneSettings() {
         title="Read my accounts from my phone"
         on={ph ? !!ph.reads : null}
         onPick={(v) => flip("reads", v)}
-        hint={`${window.dunebot.platform === "darwin" ? "Slack, Gmail, Notion, Calendar, X, Outlook, Apple Notes and Mail" : "Slack, Gmail, Notion, Calendar, X and Outlook"}, once you've named one in the Phone chat (named once, it counts until that chat has been quiet for 2 hours). Off: messages from your phone never read them.`}
+        hint={`${window.hope.platform === "darwin" ? "Slack, Gmail, Notion, Calendar, X, Outlook, Apple Notes and Mail" : "Slack, Gmail, Notion, Calendar, X and Outlook"}, once you've named one in the Phone chat (named once, it counts until that chat has been quiet for 2 hours). Off: messages from your phone never read them.`}
       />
       <SwitchRow
         title="Read my files from my phone"
@@ -106,7 +106,7 @@ function TokenRow({ st, phone, onKey }: { st: SarvamStatus | null; phone: PhoneS
   const [token, setToken] = useState("");
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
-  const api = window.dunebot.telegram;
+  const api = window.hope.telegram;
   const run = async (f: () => Promise<SarvamStatus>) => {
     setSaving(true);
     setProblem("");

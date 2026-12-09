@@ -1168,7 +1168,7 @@ mod tests {
 
     #[test]
     fn deep_count_stays_out_of_hidden_packages_links_and_protected() {
-        let root = std::env::temp_dir().join(format!("dunebot-deep-{}", crate::app::new_id()));
+        let root = std::env::temp_dir().join(format!("hope-deep-{}", crate::app::new_id()));
         let data = root.join("data"); // Hope's own folder: protected
         for d in ["sub/deeper", ".hidden", "Thing.app/Contents", "data"] {
             std::fs::create_dir_all(root.join(d)).unwrap();

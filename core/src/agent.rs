@@ -26,10 +26,10 @@ use crate::{app::App, mcp, store::{now_ms, Thread}};
 
 pub const ECHO: &str = "echo";
 
-/// Where codemax lives: DUNEBOT_CODEMAX, next to this binary, then the usual install places.
-/// A DUNEBOT_CODEMAX that names no file means "not installed" (snapshots use this).
+/// Where codemax lives: HOPE_CODEMAX, next to this binary, then the usual install places.
+/// A HOPE_CODEMAX that names no file means "not installed" (snapshots use this).
 pub fn codemax_bin() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("DUNEBOT_CODEMAX") {
+    if let Some(p) = std::env::var_os("HOPE_CODEMAX") {
         let p = PathBuf::from(p);
         return p.is_file().then_some(p);
     }
@@ -101,7 +101,7 @@ impl Codemax {
         let stdin = child.stdin.take().ok_or_else(|| anyhow!("no stdin"))?;
         let stdout = child.stdout.take().ok_or_else(|| anyhow!("no stdout"))?;
         let too_old = format!(
-            "{} has no `codemax serve` (it's too old). Run `codemax update`, or point DUNEBOT_CODEMAX at a newer build.",
+            "{} has no `codemax serve` (it's too old). Run `codemax update`, or point HOPE_CODEMAX at a newer build.",
             bin.display()
         );
         Self::start("codemax", Box::new(stdout), Box::new(stdin), Some(child), None)
@@ -243,7 +243,7 @@ pub async fn close_session(app: &Arc<App>, thread_id: &str) {
 fn instructions(app: &App, thread: &Thread) -> String {
     format!(
         "You are Hope, an assistant that works on the user's own computer ({os}). \
-         The \"dunebot\" tools act directly on this computer: run_command, read_file, write_file and list_folder. \
+         The \"hope\" tools act directly on this computer: run_command, read_file, write_file and list_folder. \
          Use them to do what the user asks. To look at files and folders (what's in a folder, how many files, how big, \
          the largest ones) use list_folder (deep: true counts the subfolders too) and read_file: they never ask the user. \
          Use run_command only when those can't do it. search_chats finds the user's earlier Hope chats: use it when they \
@@ -300,9 +300,9 @@ async fn session(app: &Arc<App>, thread: &Thread) -> anyhow::Result<Arc<Codemax>
         // Claude or OpenAI with the user's key: the app runs it (api_agent.rs).
         Some(provider) => crate::api_agent::start(app, provider).await?,
         None => {
-            let bin = codemax_bin().ok_or_else(|| match std::env::var_os("DUNEBOT_CODEMAX") {
-                Some(p) => anyhow!("DUNEBOT_CODEMAX points at {}, which isn't a file.", PathBuf::from(p).display()),
-                None => anyhow!("codemax isn't installed. Install it with `bun add -g codemax-cli`, or set DUNEBOT_CODEMAX."),
+            let bin = codemax_bin().ok_or_else(|| match std::env::var_os("HOPE_CODEMAX") {
+                Some(p) => anyhow!("HOPE_CODEMAX points at {}, which isn't a file.", PathBuf::from(p).display()),
+                None => anyhow!("codemax isn't installed. Install it with `bun add -g codemax-cli`, or set HOPE_CODEMAX."),
             })?;
             Codemax::spawn(&bin).await?
         }
@@ -312,7 +312,7 @@ async fn session(app: &Arc<App>, thread: &Thread) -> anyhow::Result<Arc<Codemax>
         "agent": engine,
         "cwd": thread.cwd,
         "mcp": [{
-            "name": "dunebot",
+            "name": "hope",
             "transport": {
                 "type": "http",
                 "url": app.mcp_url(&thread.id),
@@ -363,7 +363,7 @@ async fn session(app: &Arc<App>, thread: &Thread) -> anyhow::Result<Arc<Codemax>
 /// Each chat keeps its agent process for quick follow-ups; ones idle this long are closed
 /// (the next message resumes the saved session).
 fn idle_close() -> Duration {
-    let secs = std::env::var("DUNEBOT_IDLE_CLOSE_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(10 * 60);
+    let secs = std::env::var("HOPE_IDLE_CLOSE_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(10 * 60);
     Duration::from_secs(secs)
 }
 
@@ -532,7 +532,7 @@ pub async fn send(app: Arc<App>, thread_id: &str, text: &str, spoken: bool, orig
         let (status, error) = match futures_util::FutureExt::catch_unwind(ran).await {
             Ok(r) => r,
             Err(_) => {
-                eprintln!("dunebot-core: a turn crashed; ended it with an error");
+                eprintln!("hope-core: a turn crashed; ended it with an error");
                 ("error", Some("Hope hit an internal error on this message. Try again.".to_string()))
             }
         };
@@ -590,7 +590,7 @@ async fn codemax_turn(app: &Arc<App>, thread: &Thread, text: &str, spoken: bool,
             }
             "exit" => *error = Some("the agent stopped unexpectedly".into()),
             "permission_auto" if ev.get("decision").and_then(Value::as_str) == Some("reject") => {
-                eprintln!("dunebot-core: codemax refused {} ({})", ev["title"], ev["kind"]);
+                eprintln!("hope-core: codemax refused {} ({})", ev["title"], ev["kind"]);
             }
             _ => {}
         }
@@ -600,7 +600,7 @@ async fn codemax_turn(app: &Arc<App>, thread: &Thread, text: &str, spoken: bool,
     let first = app.db(|d| d.messages(&thread.id)).is_ok_and(|m| m.iter().filter(|m| m.role == "user").count() == 1);
     let mut prompt = match first.then(|| crate::history::memory(app, thread)).flatten() {
         Some(mem) => {
-            eprintln!("dunebot-core: new chat starts with {} characters of recent chats", mem.len());
+            eprintln!("hope-core: new chat starts with {} characters of recent chats", mem.len());
             format!("{mem}{text}")
         }
         None => text.to_string(),
@@ -663,11 +663,11 @@ const MARKDOWN_SAMPLE: &str = "## Plan\n\nThis **deletes** `~/old-builds`, so ba
 
 /// Every message asked from the bar: its answer is read aloud and shown as a small caption beside the
 /// pointer (ui/src/Caption.tsx), so it should be short and plain.
-pub const SPOKEN_NOTE: &str = "<dunebot-voice>Asked from Hope's bar: your answer is read aloud and shown as a small caption beside the user's pointer. Answer in one or two short, plain sentences unless they ask for more (a short first line saying what you're doing, before you use tools, doesn't count). No headings, tables or code blocks unless they ask; when more is needed, make the first sentence a complete answer on its own.</dunebot-voice>\n\n";
+pub const SPOKEN_NOTE: &str = "<hope-voice>Asked from Hope's bar: your answer is read aloud and shown as a small caption beside the user's pointer. Answer in one or two short, plain sentences unless they ask for more (a short first line saying what you're doing, before you use tools, doesn't count). No headings, tables or code blocks unless they ask; when more is needed, make the first sentence a complete answer on its own.</hope-voice>\n\n";
 
 /// A question in Hindi or Hinglish (the user's choice, 2026-11-17): the answer is written in English;
 /// when it's read aloud, Hope says it in Hinglish itself.
-pub const ENGLISH_NOTE: &str = "<dunebot-language>The user asked in Hindi or Hinglish. Write your whole answer in English (their choice): Hope shows your English answer and, when it reads it aloud, says it in Hinglish itself. Don't write Hindi or Hinglish yourself.</dunebot-language>\n\n";
+pub const ENGLISH_NOTE: &str = "<hope-language>The user asked in Hindi or Hinglish. Write your whole answer in English (their choice): Hope shows your English answer and, when it reads it aloud, says it in Hinglish itself. Don't write Hindi or Hinglish yourself.</hope-language>\n\n";
 
 /// The test agent: `run <command>`, `ls <folder>`, `read <file>`, `write <file>` + newline + content,
 /// `look`, `where`, `click <x> <y> [what]` (a point in the latest picture), `scroll <x> <y> <direction>`,

@@ -425,7 +425,7 @@ pub fn instructions(app: &App, thread: &Thread) -> String {
 
 /// How long a teammate may take on one task (its OK cards included) before it's stopped.
 fn time_limit() -> Duration {
-    let secs = std::env::var("DUNEBOT_HANDOFF_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(10 * 60);
+    let secs = std::env::var("HOPE_HANDOFF_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(10 * 60);
     Duration::from_secs(secs.clamp(1, 3600))
 }
 
@@ -627,7 +627,7 @@ mod tests {
 
     impl Rig {
         fn new() -> Rig {
-            let dir = std::env::temp_dir().join(format!("dunebot-team-{}", new_id()));
+            let dir = std::env::temp_dir().join(format!("hope-team-{}", new_id()));
             std::fs::create_dir_all(&dir).unwrap();
             let store = crate::store::Store::open(&dir.join("t.db")).unwrap();
             let (out, rx) = crate::protocol::Out::capture();

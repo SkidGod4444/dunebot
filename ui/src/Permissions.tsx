@@ -30,7 +30,7 @@ export function Permissions() {
   return (
     <PageShell title="Permissions" intro="What agents may do on this computer, with your accounts and from your phone. These apply to every chat. The look, keys and voice are in Settings.">
       <div data-permission-rows className="mt-6 divide-y divide-line rounded-2xl border border-line">
-        {modes.filter((r) => !isConnectorAction(r.action) && (!r.mac || window.dunebot.platform === "darwin")).map((r) => (
+        {modes.filter((r) => !isConnectorAction(r.action) && (!r.mac || window.hope.platform === "darwin")).map((r) => (
           <div key={r.action} className="px-4 py-3.5">
           <div className="flex items-center gap-4">
             <span className="flex flex-1 items-center gap-2 text-[15px] font-medium">
@@ -60,7 +60,7 @@ export function Permissions() {
           )}
           {r.action === "click" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              A click, scroll or drag where an agent saw something on your screen (a tab, a button, a list): the pointer glides there like a hand. Move the mouse to stop it. Never on Hope itself. {window.dunebot.platform === "darwin" ? "macOS asks once to let Hope control the computer. " : window.dunebot.platform === "linux" ? "Linux: X11 desktops only (Wayland doesn't allow it). " : ""}Scheduled chats always ask.
+              A click, scroll or drag where an agent saw something on your screen (a tab, a button, a list): the pointer glides there like a hand. Move the mouse to stop it. Never on Hope itself. {window.hope.platform === "darwin" ? "macOS asks once to let Hope control the computer. " : window.hope.platform === "linux" ? "Linux: X11 desktops only (Wayland doesn't allow it). " : ""}Scheduled chats always ask.
             </p>
           )}
           {r.action === "type" && r.mode !== "never" && (
@@ -83,8 +83,8 @@ export function Permissions() {
           )}
           {r.action === "messages-read" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              Off until you turn it on. iMessage and texts on this Mac, only when you ask about your own messages in a chat ("check my messages", "my texts"). Never from your phone, never in scheduled chats, never for another bot, and Hope can't send a message. Needs Full Disk Access for Dunebot, which also lets commands you allow reach other apps' data (Hope's own file tools still refuse it). Turning this off doesn't take that access away: remove it in System Settings too.{" "}
-              <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => window.dunebot.openFullDiskAccess()}>
+              Off until you turn it on. iMessage and texts on this Mac, only when you ask about your own messages in a chat ("check my messages", "my texts"). Never from your phone, never in scheduled chats, never for another bot, and Hope can't send a message. Needs Full Disk Access for Hope, which also lets commands you allow reach other apps' data (Hope's own file tools still refuse it). Turning this off doesn't take that access away: remove it in System Settings too.{" "}
+              <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => window.hope.openFullDiskAccess()}>
                 Open Full Disk Access
               </button>
             </p>

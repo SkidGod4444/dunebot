@@ -514,6 +514,9 @@ pub fn pretend_full_disk(v: Option<bool>) {
     FULL_DISK_TEST.with(|c| c.set(v));
 }
 
+/// The data folder's names before the app was called Hope.
+pub const OLD_NAMES: [&str; 2] = ["Dunebot", "Deskmate"];
+
 /// Why `path` is off limits, or None. `path` must come from [`resolve`].
 pub fn denied(path: &Path, data_dir: &Path) -> Option<String> {
     let data = std::fs::canonicalize(data_dir).unwrap_or_else(|_| data_dir.to_path_buf());
@@ -522,6 +525,18 @@ pub fn denied(path: &Path, data_dir: &Path) -> Option<String> {
         let ws = d.join("workspaces");
         if path.starts_with(d) && !(path.starts_with(&ws) && path != ws) {
             return Some("Hope's own settings and approvals".into());
+        }
+    }
+    // The folders from before the renames ("Deskmate", then "Dunebot" until 2026-12-09), if any is left
+    // next to it: the old app's chats, settings and locked keys.
+    for d in [&data, &data_dir.to_path_buf()] {
+        for name in OLD_NAMES {
+            if let Some(old) = d.parent().map(|p| p.join(name)) {
+                let real = std::fs::canonicalize(&old).unwrap_or_else(|_| old.clone());
+                if path.starts_with(&old) || path.starts_with(&real) {
+                    return Some("Hope's own settings and approvals (from before it was renamed)".into());
+                }
+            }
         }
     }
     let name = path
@@ -562,7 +577,7 @@ mod tests {
 
     #[test]
     fn resolves_and_blocks_private_places() {
-        let data = std::env::temp_dir().join("dunebot-test-data");
+        let data = std::env::temp_dir().join("hope-test-data");
         let home = home().unwrap();
         let cwd = home.join("somewhere");
         assert_eq!(resolve("~/notes.txt", &cwd), home.join("notes.txt"));
@@ -571,7 +586,11 @@ mod tests {
         assert!(denied(&resolve("project/.env.local", &cwd), &data).is_some());
         assert!(denied(&resolve("~/Library/Keychains/login.keychain-db", &cwd), &data).is_some());
         assert!(denied(&resolve("../../../../../../.aws/credentials", &cwd), &data).is_some());
-        assert!(denied(&data.join("dunebot.db"), &data).is_some());
+        assert!(denied(&data.join("hope.db"), &data).is_some());
+        // A folder left from before the rename, next to the data folder.
+        assert!(denied(&data.parent().unwrap().join("Dunebot").join("dunebot.db"), &data).is_some());
+        assert!(denied(&data.parent().unwrap().join("Dunebot").join("connector-gmail.bin"), &data).is_some());
+        assert!(denied(&data.parent().unwrap().join("Dunebottle").join("x.txt"), &data).is_none());
         assert!(denied(&data.join("journal/x/1-a.txt"), &data).is_some());
         assert!(denied(&data.join("workspaces"), &data).is_some());
         assert!(denied(&data.join("workspaces/abc/notes.md"), &data).is_none());
@@ -586,12 +605,12 @@ mod tests {
     #[test]
     fn data_folder_blocked_in_any_letter_case() {
         // On a case-insensitive disk (macOS, Windows) another spelling reaches the same folder.
-        let data = std::env::temp_dir().join(format!("DunebotCaseTest{}", std::process::id()));
+        let data = std::env::temp_dir().join(format!("HopeCaseTest{}", std::process::id()));
         std::fs::create_dir_all(data.join("history")).unwrap();
-        std::fs::write(data.join("dunebot.db"), b"").unwrap();
+        std::fs::write(data.join("hope.db"), b"").unwrap();
         let lower = PathBuf::from(data.to_string_lossy().to_lowercase());
         if lower.exists() {
-            for p in [lower.join("dunebot.db"), lower.join("HISTORY").join("new.mdx"), lower.join("NewDir").join("x.txt")] {
+            for p in [lower.join("hope.db"), lower.join("HISTORY").join("new.mdx"), lower.join("NewDir").join("x.txt")] {
                 assert!(denied(&resolve(&p.to_string_lossy(), Path::new("/")), &data).is_some(), "{p:?} got through");
             }
         }
@@ -601,12 +620,12 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_paths_reach_the_same_rules() {
-        let data = std::env::temp_dir().join(format!("DunebotWinTest{}", std::process::id()));
+        let data = std::env::temp_dir().join(format!("HopeWinTest{}", std::process::id()));
         let cwd = data.join("workspaces").join("abc");
         std::fs::create_dir_all(&cwd).unwrap();
-        std::fs::write(data.join("dunebot.db"), b"").unwrap();
+        std::fs::write(data.join("hope.db"), b"").unwrap();
         let upper = data.to_string_lossy().to_uppercase();
-        for raw in [r"..\..\dunebot.db".to_string(), "../../dunebot.db".to_string(), format!(r"{upper}\DUNEBOT.DB"), upper.replace('\\', "/") + "/history/x.mdx"] {
+        for raw in [r"..\..\hope.db".to_string(), "../../hope.db".to_string(), format!(r"{upper}\HOPE.DB"), upper.replace('\\', "/") + "/history/x.mdx"] {
             assert!(denied(&resolve(&raw, &cwd), &data).is_some(), "{raw} got through");
         }
         assert!(denied(&resolve(r"~\.ssh\id_ed25519", &cwd), &data).is_some());

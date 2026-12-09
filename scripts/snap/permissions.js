@@ -13,7 +13,7 @@
   // not an account's, and a Mac row only on a Mac). Then one row marked beta for a moment, so the
   // pill is drawn even while no feature is beta.
   const pilled = () => [...document.querySelectorAll("[data-permission-rows] span")].filter((s) => s.textContent === "Beta").map((s) => s.previousElementSibling?.textContent);
-  const drawn = (r) => !(r.mac && window.dunebot.platform !== "darwin") && rows.includes(r.label);
+  const drawn = (r) => !(r.mac && window.hope.platform !== "darwin") && rows.includes(r.label);
   const beta = { want: dm.get().modes.filter((r) => r.beta && drawn(r)).map((r) => r.label).sort(), got: pilled().sort() };
   const real = dm.get().modes;
   dm.set({ modes: real.map((r) => (r.action === "read-file" ? { ...r, beta: true } : r)) });
@@ -25,7 +25,7 @@
   beta.after = pilled();
   return {
     beta,
-    platform: window.dunebot.platform,
+    platform: window.hope.platform,
     notesRead: rows.includes("Read your notes"),
     notesWrite: rows.includes("Create notes"),
     mailRead: rows.includes("Read your Mail"),

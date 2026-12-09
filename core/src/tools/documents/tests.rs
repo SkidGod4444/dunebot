@@ -399,7 +399,7 @@ async fn a_crash_a_hang_or_a_crowd_gets_a_plain_answer() {
     assert!(Fail::TooSlow.say("x.pdf", Kind::Pdf, &Limits::default()).starts_with("x.pdf took too long to read (over 30 seconds)"));
 
     // Too big a file isn't opened.
-    let dir = std::env::temp_dir().join(format!("dunebot-docs-{}", crate::app::new_id()));
+    let dir = std::env::temp_dir().join(format!("hope-docs-{}", crate::app::new_id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("big.pdf");
     std::fs::write(&path, fixture!("plain.pdf")).unwrap();
@@ -418,7 +418,7 @@ async fn a_crash_a_hang_or_a_crowd_gets_a_plain_answer() {
 #[tokio::test]
 async fn read_file_reads_documents_under_the_file_rules() {
     let _turn = my_turn();
-    let root = std::env::temp_dir().join(format!("dunebot-docs-{}", crate::app::new_id()));
+    let root = std::env::temp_dir().join(format!("hope-docs-{}", crate::app::new_id()));
     let (data, docs) = (root.join("data"), root.join("docs"));
     std::fs::create_dir_all(docs.join(".ssh")).unwrap();
     std::fs::create_dir_all(&data).unwrap();
@@ -428,7 +428,7 @@ async fn read_file_reads_documents_under_the_file_rules() {
     std::fs::write(docs.join("notes.txt"), "plain words\n").unwrap();
     std::fs::write(docs.join(".ssh").join("lease.pdf"), fixture!("plain.pdf")).unwrap();
     std::fs::write(data.join("mine.pdf"), fixture!("plain.pdf")).unwrap();
-    let store = crate::store::Store::open(&data.join("dunebot.db")).unwrap();
+    let store = crate::store::Store::open(&data.join("hope.db")).unwrap();
     let app = std::sync::Arc::new(crate::app::App::new(crate::protocol::Out::start(), store, data.clone()));
     let thread = app.create_thread("claude", "Documents", Some(&docs.display().to_string())).unwrap();
     let read = |args: Value| {

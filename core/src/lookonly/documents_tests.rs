@@ -29,7 +29,7 @@ struct Place {
 impl Place {
     fn new(tag: &str) -> Place {
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos();
-        let root = std::env::temp_dir().join(format!("dunebot-doccmd-{tag}-{}-{nanos}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("hope-doccmd-{tag}-{}-{nanos}", std::process::id()));
         let data = root.join("data");
         std::fs::create_dir_all(root.join("sub")).unwrap();
         std::fs::create_dir_all(root.join("textonly/deeper")).unwrap();

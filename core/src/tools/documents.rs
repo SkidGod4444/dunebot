@@ -407,7 +407,7 @@ pub async fn read(path: &Path, shown: &str, kind: Kind, size: u64, ask: &Ask) ->
 async fn read_with(path: &Path, shown: &str, kind: Kind, size: u64, ask: &Ask, lim: &Limits) -> Result<String, String> {
     let name = name_of(path);
     if size > lim.file {
-        eprintln!("dunebot-core: read_file: {} not read ({} MB, over the limit)", kind.label(), size / (1024 * 1024));
+        eprintln!("hope-core: read_file: {} not read ({} MB, over the limit)", kind.label(), size / (1024 * 1024));
         return Err(format!(
             "{name} is {} MB; Hope reads documents up to {} MB.",
             size.div_ceil(1024 * 1024),
@@ -428,7 +428,7 @@ async fn read_with(path: &Path, shown: &str, kind: Kind, size: u64, ask: &Ask, l
     let got = match got {
         Ok(Ok(Ok(g))) => g,
         Ok(Ok(Err(f))) | Err(f) => {
-            eprintln!("dunebot-core: read_file: {} not read ({})", kind.label(), f.kind());
+            eprintln!("hope-core: read_file: {} not read ({})", kind.label(), f.kind());
             return Err(f.say(&name, kind, lim));
         }
         Ok(Err(io)) => return Err(io),
@@ -436,11 +436,11 @@ async fn read_with(path: &Path, shown: &str, kind: Kind, size: u64, ask: &Ask, l
     match present(&name, shown, kind, &got, ask, lim) {
         Ok((text, chars, cut)) => {
             let units = kind.unit().map(|u| format!(", {} {}", got.total, plural(got.total, u))).unwrap_or_default();
-            eprintln!("dunebot-core: read_file: {}{units}, {chars} characters shown{}", kind.label(), if cut { ", cut" } else { "" });
+            eprintln!("hope-core: read_file: {}{units}, {chars} characters shown{}", kind.label(), if cut { ", cut" } else { "" });
             Ok(text)
         }
         Err(f) => {
-            eprintln!("dunebot-core: read_file: {} not read ({})", kind.label(), f.kind());
+            eprintln!("hope-core: read_file: {} not read ({})", kind.label(), f.kind());
             Err(f.say(&name, kind, lim))
         }
     }

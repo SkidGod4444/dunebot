@@ -154,7 +154,7 @@ impl Hand {
     pub async fn connect(fd: OwnedFd, gone: mpsc::UnboundedSender<()>) -> Result<Hand, String> {
         let ctx = ei::Context::new(UnixStream::from(fd)).map_err(|e| e.to_string())?;
         let (conn, mut events) = ctx
-            .handshake_tokio("dunebot", ei::handshake::ContextType::Sender)
+            .handshake_tokio("hope", ei::handshake::ContextType::Sender)
             .await
             .map_err(|e| format!("handshake: {e}"))?;
         let state = Rc::new(RefCell::new(Devices::default()));
@@ -525,8 +525,8 @@ fn desktop_state(keys: &Keys) -> Result<Mods, String> {
 /// Caps Lock's light on any keyboard (the kernel's LED files, readable by every user): Some(on), or
 /// None when no keyboard has one.
 fn caps_light() -> Option<bool> {
-    // DUNEBOT_WL_LEDS: another folder laid out the same way (the helper's test; a container has none).
-    let dir = std::env::var_os("DUNEBOT_WL_LEDS").filter(|v| !v.is_empty()).unwrap_or_else(|| "/sys/class/leds".into());
+    // HOPE_WL_LEDS: another folder laid out the same way (the helper's test; a container has none).
+    let dir = std::env::var_os("HOPE_WL_LEDS").filter(|v| !v.is_empty()).unwrap_or_else(|| "/sys/class/leds".into());
     let dir = std::fs::read_dir(dir).ok()?;
     let mut seen = None;
     for e in dir.flatten() {
@@ -538,9 +538,9 @@ fn caps_light() -> Option<bool> {
     seen
 }
 
-/// `DUNEBOT_WL_DEBUG=1`: what libei says, on stderr (never keys typed, only layouts and state).
+/// `HOPE_WL_DEBUG=1`: what libei says, on stderr (never keys typed, only layouts and state).
 pub(crate) fn debug() -> bool {
-    std::env::var_os("DUNEBOT_WL_DEBUG").is_some_and(|v| !v.is_empty() && v != "0")
+    std::env::var_os("HOPE_WL_DEBUG").is_some_and(|v| !v.is_empty() && v != "0")
 }
 
 fn keysym_of(ch: char) -> u32 {

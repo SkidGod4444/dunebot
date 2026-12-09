@@ -1,5 +1,5 @@
 // Dictation end to end with nothing real touched: the core (core/src/dictation.rs) is fed words as if
-// just said (DUNEBOT_DICTATION_TEST, no microphone), asks the app to type them, and electron/input.mjs
+// just said (HOPE_DICTATION_TEST, no microphone), asks the app to type them, and electron/input.mjs
 // types them into a fake addon, as main.mjs's inputForCore does. Checks the words arrive exactly, that a
 // refusal (Hope's own window has the keyboard, Accessibility off) types nothing and gives the card
 // one sentence, that nothing heard types nothing, that dictation's stop/cancel leave other listening
@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { createInput } from "../electron/input.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const bin = process.argv[2] ?? path.join(root, "core", "target", "debug", process.platform === "win32" ? "dunebot-core.exe" : "dunebot-core");
+const bin = process.argv[2] ?? path.join(root, "core", "target", "debug", process.platform === "win32" ? "hope-core.exe" : "hope-core");
 if (!fs.existsSync(bin)) throw new Error(`build the core first (bun run core): ${bin}`);
 
 // This system's key, and whether its typing takes up to 20 characters in one key event (macOS,
@@ -30,8 +30,8 @@ const ok = (cond, what) => {
 
 /** A core over stdio: calls, and every event kept in order. */
 function startCore(env) {
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-dictation-"));
-  const p = spawn(bin, [], { env: { ...process.env, DUNEBOT_DATA_DIR: data, ...env }, stdio: ["pipe", "pipe", "pipe"] });
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "hope-dictation-"));
+  const p = spawn(bin, [], { env: { ...process.env, HOPE_DATA_DIR: data, ...env }, stdio: ["pipe", "pipe", "pipe"] });
   let stderr = "";
   p.stderr.on("data", (d) => (stderr += d));
   const events = [];
@@ -112,7 +112,7 @@ const input = createInput({
 });
 const INPUTS = { type: input.typeText, keys: input.pressKeys };
 
-const core = startCore({ DUNEBOT_DICTATION_TEST: "1" });
+const core = startCore({ HOPE_DICTATION_TEST: "1" });
 const asked = [];
 core.onEvent = async (m) => {
   if (m.event !== "input.do") return;
@@ -234,7 +234,7 @@ const outcome = (from) => core.wait((m) => m.event === "dictation.state" && m.st
   const r = await core.call("prefs.set", { key: "dictation", value: "off" });
   const ready = await core.wait((m) => m.event === "dictation.ready" && core.events.indexOf(m) >= from);
   ok(r.result?.prefs?.dictation === "off" && ready.on === false && ready.keys === KEY, `turned off: saved, and the app told (${JSON.stringify(ready)})`);
-  ok(ready.available === false, "no key watching in this run (DUNEBOT_CHORD unset)");
+  ok(ready.available === false, "no key watching in this run (HOPE_CHORD unset)");
 }
 
 // 7. Pages can't make these calls (main.mjs's allow list), and the core keeps the words out of its log.

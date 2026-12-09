@@ -1,7 +1,7 @@
 """Real agent turns asking about a folder, the way the bar asks (spoken): the agent must answer with
-Dunebot's folder tool, which never asks, not with a command (which asks). Any card that would ask
+Hope's folder tool, which never asks, not with a command (which asks). Any card that would ask
 the user is declined and counts as a failure. Uses a made-up folder, never the user's own files.
-Usage: python3 -I core_look_turn.py <core> <data-dir> [agent] [runs]   (DUNEBOT_CODEMAX: a codemax with `serve`)"""
+Usage: python3 -I core_look_turn.py <core> <data-dir> [agent] [runs]   (HOPE_CODEMAX: a codemax with `serve`)"""
 import json, os, queue, shutil, subprocess, sys, tempfile, threading, time
 core, data = sys.argv[1], sys.argv[2]
 agent = sys.argv[3] if len(sys.argv) > 3 else "claude"
@@ -9,7 +9,7 @@ runs = int(sys.argv[4]) if len(sys.argv) > 4 else 3
 results = []
 
 # 37 files at the top, 83 more in three subfolders (120 in all), plus a hidden folder it must not count.
-home = tempfile.mkdtemp(prefix="dunebot-look-")
+home = tempfile.mkdtemp(prefix="hope-look-")
 inbox = os.path.join(home, "Inbox")
 for sub, n in [("", 37), ("scans", 20), ("photos", 30), ("photos/2025", 33)]:
     os.makedirs(os.path.join(inbox, sub), exist_ok=True)
@@ -21,7 +21,7 @@ open(os.path.join(inbox, ".cache", "skip.txt"), "w").write("x")
 class Core:
     def __init__(self):
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
-                                  env=dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0"), text=True, bufsize=1)
+                                  env=dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0"), text=True, bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.asked = []
         threading.Thread(target=lambda: [self.q.put(json.loads(l)) for l in self.p.stdout], daemon=True).start()
         self.wait(lambda m: m.get("event") == "ready", 10)
