@@ -40,7 +40,8 @@ and every action goes through one gate that asks you first when it's risky.
   where your text cursor is.
 - **Uses the agent you have.** codemax, included in every download, runs it with Hope's tools
   only: its own file and shell tools are switched off. Or save your own Anthropic or OpenAI API key
-  in Settings › AI, and Hope runs the agent itself.
+  in Settings › AI, and Hope runs the agent itself: on Claude, Opus 5.5 for your main agent and your
+  chats, Sonnet 5.5 or Haiku 5.5 for your bots.
 - **Asks before it acts.** Each kind of action is Auto, Ask, Always or Never, and the risky ones show
   a card first ([Safety](docs/safety.md)).
 - **Knows your Mac.** Apple Notes, Mail, Calendar, Reminders, Shortcuts, your browser's front tab

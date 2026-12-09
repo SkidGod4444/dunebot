@@ -53,6 +53,9 @@ pub struct Bot {
     pub may: Vec<String>,
     pub created_at: i64,
     pub updated_at: i64,
+    /// On the Claude API engine, the model it runs on (one of `api_agent::BOT_MODELS`); empty on
+    /// other engines, whose app picks the model.
+    pub model: String,
 }
 
 impl Bot {
@@ -183,8 +186,9 @@ fn words_list(items: &[&str]) -> String {
     }
 }
 
-/// Adds a bot (no `id`) or changes one: `name`, `role`, `engine`, and `may` (action keys; all of
-/// them when left out).
+/// Adds a bot (no `id`) or changes one: `name`, `role`, `engine`, `may` (action keys; all of
+/// them when left out), and `model` on the Claude API engine (what it had, or the first of
+/// `api_agent::BOT_MODELS`, when left out).
 pub fn save(app: &App, p: &Value) -> anyhow::Result<Bot> {
     let text = |k: &str| p.get(k).and_then(Value::as_str).unwrap_or("");
     let name = one_line(&text("name").chars().filter(|c| !c.is_control()).collect::<String>(), usize::MAX);
@@ -229,6 +233,7 @@ pub fn save(app: &App, p: &Value) -> anyhow::Result<Bot> {
         Some(_) => bail!("\"may\" must be a list of actions"),
     };
     let bots = all(app);
+    let model = bot_model_to_save(text("model").trim(), engine, id.and_then(|id| bots.iter().find(|b| b.id == id)))?;
     if bots.iter().any(|b| Some(b.id.as_str()) != id && b.name.to_lowercase() == name.to_lowercase()) {
         bail!("You already have a bot called {name}.");
     }
@@ -236,19 +241,43 @@ pub fn save(app: &App, p: &Value) -> anyhow::Result<Bot> {
     let (bot, added) = match id {
         Some(id) => {
             let old = bots.iter().find(|b| b.id == id).ok_or_else(|| anyhow!("That bot no longer exists."))?;
-            (Bot { id: old.id.clone(), name, role, engine: engine.into(), may, created_at: old.created_at, updated_at: now }, false)
+            (Bot { id: old.id.clone(), name, role, engine: engine.into(), may, created_at: old.created_at, updated_at: now, model }, false)
         }
         None => {
             if bots.len() >= MAX_BOTS {
                 bail!("That's {MAX_BOTS} bots already. Delete one first.");
             }
-            (Bot { id: format!("bot-{}", new_id()), name, role, engine: engine.into(), may, created_at: now, updated_at: now }, true)
+            (Bot { id: format!("bot-{}", new_id()), name, role, engine: engine.into(), may, created_at: now, updated_at: now, model }, true)
         }
     };
     app.db(|d| d.bot_put(&bot))?;
     let _ = app.db(|d| d.ledger_add(None, "bot", &bot.name, if added { "added" } else { "changed" }, &one_line(&bot.role, 200)));
     changed(app);
     Ok(bot)
+}
+
+/// The model a bot keeps: on the Claude API engine one of `api_agent::BOT_MODELS` (none given: what
+/// it had there, else the first); on any other engine none, since that agent's own app picks it.
+fn bot_model_to_save(given: &str, engine: &str, old: Option<&Bot>) -> anyhow::Result<String> {
+    if engine != crate::api_agent::CLAUDE_ENGINE {
+        return Ok(String::new());
+    }
+    let models = crate::api_agent::BOT_MODELS;
+    if given.is_empty() {
+        let kept = old.filter(|b| b.engine == engine && models.iter().any(|m| m.0 == b.model)).map(|b| b.model.clone());
+        return Ok(kept.unwrap_or_else(|| models[0].0.to_string()));
+    }
+    match models.iter().find(|m| m.0 == given) {
+        Some(m) => Ok(m.0.to_string()),
+        None => bail!("A bot on Claude runs on {}.", models.iter().map(|m| m.1).collect::<Vec<_>>().join(" or ")),
+    }
+}
+
+/// The model a bot's chat runs on, if the agent is a bot on the Claude API engine
+/// (api_agent::model_for).
+pub fn bot_model(app: &App, agent: &str) -> Option<String> {
+    let b = get(app, agent).filter(|b| b.engine == crate::api_agent::CLAUDE_ENGINE)?;
+    Some(if b.model.is_empty() { crate::api_agent::BOT_MODELS[0].0.to_string() } else { b.model })
 }
 
 /// Removes a bot. Its chats stay (they can't take new messages); the bar's pick, if it was this bot,
@@ -660,6 +689,7 @@ mod tests {
                 name: v["name"].as_str().unwrap().into(),
                 role: v["role"].as_str().unwrap().into(),
                 engine: v["engine"].as_str().unwrap().into(),
+                model: v["model"].as_str().unwrap().into(),
                 may: v["may"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect(),
                 created_at: v["createdAt"].as_i64().unwrap(),
                 updated_at: v["updatedAt"].as_i64().unwrap(),
@@ -700,6 +730,51 @@ mod tests {
 
     async fn ended(app: &App, chat: &str) {
         until("the turn to end", 20, || !busy(app, chat)).await;
+    }
+
+    #[tokio::test]
+    async fn working_agents_run_on_sonnet_or_haiku_and_the_main_agent_on_settings_model() {
+        use crate::api_agent::{model_for, CLAUDE_ENGINE};
+        let mut r = Rig::new();
+        // A bot on Claude: Sonnet 5.5 unless Haiku 5.5 is picked, and nothing else.
+        let w = r.call("bots.save", json!({ "name": "Writer", "role": "Writes", "engine": CLAUDE_ENGINE })).await.unwrap();
+        assert_eq!(w["model"], "claude-sonnet-5-5");
+        let q = r.call("bots.save", json!({ "name": "Quick", "role": "Checks", "engine": CLAUDE_ENGINE, "model": "claude-haiku-5-5" })).await.unwrap();
+        assert_eq!(q["model"], "claude-haiku-5-5");
+        for model in ["claude-opus-5-5", "gpt-6.2-astra", "haiku"] {
+            let e = r.call("bots.save", json!({ "name": "Big", "role": "x", "engine": CLAUDE_ENGINE, "model": model })).await.unwrap_err();
+            assert!(e.contains("Sonnet 5.5 or Haiku 5.5"), "{model}: {e}");
+        }
+        // An edit that names no model keeps it; on another engine (its own app picks) there is none.
+        let q2 = r.call("bots.save", json!({ "id": q["id"], "name": "Quick", "role": "Checks more", "engine": CLAUDE_ENGINE })).await.unwrap();
+        assert_eq!(q2["model"], "claude-haiku-5-5");
+        let o = r.call("bots.save", json!({ "name": "Other", "role": "Asks OpenAI", "engine": "openai-api", "model": "claude-haiku-5-5" })).await.unwrap();
+        assert_eq!(o["model"], "");
+        let back = r.call("bots.save", json!({ "id": q["id"], "name": "Quick", "role": "Checks", "engine": "claude" })).await.unwrap();
+        assert_eq!(back["model"], "", "off Claude's API, no model kept");
+        let q3 = r.call("bots.save", json!({ "id": q["id"], "name": "Quick", "role": "Checks", "engine": CLAUDE_ENGINE })).await.unwrap();
+        assert_eq!(q3["model"], "claude-sonnet-5-5", "back on it, the default");
+        r.call("bots.save", json!({ "id": q["id"], "name": "Quick", "role": "Checks", "engine": CLAUDE_ENGINE, "model": "claude-haiku-5-5" })).await.unwrap();
+
+        let id = |v: &Value| v["id"].as_str().unwrap().to_string();
+        let chat = |agent: &str| r.app.create_thread(agent, "t", None).unwrap();
+        let (writer, quick, other, plain) = (chat(&id(&w)), chat(&id(&q)), chat(&id(&o)), chat(CLAUDE_ENGINE));
+        // A bot's chat (a handoff runs in one of the bot's own) uses its model; any other chat, Settings › AI's.
+        assert_eq!(model_for(&r.app, &writer, "anthropic"), "claude-sonnet-5-5");
+        assert_eq!(model_for(&r.app, &quick, "anthropic"), "claude-haiku-5-5");
+        assert_eq!(model_for(&r.app, &plain, "anthropic"), "claude-opus-5-5");
+        assert_eq!(model_for(&r.app, &other, "openai"), "gpt-6.2-astra");
+        r.app.set_pref("agent.anthropicModel", "claude-fable-5-2").unwrap();
+        assert_eq!(model_for(&r.app, &plain, "anthropic"), "claude-fable-5-2");
+        assert_eq!(model_for(&r.app, &quick, "anthropic"), "claude-haiku-5-5", "Settings doesn't move a bot");
+        // The main agent keeps Settings' model even when it runs on a bot.
+        r.app.main_agent(Some(&quick.id)).unwrap();
+        assert_eq!(model_for(&r.app, &quick, "anthropic"), "claude-fable-5-2");
+        assert_eq!(model_for(&r.app, &chat(&id(&q)), "anthropic"), "claude-haiku-5-5", "the bot's other chats keep its own");
+        // A bot from before has none stored: Sonnet 5.5.
+        let old = Bot { model: String::new(), ..all(&r.app).into_iter().find(|b| b.name == "Writer").unwrap() };
+        r.app.db(|d| d.bot_put(&old)).unwrap();
+        assert_eq!(model_for(&r.app, &writer, "anthropic"), "claude-sonnet-5-5");
     }
 
     #[tokio::test]

@@ -36,6 +36,15 @@ pub const ENGINES: [(&str, &str, &str, &str); 2] = [
     ("openai-api", "OpenAI (your API key)", "openai", "gpt-6.2-astra"),
 ];
 
+/// The Claude API engine's id.
+pub const CLAUDE_ENGINE: &str = "anthropic-api";
+
+/// What a working agent (a bot, and the chats it's handed tasks in) runs on there: (model, name
+/// shown), the first the default. The main agent and the user's own chats keep Settings › AI's
+/// model. The user's choice (2026-12-09): Opus 5.5 for the main agent, Sonnet 5.5 or Haiku 5.5 for
+/// the working agents.
+pub const BOT_MODELS: [(&str, &str); 2] = [("claude-sonnet-5-5", "Sonnet 5.5"), ("claude-haiku-5-5", "Haiku 5.5")];
+
 /// How long the app has to start the agent and for it to connect.
 const START_WAIT: Duration = Duration::from_secs(30);
 /// A reopened chat's earlier messages handed to a new agent: at most this many, this many characters.
@@ -186,7 +195,15 @@ pub fn history(app: &App, thread: &Thread) -> Value {
     Value::Array(kept)
 }
 
+/// The model this chat runs on: a bot's own on Claude, except in the main agent's chat, which keeps
+/// Settings › AI's model whatever it runs on; every other chat, Settings › AI's.
+pub fn model_for(app: &App, thread: &Thread, provider: &str) -> String {
+    let main = app.main_thread().is_some_and(|m| m.id == thread.id);
+    let bot = (provider == "anthropic" && !main).then(|| crate::team::bot_model(app, &thread.agent)).flatten();
+    bot.unwrap_or_else(|| model(app, provider))
+}
+
 /// `configure`'s extra fields for this engine.
 pub fn configure_fields(app: &App, thread: &Thread, provider: &str) -> Value {
-    json!({ "provider": provider, "model": model(app, provider), "history": history(app, thread) })
+    json!({ "provider": provider, "model": model_for(app, thread, provider), "history": history(app, thread) })
 }

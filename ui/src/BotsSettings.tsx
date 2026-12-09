@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { agentName, call, errorText, loadAgents, toast, useStore } from "./store";
-import { MAY, MAY_ACCOUNTS, MAY_NEW, mayText, useBots, type Bot } from "./bots";
+import { BOT_MODELS, CLAUDE_ENGINE, MAY, MAY_ACCOUNTS, MAY_NEW, mayText, modelText, useBots, type Bot } from "./bots";
 import { AgentAvatar, DeleteButton } from "./parts";
 
-type Draft = { id?: string; name: string; role: string; engine: string; may: string[] };
+type Draft = { id?: string; name: string; role: string; engine: string; may: string[]; model: string };
 
 
 /** Permissions › Bots: the user's own bots, each with a role and the engine it runs on (core/src/team.rs). */
@@ -47,14 +47,15 @@ export function BotsSettings() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14.5px] font-medium text-ink">{b.name}</p>
                 <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink/70 select-text">{b.role}</p>
-                <p className="mt-1 truncate text-[12px] text-muted" title={`Runs on ${agentName(b.engine)} · ${mayText(b.may)}`}>
-                  Runs on {agentName(b.engine)} · {mayText(b.may)}
+                <p className="mt-1 truncate text-[12px] text-muted" title={`Runs on ${agentName(b.engine)}${modelText(b.engine, b.model)} · ${mayText(b.may)}`}>
+                  Runs on {agentName(b.engine)}
+                  {modelText(b.engine, b.model)} · {mayText(b.may)}
                 </p>
               </div>
               <button
                 title="Edit this bot"
                 aria-label={`Edit ${b.name}`}
-                onClick={() => setDraft({ id: b.id, name: b.name, role: b.role, engine: b.engine, may: b.may })}
+                onClick={() => setDraft({ id: b.id, name: b.name, role: b.role, engine: b.engine, may: b.may, model: b.model })}
                 className="grid size-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-black/5 hover:text-ink"
               >
                 <Pencil size={14} />
@@ -67,7 +68,7 @@ export function BotsSettings() {
       </div>
       {!draft && (
         <button
-          onClick={() => setDraft({ name: "", role: "", engine: firstEngine(), may: MAY_NEW })}
+          onClick={() => setDraft({ name: "", role: "", engine: firstEngine(), may: MAY_NEW, model: "" })}
           className="mt-3 flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-[13.5px] font-medium text-ink hover:border-muted/50"
         >
           <Plus size={15} /> New bot
@@ -98,7 +99,9 @@ function Editor({
     if (!ready) return;
     setSaving(true);
     try {
-      await call("bots.save", { ...(draft.id ? { id: draft.id } : {}), name: draft.name, role: draft.role, engine: draft.engine, may: draft.may });
+      // The model counts only on the Claude API engine (empty: what it had, else Sonnet 5.5).
+      const model = draft.engine === CLAUDE_ENGINE ? draft.model : "";
+      await call("bots.save", { ...(draft.id ? { id: draft.id } : {}), name: draft.name, role: draft.role, engine: draft.engine, may: draft.may, model });
       onDone();
     } catch (e) {
       toast(errorText(e));
@@ -127,6 +130,23 @@ function Editor({
           ))}
         </select>
       </div>
+      {draft.engine === CLAUDE_ENGINE && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Model"
+            value={BOT_MODELS.some(([m]) => m === draft.model) ? draft.model : BOT_MODELS[0][0]}
+            onChange={(e) => onChange({ ...draft, model: e.target.value })}
+            className={`${field} h-9 w-60`}
+          >
+            {BOT_MODELS.map(([m, name]) => (
+              <option key={m} value={m}>
+                On {name}
+              </option>
+            ))}
+          </select>
+          <p className="text-[12px] text-muted">Your main agent stays on the model in Settings › AI.</p>
+        </div>
+      )}
       <textarea
         aria-label="Role"
         rows={2}
