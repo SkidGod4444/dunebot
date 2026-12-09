@@ -59,14 +59,14 @@ const SHOTS = [
     DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-click.js"),
   }],
   // Teaching: the test agent points at a tab in a stand-in picture, looks again, then clicks under the
-  // highlight (stand-ins); the click must not be refused as Dune Bot's own window (check_pointer.mjs).
+  // highlight (stand-ins); the click must not be refused as Hope's own window (check_pointer.mjs).
   ["pointer", "pointer", {
     DUNEBOT_SCREEN_STUB: path.join(root, "electron", "assets", "icon.png"),
     DUNEBOT_INPUT_STUB: "1",
     DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "pointer.js"),
   }],
   // Dictation: words as if just said (no microphone) typed through the app's stand-in keyboard; then
-  // with Dune Bot's own window holding the keyboard, nothing typed and the card says why.
+  // with Hope's own window holding the keyboard, nothing typed and the card says why.
   ["caption-dictation", "caption", { DUNEBOT_INPUT_STUB: "1", DUNEBOT_DICTATION_TEST: "1", DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-dictation.js") }],
   ["caption-dictation-refused", "caption", {
     DUNEBOT_INPUT_STUB: "1",
@@ -260,12 +260,12 @@ for (const theme of ["light", "dark"])
         if (states !== "typing,typed") why.push(`the card was told ${states || "nothing"}`);
         if (!/dictation typed, 19 characters/.test(log)) why.push("no \"dictation typed\" line in the log");
       } else {
-        if (typed) why.push("it typed, though Dune Bot's own window had the keyboard");
-        if (!/input: type: Dune Bot's own window has the keyboard/.test(log)) why.push("typeText's refusal isn't in the log");
+        if (typed) why.push("it typed, though Hope's own window had the keyboard");
+        if (!/input: type: Hope's own window has the keyboard/.test(log)) why.push("typeText's refusal isn't in the log");
         if (states !== "typing,refused") why.push(`the card was told ${states || "nothing"}`);
         if (!/own windows/.test(res?.note ?? "")) why.push(`the card showed "${res?.note ?? ""}"`);
       }
-      if (/Hello from Dune Bot/.test(log)) why.push("the words are in the log");
+      if (/Hello from Hope/.test(log)) why.push("the words are in the log");
       if (why.length) problems.push(`${name} ${theme}: ${why.join("; ")} (${JSON.stringify(res)})\n${log.split("\n").filter((l) => /dictation|input/.test(l)).slice(-8).join("\n")}`);
       else note += name === "caption-dictation" ? ` typed (stand-in)${res.typingShown ? ", \"Typing…\" shown" : ""}` : " refused, the card said why";
     }
@@ -437,7 +437,7 @@ for (const theme of ["light", "dark"])
         res.before?.line === false &&
         res.off === "off" &&
         res.on === "on" &&
-        /^Dune Bot 9\.9\.9 is out\./.test(res.line ?? "") &&
+        /^Hope 9\.9\.9 is out\./.test(res.line ?? "") &&
         res.link === "https://github.com/SkidGod4444/dunebot/releases/latest" &&
         !/updates: /.test(log);
       if (!ok) problems.push(`${name} ${theme}: the updates switch or its line (${JSON.stringify(res)}; log ${log.includes("updates: ") ? "asked GitHub" : "asked nothing"})`);
@@ -601,7 +601,7 @@ for (const theme of ["light", "dark"])
       const printed = log.split(/\r?\n/).filter((l) => /^\d\d:\d\d:\d\d\.\d{3} dunebot: |^dunebot-core: /.test(l));
       const missing = printed.filter((l) => !kept.has(l));
       const why = [];
-      if (!/^=== Dune Bot \S+ started /m.test(text)) why.push("no start line in the file");
+      if (!/^=== Hope \S+ started /m.test(text)) why.push("no start line in the file");
       if (!/^\d\d:\d\d:\d\d\.\d{3} dunebot: turn started$/m.test(text)) why.push("no app line (turn started) in the file");
       if (!/^dunebot-core: a turn crashed/m.test(text)) why.push("no core line (a turn crashed) in the file");
       if (!/dunebot-core: a turn crashed/.test(log)) why.push("the core's line no longer reaches the app's output");

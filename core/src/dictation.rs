@@ -19,7 +19,7 @@
 //! nothing, and the left-hand key never counts.
 //!
 //! The words are typed by the app (`App::input`, kind "type"), the same way and with the same refusals
-//! as an agent's type_text: never into Dune Bot's own windows, never into an app run as administrator
+//! as an agent's type_text: never into Hope's own windows, never into an app run as administrator
 //! on Windows, and macOS's Accessibility asked for the same way. What was said is never logged, only
 //! how long it was.
 //!
@@ -118,7 +118,7 @@ fn capital(s: &str) -> String {
     c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
 }
 /// What a recording from `source` becomes (voice.rs): a dictation types English whatever you speak
-/// (Hindi said, English typed: the user's choice, 2026-11-21); talking to Dune Bot keeps your words
+/// (Hindi said, English typed: the user's choice, 2026-11-21); talking to Hope keeps your words
 /// as said. A dictation taken over by a hold to talk (`takes_over`) is talk's from then on.
 pub fn words_for(source: &str) -> crate::sarvam::Words {
     if source == SOURCE { crate::sarvam::Words::English } else { crate::sarvam::Words::AsSaid }
@@ -325,7 +325,7 @@ fn poll(on_fire: impl Fn(Fire), mut sample: impl FnMut(u64) -> Sample) {
             (w, key) = (Watch::spoiled(), chosen());
         }
         let holding = w.listening(key);
-        // Off: a hold under way ends without typing. While Dune Bot types or clicks (for an agent, or
+        // Off: a hold under way ends without typing. While Hope types or clicks (for an agent, or
         // what you just said), nothing new starts: what's held is part of its keys.
         if !on() || (keys::input_busy() && !holding) {
             if holding && !on() {
@@ -403,9 +403,9 @@ fn nothing_note(note: Option<&str>) -> String {
 pub fn refusal(err: &str) -> String {
     let has = |s: &str| err.contains(s);
     let said = if has("never types into itself") {
-        "Nothing typed: Dune Bot never types into its own windows, so click where the words go first."
+        "Nothing typed: Hope never types into its own windows, so click where the words go first."
     } else if has("Accessibility") {
-        "Nothing typed: turn Dune Bot on in System Settings › Accessibility (open now), then try again."
+        "Nothing typed: turn Hope on in System Settings › Accessibility (open now), then try again."
     } else if has("Wayland") {
         "Nothing typed: this Linux desktop (Wayland) doesn't let apps type into other apps."
     } else if has("administrator") {
@@ -421,7 +421,7 @@ pub fn refusal(err: &str) -> String {
     } else if has("isn't available on this system") || has("couldn't reach this computer's mouse and keyboard") {
         "Nothing typed: typing for you isn't available on this computer."
     } else {
-        "Dune Bot couldn't type what you said."
+        "Hope couldn't type what you said."
     };
     said.to_string()
 }
@@ -847,18 +847,18 @@ mod tests {
     #[test]
     fn refusals_become_one_sentence() {
         let cases = [
-            ("Dune Bot's own window has the keyboard, and Dune Bot never types into itself. Click the place the text or keys should go first (look_at_screen, then click), then try again.", "own windows"),
-            ("Dune Bot is the app in front, and Dune Bot never types into itself. Click the place the text or keys should go first (look_at_screen, then click), then try again.", "own windows"),
-            ("Dune Bot can't use the mouse or keyboard yet: macOS needs Dune Bot turned on in System Settings → Privacy & Security → Accessibility (open on the user's screen now). Ask the user to turn it on, then try again.", "Accessibility"),
+            ("Hope's own window has the keyboard, and Hope never types into itself. Click the place the text or keys should go first (look_at_screen, then click), then try again.", "own windows"),
+            ("Hope is the app in front, and Hope never types into itself. Click the place the text or keys should go first (look_at_screen, then click), then try again.", "own windows"),
+            ("Hope can't use the mouse or keyboard yet: macOS needs Hope turned on in System Settings → Privacy & Security → Accessibility (open on the user's screen now). Ask the user to turn it on, then try again.", "Accessibility"),
             ("This Linux desktop runs Wayland, which doesn't let apps move the pointer or type into other apps. Tell the user what to do instead.", "Wayland"),
             ("The app in front changed since the dictation began, so nothing was typed.", "another app was in front"),
             ("The app in front runs as administrator, and Windows doesn't let other apps type into it. Ask the user to type this themselves.", "administrator"),
             ("Nothing was typed: the keyboard layout in use (de) has no key for \"ß\". Tell the user: switching to a layout that has them, then asking again, fixes this.", "keyboard layout"),
-            ("The user moved the mouse while Dune Bot was using it, so Dune Bot stopped. Don't do it again unless they ask.", "mouse moved"),
+            ("The user moved the mouse while Hope was using it, so Hope stopped. Don't do it again unless they ask.", "mouse moved"),
             ("The mouse and keyboard are off in this test run.", "test run"),
             ("Using the mouse and keyboard for the user isn't available on this system yet. Tell the user what to do instead.", "isn't available"),
-            ("Dune Bot couldn't do it: the app didn't answer, so it was told to stop.", "couldn't type what you said"),
-            ("Dune Bot couldn't type that.", "couldn't type what you said"),
+            ("Hope couldn't do it: the app didn't answer, so it was told to stop.", "couldn't type what you said"),
+            ("Hope couldn't type that.", "couldn't type what you said"),
         ];
         for (err, want) in cases {
             let said = refusal(err);

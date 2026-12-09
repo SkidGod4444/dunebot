@@ -1,4 +1,4 @@
-//! What Dune Bot knows about each account it can connect: where the vendor's MCP server (or REST
+//! What Hope knows about each account it can connect: where the vendor's MCP server (or REST
 //! API) is, how its sign-in works, and which of its tools only read. Data only; the engine is in
 //! oauth.rs, remote.rs and x.rs.
 //!
@@ -15,14 +15,14 @@
 //!   <https://learn.microsoft.com/en-us/entra/identity-platform/reply-url> (a `localhost` redirect's port
 //!   isn't matched), and Graph's mail, calendar and drive references. Microsoft's own MCP servers for
 //!   mail and calendar (Work IQ, Agent 365) are for work accounts with a Copilot licence and an
-//!   admin's say-so, so Dune Bot calls Graph itself, with its own tools (microsoft.rs).
+//!   admin's say-so, so Hope calls Graph itself, with its own tools (microsoft.rs).
 
 use crate::{asked::Source, policy::Action};
 
 /// How the app signs in to the vendor.
 #[derive(Clone, Debug)]
 pub enum Auth {
-    /// Ask the MCP server where its sign-in is (RFC 9728, RFC 8414) and register Dune Bot there
+    /// Ask the MCP server where its sign-in is (RFC 9728, RFC 8414) and register Hope there
     /// (RFC 7591). Nothing for the user to set up. Notion.
     Discover,
     /// A client registered with the vendor beforehand (by whoever built this copy, or the user).
@@ -68,7 +68,7 @@ pub enum Kind {
     Mcp { url: String },
     /// X's REST API v2 (base URL, no trailing slash).
     XRest { base: String },
-    /// Microsoft Graph (base URL with its version, no trailing slash), through Dune Bot's own tools.
+    /// Microsoft Graph (base URL with its version, no trailing slash), through Hope's own tools.
     Graph { base: String },
 }
 
@@ -81,7 +81,7 @@ pub struct Vendor {
     pub resource: bool,
     /// Whether an authorization server may be plain http. Only the tests' stand-ins are.
     pub allow_http: bool,
-    /// A client id (and secret) built into this copy of Dune Bot, if any.
+    /// A client id (and secret) built into this copy of Hope, if any.
     pub builtin: Option<(String, Option<String>)>,
     /// What the user is told about setting it up (shown under Connect).
     pub help: &'static str,
@@ -188,7 +188,7 @@ pub fn reads(source: Source) -> &'static [&'static str] {
             "notion-memory-search",
         ],
         Source::X => &["search"],
-        // Dune Bot's own tools, each marked there (microsoft.rs).
+        // Hope's own tools, each marked there (microsoft.rs).
         Source::Microsoft => &[],
     }
 }
@@ -232,7 +232,7 @@ fn google(scopes: &[&str], help: &'static str, url: &str) -> Vendor {
     }
 }
 
-/// Dune Bot's own app registration with Microsoft (a public client: its ID isn't a secret, and
+/// Hope's own app registration with Microsoft (a public client: its ID isn't a secret, and
 /// it signs in personal and work or school accounts). Empty until the maintainer registers one (the
 /// pull request's "To turn it on"); a build can also set it with DUNEBOT_MICROSOFT_CLIENT_ID.
 const MICROSOFT_CLIENT_ID: &str = "";
@@ -245,7 +245,7 @@ fn microsoft_client() -> Option<String> {
         .map(String::from)
 }
 
-/// The scopes Dune Bot asks Microsoft for. Never Mail.Send: Dune Bot only drafts.
+/// The scopes Hope asks Microsoft for. Never Mail.Send: Hope only drafts.
 pub const MICROSOFT_SCOPES: [&str; 5] = ["offline_access", "User.Read", "Mail.ReadWrite", "Calendars.ReadWrite", "Files.Read"];
 
 /// DUNEBOT_MICROSOFT_STANDIN: a stand-in Microsoft on this computer (`http://127.0.0.1:<port>`, the
@@ -258,9 +258,9 @@ fn microsoft_standin() -> Option<String> {
 
 pub fn microsoft(login: &str, graph: &str, allow_http: bool, builtin: Option<String>) -> Vendor {
     let help = if builtin.is_some() {
-        "Microsoft asks in your browser which account to use and what Dune Bot may do. Personal accounts (Outlook.com, Hotmail) work; a work or school account may need its admins to approve Dune Bot first."
+        "Microsoft asks in your browser which account to use and what Hope may do. Personal accounts (Outlook.com, Hotmail) work; a work or school account may need its admins to approve Hope first."
     } else {
-        "Microsoft 365 isn't set up in this copy of Dune Bot yet: it has no Microsoft app of its own. If you made an app registration for it yourself (Azure portal › App registrations, a public client), paste its Application (client) ID. Its redirect URI, under Mobile and desktop applications, must be the one below."
+        "Microsoft 365 isn't set up in this copy of Hope yet: it has no Microsoft app of its own. If you made an app registration for it yourself (Azure portal › App registrations, a public client), paste its Application (client) ID. Its redirect URI, under Mobile and desktop applications, must be the one below."
     };
     Vendor {
         kind: Kind::Graph { base: graph.trim_end_matches('/').to_string() },
@@ -315,7 +315,7 @@ pub fn of(source: Source) -> Vendor {
             resource: true,
             allow_http: false,
             builtin: None,
-            help: "Notion asks you in your browser which pages Dune Bot may use. Nothing to set up first.",
+            help: "Notion asks you in your browser which pages Hope may use. Nothing to set up first.",
         },
         Source::Gmail => google(&["gmail.readonly", "gmail.compose", "gmail.modify"], GOOGLE_HELP, "https://gmailmcp.googleapis.com/mcp/v1"),
         Source::Calendar => google(

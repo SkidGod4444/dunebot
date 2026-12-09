@@ -142,8 +142,8 @@ export async function clipboardAnswer(cb, m) {
   return { status: "error", error: `no such clipboard request: ${String(m?.op).slice(0, 20)}` };
 }
 
-/** How Dune Bot runs on a Wayland desktop, from its environment and Electron's --ozone-platform:
- *  null (not Wayland), "native" (a Wayland app: Electron's default there since 38, so Dune Bot's), or
+/** How Hope runs on a Wayland desktop, from its environment and Electron's --ozone-platform:
+ *  null (not Wayland), "native" (a Wayland app: Electron's default there since 38, so Hope's), or
  *  "xwayland" (started with --ozone-platform=x11, or no Wayland session type to pick Wayland by). */
 export function waylandKind(env, ozone = "") {
   if (env.XDG_SESSION_TYPE !== "wayland" && !env.WAYLAND_DISPLAY) return null;
@@ -151,7 +151,7 @@ export function waylandKind(env, ozone = "") {
   return native ? "native" : "xwayland";
 }
 
-/** Whether a request is left untried on Wayland with no Dune Bot window in front. A native Wayland
+/** Whether a request is left untried on Wayland with no Hope window in front. A native Wayland
  *  app is shown the clipboard only while it's in front: behind, a read gets nothing, or what was
  *  offered when it was last in front (whose list of kinds may lack a password manager's mark, so
  *  the mark couldn't be trusted). And GNOME (mutter) drops a copy from an app that isn't in front,
@@ -160,17 +160,17 @@ export function waylandRefuses(kind, focused) {
   return kind === "native" && !focused;
 }
 
-/** Dune Bot's last copy on native Wayland, which it couldn't confirm took. When the copy is dropped
- *  (no key press or click in its window yet), Chromium still hands that text back to Dune Bot's own
+/** Hope's last copy on native Wayland, which it couldn't confirm took. When the copy is dropped
+ *  (no key press or click in its window yet), Chromium still hands that text back to Hope's own
  *  reads, even with its window in front and something else on the clipboard (seen on GNOME). */
 let unconfirmedCopy = null;
 
 /** The core's request answered, as main.mjs sends it back (`clipboard.result`), and the log's line
- *  (null: nothing to log). `wayland`: how Dune Bot runs on a Wayland desktop and whether one of its
+ *  (null: nothing to log). `wayland`: how Hope runs on a Wayland desktop and whether one of its
  *  windows is in front ({ kind: waylandKind(...), focused }), or null elsewhere. */
 export async function forCore(cb, m, { wayland = () => null } = {}) {
   const w = wayland();
-  // `early`: the user just sent a message from a Dune Bot window that names the clipboard, and the
+  // `early`: the user just sent a message from a Hope window that names the clipboard, and the
   // core asks for it now, before the bar closes and another app comes to the front (core/src/tools/
   // clipboard.rs). Only a native Wayland app needs that: anywhere else the agent's own read works
   // later, so nothing is read now.
@@ -185,7 +185,7 @@ export async function forCore(cb, m, { wayland = () => null } = {}) {
       answer = { status: "error", error: String(err?.message ?? err).replace(/\s+/g, " ").slice(0, 200) };
     }
   }
-  // Native Wayland, in front: GNOME takes the copy only after a key press or click in a Dune Bot window
+  // Native Wayland, in front: GNOME takes the copy only after a key press or click in a Hope window
   // (Chromium logs "No serial found for selection" and drops it otherwise), and Electron says it copied
   // either way: the core is told it's unconfirmed.
   if (w?.kind === "native" && m?.op === "write" && answer.status === "ok") {

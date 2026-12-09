@@ -15,7 +15,7 @@ pub enum Action {
     /// A click, scroll or drag on the screen for the user (the app does it; macOS asks once for
     /// Accessibility).
     Click,
-    /// Typing or a key or shortcut, into whatever app has the keyboard (never Dune Bot itself).
+    /// Typing or a key or shortcut, into whatever app has the keyboard (never Hope itself).
     Type,
     /// A ring with a short label around something on the screen, to show the user where it is
     /// (teaching: tools/teach.rs). It changes nothing.
@@ -26,7 +26,7 @@ pub enum Action {
     NotionWrite,
     CalendarWrite,
     XPost,
-    /// Reading the user's Apple Notes (macapps/notes.rs; macOS asks once to let Dune Bot control Notes).
+    /// Reading the user's Apple Notes (macapps/notes.rs; macOS asks once to let Hope control Notes).
     NotesRead,
     /// Creating a note in Apple Notes. Never changing, moving or deleting one.
     NotesWrite,
@@ -46,7 +46,7 @@ pub enum Action {
     RemindersWrite,
     /// Seeing the names of the user's Apple Shortcuts (macapps/shortcuts.rs).
     ShortcutsRead,
-    /// Running one of them. Asks every time (`once_only`): Dune Bot can't see what a shortcut does.
+    /// Running one of them. Asks every time (`once_only`): Hope can't see what a shortcut does.
     ShortcutsRun,
     /// The address and title of the front tab in the user's browser (macapps/browser.rs).
     BrowserRead,
@@ -196,7 +196,7 @@ impl Action {
             Action::ReadFile | Action::ListFolder | Action::SearchChats | Action::LookScreen | Action::Point => Mode::Always,
             // The user asked for the exact location from the system (2026-11-17); the system asks once itself.
             Action::FindLocation => Mode::Always,
-            // The user chose clicks without asking, through Dune Bot's own tool (2026-11-18); osascript,
+            // The user chose clicks without asking, through Hope's own tool (2026-11-18); osascript,
             // which can do far more than click, still asks under Auto.
             Action::Click => Mode::Always,
             // And typing and shortcuts without asking too (2026-11-18), though they can do whatever a
@@ -280,7 +280,7 @@ impl Action {
     }
 
     /// Asks every time: no "Always" in Permissions and no "for this chat" on the card (the user's
-    /// choice for Shortcuts, 2026-12-01: Dune Bot can't see what one does).
+    /// choice for Shortcuts, 2026-12-01: Hope can't see what one does).
     pub fn once_only(self) -> bool {
         self == Action::ShortcutsRun
     }
@@ -468,7 +468,7 @@ const WITH_FULL_DISK: &[&str] = &[
     "library/application support/com.apple.launchservicestemplateapp.dv",
 ];
 
-/// Whether Dune Bot has Full Disk Access (macOS), looked at again after 30 s: a folder macOS keeps
+/// Whether Hope has Full Disk Access (macOS), looked at again after 30 s: a folder macOS keeps
 /// from apps without it opens. Never elsewhere.
 pub fn full_disk() -> bool {
     #[cfg(test)]
@@ -508,7 +508,7 @@ thread_local! {
     static FULL_DISK_TEST: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
-/// Tests: as if Dune Bot had Full Disk Access, or not (this thread only).
+/// Tests: as if Hope had Full Disk Access, or not (this thread only).
 #[cfg(test)]
 pub fn pretend_full_disk(v: Option<bool>) {
     FULL_DISK_TEST.with(|c| c.set(v));
@@ -518,10 +518,10 @@ pub fn pretend_full_disk(v: Option<bool>) {
 pub fn denied(path: &Path, data_dir: &Path) -> Option<String> {
     let data = std::fs::canonicalize(data_dir).unwrap_or_else(|_| data_dir.to_path_buf());
     for d in [&data, &data_dir.to_path_buf()] {
-        // Chats' own work folders (workspaces/<chat>) live in the data folder; the rest is Dune Bot's.
+        // Chats' own work folders (workspaces/<chat>) live in the data folder; the rest is Hope's.
         let ws = d.join("workspaces");
         if path.starts_with(d) && !(path.starts_with(&ws) && path != ws) {
-            return Some("Dune Bot's own settings and approvals".into());
+            return Some("Hope's own settings and approvals".into());
         }
     }
     let name = path

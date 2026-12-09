@@ -1,4 +1,4 @@
-// Dune Bot's API agent: Claude or OpenAI with the user's own API key, through the Vercel AI SDK.
+// Hope's API agent: Claude or OpenAI with the user's own API key, through the Vercel AI SDK.
 //
 // The app starts it in an Electron utility process (electron/api-agent.mjs) when the core asks
 // (core/src/api_agent.rs) and hands it, by message only, where to reach the core and the key. It
@@ -6,7 +6,7 @@
 // uses (agent.rs): it says {"event":"ready"}, answers `configure` and `prompt`, takes a `cancel`
 // notification, streams {"event":"text_delta"}, and exits when the connection closes.
 //
-// Its only tools are Dune Bot's own, through the chat's MCP endpoint: every call passes the core's
+// Its only tools are Hope's own, through the chat's MCP endpoint: every call passes the core's
 // gate and its Allow cards. Nothing is written to disk; the key is never logged, put in the
 // environment or sent anywhere but the provider.
 //
@@ -36,7 +36,7 @@ for (const k of ["log", "info", "warn", "error", "debug", "trace", "dir"]) conso
  */
 export function loopbackFetch(url, init = {}) {
   const u = new URL(String(url));
-  if (u.protocol !== "http:" || u.hostname !== "127.0.0.1") return Promise.reject(new Error("Dune Bot's tools are only on this computer"));
+  if (u.protocol !== "http:" || u.hostname !== "127.0.0.1") return Promise.reject(new Error("Hope's tools are only on this computer"));
   return new Promise((resolve, reject) => {
     const headers = {};
     new Headers(init.headers ?? {}).forEach((v, k) => (headers[k] = v));
@@ -72,7 +72,7 @@ export function plainError(provider, e) {
   if (status === 404) return `${name} doesn't know that model (404). Check the model name in Settings › AI.`;
   if (status >= 500) return `${name} had a problem on its side (${status}). Try again in a minute.`;
   if (status) return `${name} refused the request (${status}): ${said}`;
-  return `Dune Bot couldn't reach ${name}: ${said}`;
+  return `Hope couldn't reach ${name}: ${said}`;
 }
 
 export function createHost({ send, key, baseURL }) {

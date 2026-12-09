@@ -6,7 +6,7 @@
 //
 //   node scripts/check_calendar.mjs [path/to/Dunebot.app]     (default: this Mac's out/ build)
 //   node scripts/check_calendar.mjs --add [app]   also ADDS to the user's real calendar and reminders:
-//     one all-day event over two days and one reminder due in 3 minutes, titled "Dune Bot test (delete
+//     one all-day event over two days and one reminder due in 3 minutes, titled "Hope test (delete
 //     me)", then reads them back. Only with the user's yes; they delete both afterwards.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -53,7 +53,7 @@ if (!res) {
   process.exit(1);
 }
 if (add) {
-  // Dune Bot's own answers about the two test items (email addresses masked).
+  // Hope's own answers about the two test items (email addresses masked).
   for (const c of res.cards) console.log(`card: ${c}`);
   for (const s of res.steps.filter((s) => s.result)) console.log(`${s.result === "done" ? "ok  " : "FAIL"} ${s.step}:\n  ${s.lines.join("\n  ")}`);
   const back = (n) => res.steps.find((s) => s.step === n)?.lines ?? [];

@@ -25,7 +25,7 @@
 //!   / `calendarCreateEvent` / `calendarCreateReminder`: Apple Calendar and Reminders through EventKit,
 //!   for the core's calendar tools (see `mod calendar`).
 //! - `frontWindowOwner`: which process owns the frontmost window at a point (so a click never lands
-//!   on Dune Bot itself, while one of its windows behind another app's doesn't count).
+//!   on Hope itself, while one of its windows behind another app's doesn't count).
 
 use napi::bindgen_prelude::Buffer;
 use napi_derive::napi;
@@ -419,7 +419,7 @@ mod input {
 
     pub const DONE: i32 = 0;
     pub const FAILED: i32 = 1;
-    /// The user moved the mouse while Dune Bot moved it: stopped, nothing clicked.
+    /// The user moved the mouse while Hope moved it: stopped, nothing clicked.
     pub const TAKEN: i32 = 2;
 
     fn pause(ms: u64) {
@@ -442,7 +442,7 @@ mod input {
         use crate::glide::{dist, path, Pt, Rng, STEP_MS};
         let Some(from) = os::location() else { return FAILED };
         let mut r = Rng(seed());
-        // The last places Dune Bot put the pointer: anywhere far from all of them is the user's hand
+        // The last places Hope put the pointer: anywhere far from all of them is the user's hand
         // (the system reports a posted move a step or two late).
         let mut ours: Vec<Pt> = vec![Pt { x: from.x, y: from.y }];
         let taken = |ours: &[Pt]| os::location().is_some_and(|now| ours.iter().all(|q| dist(Pt { x: now.x, y: now.y }, *q) > 24.0));
@@ -890,7 +890,7 @@ mod input {
             integrity(unsafe { GetCurrentProcess() }).map(i64::from).unwrap_or(-1)
         }
 
-        /// Whether Windows drops input Dune Bot sends to this process (User Interface Privilege
+        /// Whether Windows drops input Hope sends to this process (User Interface Privilege
         /// Isolation: an app run as administrator, above ours; SendInput still says it worked).
         /// 1 yes, 0 no, -1 can't tell.
         fn above_us(pid: i64) -> i32 {
@@ -1356,7 +1356,7 @@ pub fn front_window_owner(x: f64, y: f64, skip: Vec<Buffer>) -> napi::Result<i64
 
 /// What a click is about to land on, as the system's accessibility tree labels it (macOS): "button
 /// “Send”", "text field “Address and Search”". A label only, never what a field holds (a password
-/// field is just "password field"). Empty when unknown, or when it's Dune Bot's own.
+/// field is just "password field"). Empty when unknown, or when it's Hope's own.
 #[cfg(target_os = "macos")]
 mod ax {
     use std::ffi::{c_char, c_void};
@@ -1493,7 +1493,7 @@ impl napi::Task for ElementTask {
 }
 
 /// What's at a point of the screen (macOS points), as the accessibility tree labels it: "button
-/// “Send”". A label only, never a field's contents. Resolves "" when unknown, when it's Dune Bot's
+/// “Send”". A label only, never a field's contents. Resolves "" when unknown, when it's Hope's
 /// own, and on other systems.
 #[napi]
 pub fn element_at(x: f64, y: f64) -> napi::bindgen_prelude::AsyncTask<ElementTask> {
@@ -1638,7 +1638,7 @@ pub fn activate_app(pid: i32) -> bool {
 }
 
 /// Windows: whether the window at a point (desktop pixels) belongs to an app run as administrator,
-/// which Windows doesn't let Dune Bot click or type into (it drops the input and says nothing).
+/// which Windows doesn't let Hope click or type into (it drops the input and says nothing).
 /// 1 yes, 0 no, -1 can't tell; other systems -1.
 #[napi]
 pub fn admin_at(x: f64, y: f64) -> i32 {
@@ -1666,7 +1666,7 @@ pub fn admin_front() -> i32 {
     }
 }
 
-/// Windows: Dune Bot's own integrity level (0x2000 ordinary, 0x3000 run as administrator), -1
+/// Windows: Hope's own integrity level (0x2000 ordinary, 0x3000 run as administrator), -1
 /// elsewhere or when unknown. For the checks' log.
 #[napi]
 pub fn own_integrity() -> i64 {
@@ -2305,7 +2305,7 @@ impl napi::Task for SelectionTask {
     }
 }
 
-/// The text the user has selected in the app in front (macOS: or the app right behind Dune Bot's
+/// The text the user has selected in the app in front (macOS: or the app right behind Hope's
 /// window), up to `max` characters, as JSON: {status, text?, length?, more?, app?}. Never a password
 /// field's, and nothing when the system can't say whether the field is one (native/src/selection.rs).
 #[napi]

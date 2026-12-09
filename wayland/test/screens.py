@@ -151,7 +151,7 @@ def box(which):
     chosen = lambda t: _state(t, "PRESSED") or _state(t, "CHECKED")  # GTK 4 toggle buttons say "pressed"
     if len(tiles) > 1 and not any(chosen(t) for t in tiles):
         # More than one screen and none chosen yet (one screen is chosen for the user). Pick every
-        # screen, so Dune Bot can see and click on all of them. (GTK says Share can be pressed
+        # screen, so Hope can see and click on all of them. (GTK says Share can be pressed
         # before then, once the switch is on, but nothing is shared.)
         for t in tiles:
             _press(t)

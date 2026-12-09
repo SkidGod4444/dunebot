@@ -176,7 +176,7 @@ async function main() {
   for (const [i, mon] of mons.entries()) {
     const t = i === 0 ? target : await startTarget(i);
     if (!check(`monitor ${i}: a window there`, t && t.rect.monitor === i, t ? JSON.stringify(t.rect) : "no window")) continue;
-    // The picture is of the screen Dune Bot last pointed at: point at this one first.
+    // The picture is of the screen Hope last pointed at: point at this one first.
     if (i > 0) await input.clickAt({ ...t.desk(t.area[0] + 40, t.area[1] + 40), requestId: `on${i}` });
     const pic = await wl.frame().catch((e) => ({ error: e.message }));
     check(
@@ -350,8 +350,8 @@ async function main() {
   await handKeys("Super_L Alt_L space");
   await handKeys("Control_L Alt_L period");
   const said = fs.existsSync(fired) ? fs.readFileSync(fired, "utf8").trim().split("\n") : [];
-  check("shortcuts: pressing them runs Dune Bot with --bar, then --stop", said.join(",") === "--bar,--stop", said.join(",") || "nothing ran");
-  // Dune Bot moved: its shortcuts follow it. One the user removed stays removed.
+  check("shortcuts: pressing them runs Hope with --bar, then --stop", said.join(",") === "--bar,--stop", said.join(",") || "nothing ran");
+  // Hope moved: its shortcuts follow it. One the user removed stays removed.
   gs("set", LIST, "custom-keybindings", list.replace(/, '[^']*dunebot-stop\/'/, ""));
   const moved = gnomeKeys({ command: ["/bin/sh", "-c", 'echo "moved $1" >> "$0"', fired], log: () => {} });
   await moved.follow();
@@ -371,7 +371,7 @@ async function main() {
   await sleep(1500);
   if (DICTATE[st3.dictate]) await handKeys(DICTATE[st3.dictate]);
   const said3 = fs.existsSync(fired) ? fs.readFileSync(fired, "utf8").trim().split("\n") : [];
-  check("shortcuts: pressing dictation's key runs Dune Bot with --dictate", said3.at(-1) === "moved --dictate", said3.at(-1));
+  check("shortcuts: pressing dictation's key runs Hope with --dictate", said3.at(-1) === "moved --dictate", said3.at(-1));
 
   // 10. Real Electron: the own-window guard, a picture through nativeImage, a second launch.
   const ELECTRON = process.env.DUNEBOT_TEST_ELECTRON;
@@ -397,7 +397,7 @@ async function main() {
         let k = el.mark();
         send({ token: store.t });
         check("electron: opened with the saved OK", await next("open", k), el.all.slice(k).join(" | ").slice(0, 300));
-        // Clicking the target raises it over Dune Bot's windows (GNOME ignores always-on-top on
+        // Clicking the target raises it over Hope's windows (GNOME ignores always-on-top on
         // Wayland): put them back on top, without the keyboard, as they'd be over the app in use.
         const ontop = async () => {
           ev(`global.get_window_actors().map(a => a.meta_window).filter(w => (w.get_title() || '').startsWith('dunebot-')).forEach(w => w.raise()); 'ok'`);
@@ -421,7 +421,7 @@ async function main() {
         const free = Object.values(D(ax + 40, ay + ah - 40));
         const K = target.k;
         const clear = (p) => Object.entries(mid).every(([t, [x, y]]) => Math.abs(p[0] - x) > (t === "dunebot-guard" ? 250 : 160) * K || Math.abs(p[1] - y) > (t === "dunebot-guard" ? 170 : 110) * K);
-        check("electron: a spot on the target clear of Dune Bot's windows", clear(free), JSON.stringify({ free, mid }));
+        check("electron: a spot on the target clear of Hope's windows", clear(free), JSON.stringify({ free, mid }));
         const seen = {};
         for (const title of ["dunebot-guard", "dunebot-card"]) {
           // (a) The pointer coming from the target: the click goes through, or is swallowed and reported.
@@ -435,29 +435,29 @@ async function main() {
           seen[`${title} from outside`] = c.under ? "went through" : c.r?.hit ? "swallowed, reported" : "neither";
           check(`electron ${title} (pointer from outside): nothing in the window is pressed`, !c.page, JSON.stringify(c));
           check(`electron ${title} (pointer from outside): went through or was reported`, c.under || c.r?.hit === title, JSON.stringify(c));
-          // The keyboard after it: Dune Bot refuses keys while one of its windows has the keyboard; if
+          // The keyboard after it: Hope refuses keys while one of its windows has the keyboard; if
           // none says it has it, a key must not reach the page.
           const k1 = await ask({ key: "space" }, "keyed");
           const keyed = k1.lines.some((x) => x.includes(`"page_key":"${title}"`));
-          seen[`${title} keyboard after`] = `${k1.focused ?? "none of Dune Bot's"} has it${keyed ? ", the page got the key" : ""}`;
-          check(`electron ${title}: after it, a key is refused (Dune Bot's window has the keyboard) or never reaches the page`, k1.focused !== null || !keyed, JSON.stringify({ focused: k1.focused, keyed }));
+          seen[`${title} keyboard after`] = `${k1.focused ?? "none of Hope's"} has it${keyed ? ", the page got the key" : ""}`;
+          check(`electron ${title}: after it, a key is refused (Hope's window has the keyboard) or never reaches the page`, k1.focused !== null || !keyed, JSON.stringify({ focused: k1.focused, keyed }));
           // (b) A plain click: the window takes it (and the keyboard); then the pointer is on it.
           c = await click(title, false, 300);
           const f = await ask({ focus: true }, "focused");
           check(`electron ${title}: without the guard, a click lands on the window (the check sees it)`, c.page && !c.under, JSON.stringify({ c, focused: f.focused }));
-          seen[`${title} focus after a plain click`] = f.focused ?? "none of Dune Bot's";
+          seen[`${title} focus after a plain click`] = f.focused ?? "none of Hope's";
           // (c) The pointer already on the window (electron#51808): at 100% GNOME keeps sending it there,
           // so it's swallowed and must be reported; at 200% it goes through to the app. Either way,
-          // never a press in Dune Bot's window and never lost. The app in use has the keyboard first.
+          // never a press in Hope's window and never lost. The app in use has the keyboard first.
           await click(title, false, 0, free);
           await ask({ park: mid[title] }, "parked");
           c = await click(title, true, 1500);
           seen[`${title} from inside`] = c.under ? "went through" : c.r?.hit ? "swallowed, reported" : "neither";
           check(`electron ${title} (pointer already on it): nothing in it pressed; went through or was reported`, !c.page && (c.under || c.r?.hit === title), JSON.stringify(c));
-          // A swallowed click may still hand Dune Bot's window the keyboard (GNOME focuses on click).
+          // A swallowed click may still hand Hope's window the keyboard (GNOME focuses on click).
           const k2 = await ask({ key: "space" }, "keyed");
           const keyed2 = k2.lines.some((x) => x.includes(`"page_key":"${title}"`));
-          seen[`${title} keyboard after a swallowed click`] = `${k2.focused ?? "none of Dune Bot's"} has it${keyed2 ? ", the page got the key" : ""}`;
+          seen[`${title} keyboard after a swallowed click`] = `${k2.focused ?? "none of Hope's"} has it${keyed2 ? ", the page got the key" : ""}`;
           check(`electron ${title}: after a swallowed click, a key is refused or never reaches the page`, k2.focused !== null || !keyed2, JSON.stringify({ focused: k2.focused, keyed: keyed2 }));
           c = await click(title, false, 500);
           check(`electron ${title}: after the step, the window takes clicks again`, c.page && !c.under, JSON.stringify(c));

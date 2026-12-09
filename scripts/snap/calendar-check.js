@@ -55,7 +55,7 @@
       readOnly: (out.match(/; read-only\)/g) ?? []).length,
       listsLine: /\n\nLists: /.test(out),
       none: /\nNo (events|reminders)/.test(out),
-      // Dune Bot's own refusals only (never text from the calendar).
+      // Hope's own refusals only (never text from the calendar).
       error: tool?.meta?.status === "failed" ? out.slice(0, 200) : undefined,
     });
   }

@@ -1,6 +1,6 @@
 //! Signing in to an account: OAuth 2.1's authorization code flow with PKCE (S256), the browser
 //! sent back to a loopback address only this computer can reach, the authorization server found
-//! from the MCP server (RFC 9728, RFC 8414) and Dune Bot registered there (RFC 7591) when the vendor
+//! from the MCP server (RFC 9728, RFC 8414) and Hope registered there (RFC 7591) when the vendor
 //! allows it, then tokens and refreshes. Everything here is blocking except the loopback wait.
 
 use std::time::Duration;
@@ -119,10 +119,10 @@ pub struct Client {
     pub secret: Option<String>,
 }
 
-/// Registers Dune Bot with an authorization server (RFC 7591) as a public client for one redirect.
+/// Registers Hope with an authorization server (RFC 7591) as a public client for one redirect.
 pub fn register(registration: &str, redirect_uri: &str) -> Result<Client, String> {
     let body = json!({
-        "client_name": "Dune Bot",
+        "client_name": "Hope",
         "redirect_uris": [redirect_uri],
         "grant_types": ["authorization_code", "refresh_token"],
         "response_types": ["code"],
@@ -133,7 +133,7 @@ pub fn register(registration: &str, redirect_uri: &str) -> Result<Client, String
     let id = v.get("client_id").and_then(Value::as_str).filter(|s| !s.is_empty() && s.len() <= 500);
     match (a.status, id) {
         (200..=299, Some(id)) => Ok(Client { id: id.to_string(), secret: v.get("client_secret").and_then(Value::as_str).map(String::from) }),
-        (s, _) => Err(format!("registering Dune Bot there failed ({s})")),
+        (s, _) => Err(format!("registering Hope there failed ({s})")),
     }
 }
 
@@ -161,7 +161,7 @@ pub async fn bind(redirect: Redirect, want: Option<u16>) -> Result<Loopback, Str
         Redirect::Fixed(port) => {
             let v4 = TcpListener::bind(("127.0.0.1", port))
                 .await
-                .map_err(|_| format!("port {port} on this computer is in use, so the browser can't come back to Dune Bot. Close what uses it and try again."))?;
+                .map_err(|_| format!("port {port} on this computer is in use, so the browser can't come back to Hope. Close what uses it and try again."))?;
             let mut listeners = vec![v4];
             if let Ok(v6) = TcpListener::bind(("::1", port)).await {
                 listeners.push(v6);
@@ -189,11 +189,11 @@ pub fn port_of(redirect_uri: &str) -> Option<u16> {
     origin.rsplit_once(':')?.1.parse().ok()
 }
 
-const PAGE_OK: &str = "Dune Bot is connected. You can close this tab.";
+const PAGE_OK: &str = "Hope is connected. You can close this tab.";
 
 fn page(status: &str, text: &str) -> String {
     let body = format!(
-        "<!doctype html><meta charset=utf-8><title>Dune Bot</title><body style=\"margin:0;padding:48px;background:#000;color:#fff;font:16px -apple-system,system-ui,sans-serif\"><p>{}</p>",
+        "<!doctype html><meta charset=utf-8><title>Hope</title><body style=\"margin:0;padding:48px;background:#000;color:#fff;font:16px -apple-system,system-ui,sans-serif\"><p>{}</p>",
         text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
     );
     format!(
@@ -252,12 +252,12 @@ async fn one(mut sock: tokio::net::TcpStream, port: u16, state: &str, issuer: Op
     let q = http::query_pairs(target);
     let get = |k: &str| q.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
     if !get("state").is_some_and(|s| crate::app::ct_eq(s.as_bytes(), state.as_bytes())) {
-        reply(&mut sock, "400 Bad Request", "This sign-in isn't the one Dune Bot started.").await;
+        reply(&mut sock, "400 Bad Request", "This sign-in isn't the one Hope started.").await;
         return Seen::Ignore;
     }
     if let Some(err) = get("error") {
         let code: String = err.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').take(60).collect();
-        reply(&mut sock, "200 OK", "Dune Bot wasn't connected. You can close this tab.").await;
+        reply(&mut sock, "200 OK", "Hope wasn't connected. You can close this tab.").await;
         return Seen::Failed(if needs_admin(get("error_description").unwrap_or("")) {
             ADMIN_APPROVAL.into()
         } else if code == "access_denied" {
@@ -330,11 +330,11 @@ pub enum TokenError {
     Other(String),
 }
 
-/// What to say when Microsoft answers that an admin has to approve Dune Bot first (a work or school
+/// What to say when Microsoft answers that an admin has to approve Hope first (a work or school
 /// account whose organization doesn't let its people allow apps themselves): nothing the user can do
 /// in the browser fixes it.
 pub const ADMIN_APPROVAL: &str =
-    "Your work or school account's admins have to approve Dune Bot before it can connect. Personal Microsoft accounts work without that.";
+    "Your work or school account's admins have to approve Hope before it can connect. Personal Microsoft accounts work without that.";
 
 /// Whether Microsoft's error description carries one of its "an admin must approve this app" codes:
 /// AADSTS65001 (not consented to), 90094 and 900941 (admin consent required), 90095 (an approval

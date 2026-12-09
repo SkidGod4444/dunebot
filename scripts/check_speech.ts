@@ -56,7 +56,7 @@ eq("the rest once it's all here", sentenceEnds("Version 3.5 is out", 0, true), [
 eq("nothing twice", sentenceEnds("One. Two.", 5, true), [9]);
 eq("Hindi sentences end at ।", said("आपके फ़ोल्डर में 12 फ़ाइलें हैं। सबसे बड़ी वीडियो है। और", false), ["आपके फ़ोल्डर में 12 फ़ाइलें हैं।", "सबसे बड़ी वीडियो है।"]);
 eq("Hinglish too", said("Downloads में 960 files हैं। Total 4 GB.", true), ["Downloads में 960 files हैं।", "Total 4 GB."]);
-eq("the name is said as two words", said("I'm Dunebot, and DUNEBOT runs here.", true), ["I'm Dune Bot, and Dune Bot runs here."]);
+eq("the name is said as two words", said("I'm Dunebot, and DUNEBOT runs here.", true), ["I'm Hope, and Hope runs here."]);
 
 console.log(failed ? `${failed} problem(s)` : "ALL PASS");
 process.exit(failed ? 1 : 0);

@@ -2,8 +2,8 @@
 //! without asking unless something in it is risky. Risky: deleting, moving or saving files, admin,
 //! running code (shells, interpreters, editors), driving other apps, the screen or the clipboard,
 //! sending data or saving files over the network (curl and wget may only fetch and show), changing
-//! git, installing, other agents, the system, a variable or substitution, a private place or Dune
-//! Bot's own folder, and any shell feature this can't follow. The programs that only look keep their
+//! git, installing, other agents, the system, a variable or substitution, a private place or Hope's
+//! own folder, and any shell feature this can't follow. The programs that only look keep their
 //! closer check (flags, home-wide walks, recursive reads). Pattern matching can't see every disguise,
 //! so what runs unasked gets a clean environment (tools.rs).
 //! Windows `cmd` quoting differs from `sh`, so there every command asks for now.
@@ -38,7 +38,7 @@ pub fn check(cmd: &str, cwd: &Path, data_dir: &Path) -> Check {
     let data = std::fs::canonicalize(data_dir).unwrap_or_else(|_| data_dir.to_path_buf());
     let named = [data_dir, data.as_path()].iter().any(|d| lower.contains(&d.display().to_string().to_lowercase()));
     if named || lower.contains("dunebot.db") || lower.contains("application support/dunebot") {
-        return ask("dunebot-folder", "it names Dune Bot's own folder");
+        return ask("dunebot-folder", "it names Hope's own folder");
     }
     let segs = Parser::new(cmd).parse()?;
     // The folders a command might run in (None: unknown). A `cd` narrows them only for what follows
@@ -144,7 +144,7 @@ impl Parser {
     }
 
     fn unparsed<T>(&self, what: &str) -> Result<T, Asked> {
-        Err(Asked { category: "unparsed", reason: format!("it uses {what}, which Dune Bot can't check") })
+        Err(Asked { category: "unparsed", reason: format!("it uses {what}, which Hope can't check") })
     }
 
     /// Commands up to the end, or up to the `)` closing a `$(` or `(` when `inner`. `nested`: inside
@@ -689,7 +689,7 @@ fn check_segment(s: &Segment, cwds: &[Option<PathBuf>], data_dir: &Path) -> Resu
             if name == "jq" {
                 // jq can read environment variables (`env`, `$ENV`); a program in a file can't be checked.
                 if pattern_given_jq(args) {
-                    return Err(Asked { category: "flag", reason: "jq runs a program from a file Dune Bot can't check".into() });
+                    return Err(Asked { category: "flag", reason: "jq runs a program from a file Hope can't check".into() });
                 }
                 // Any word: --arg/--args move the filter away from the first place.
                 if args.iter().any(|a| a.var || a.subst || a.text.to_ascii_lowercase().contains("env")) {
@@ -725,7 +725,7 @@ fn check_segment(s: &Segment, cwds: &[Option<PathBuf>], data_dir: &Path) -> Resu
         for r in &roots {
             for c in cwds {
                 let Some(c) = c else {
-                    return Err(Asked { category: "unknown-folder", reason: "Dune Bot can't tell which folder it runs in".into() });
+                    return Err(Asked { category: "unknown-folder", reason: "Hope can't tell which folder it runs in".into() });
                 };
                 let p = policy::resolve(r, c);
                 let wide = home.as_ref().is_some_and(|h| h.starts_with(&p) || p.starts_with(h.join("Library"))) || p.starts_with("/Volumes");
@@ -758,7 +758,7 @@ fn risky(name: &str) -> Option<(&'static str, &'static str)> {
         | "ipython" | "node" | "nodejs" | "bun" | "deno" | "tsx" | "ts-node" | "ruby" | "irb" | "perl" | "php" | "lua"
         | "luajit" | "Rscript" | "R" | "julia" | "swift" | "java" | "jshell" | "groovy" | "scala" | "kotlin" | "tclsh"
         | "wish" | "expect" | "awk" | "gawk" | "nawk" | "mawk" | "sed" | "gsed" | "vim" | "vi" | "nvim" | "emacs" | "nano"
-        | "ed" | "ex" | "less" | "more" | "man" | "dc" | "m4" => ("runs-code", "runs code or an editor Dune Bot can't check"),
+        | "ed" | "ex" | "less" | "more" | "man" | "dc" | "m4" => ("runs-code", "runs code or an editor Hope can't check"),
         "osascript" | "shortcuts" | "automator" | "open" | "cliclick" | "screencapture" | "pbcopy" | "pbpaste" | "xdotool"
         | "xdg-open" | "wmctrl" | "xclip" | "xsel" | "wl-copy" | "wl-paste" | "gnome-screenshot" | "scrot" | "imagesnap"
         | "afplay" | "say" | "afrecord" | "sox" | "rec" | "play" | "code" | "subl" | "zed" | "xed" | "lp" | "lpr" | "wall" => {
@@ -1076,7 +1076,7 @@ fn check_path(w: &Word, k: Kind, cwds: &[Option<PathBuf>], data_dir: &Path) -> C
     for c in cwds {
         let p = match c {
             Some(c) => policy::resolve(&text, c),
-            None if relative => return ask("unknown-folder", "Dune Bot can't tell which folder it runs in"),
+            None if relative => return ask("unknown-folder", "Hope can't tell which folder it runs in"),
             None => policy::resolve(&text, Path::new("/")),
         };
         if let Some(why) = policy::denied(&p, data_dir) {

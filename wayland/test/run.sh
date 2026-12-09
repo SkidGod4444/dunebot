@@ -52,7 +52,7 @@ if [ -n "${DUNEBOT_WL_LOCATION:-}" ]; then
   sudo -n journalctl -u geoclue -b --no-pager > "$OUT/geoclue.log" 2>&1
   [ "$LOCATION_TEST" = 0 ] || grep -v avahi "$OUT/geoclue.log" | tail -15
 fi
-# The clipboard on this desktop through the core, natively and under XWayland, with Dune Bot's window
+# The clipboard on this desktop through the core, natively and under XWayland, with Hope's window
 # in front and not (DUNEBOT_WL_CLIPBOARD_CORE: the core; one CI job builds it). wl-copy, wl-paste and a
 # GTK 4 window are the other app; made-up text only. In a fresh GNOME session of its own: the shell
 # above ends with the app's side, and nothing of this is left for the others.

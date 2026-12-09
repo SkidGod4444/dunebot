@@ -1,4 +1,4 @@
-<!-- Dune Bot's icon for 32 px and below: the same kitten with a bigger face and spark, and no whiskers, tuft
+<!-- Hope's icon for 32 px and below: the same kitten with a bigger face and spark, and no whiskers, tuft
      or extra eye glints, which only blur at that size. scripts/icon.mjs uses it for those sizes. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
 <defs>

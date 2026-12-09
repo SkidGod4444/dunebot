@@ -1,4 +1,4 @@
-# Testing Dune Bot
+# Testing Hope
 
 Everything here uses made-up data: stand-ins for osascript, the app, the clipboard, the addon and the AI services. Checks that touch a real account, key or device say so.
 
@@ -51,7 +51,7 @@ python3 -I scripts/core_selection_turn.py core/target/debug/dunebot-core "$(mkte
 python3 -I scripts/core_doccmd_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # commands that read PDF and Word files, made-up ones (any system)
 node scripts/check_selection.mjs      # the app's side of it, a fake addon and clipboard (any system)
-node scripts/check_shortcuts.mjs [Dunebot.app]  # one real run of your own "Dune Bot test" shortcut (macOS)
+node scripts/check_shortcuts.mjs [Dunebot.app]  # one real run of your own "Hope test" shortcut (macOS)
 node scripts/check_calendar.mjs [Dunebot.app]   # a real read through a built app (macOS): counts only
 python3 -I scripts/core_clipboard_turn.py core/target/debug/dunebot-core "$(mktemp -d)"
                                       # the clipboard, the script playing the app with made-up clipboards (any system)
@@ -68,7 +68,7 @@ bun scripts/check_speech.ts        # what is read aloud: words only, a sentence 
 bun scripts/check_speech_sarvam.ts # streamed and fetched whole, in order, stop stays quiet, falls back; Hindi refused mid-answer waits
 bun scripts/check_bar_chat.ts      # the bar talks to the main agent (kept, replaced if deleted), agent states, questions said mid-answer
 bun scripts/check_crew.ts          # the agents on the screen's edge: who's there, in what order, where the window goes
-node scripts/check_crew_window.mjs # their window: hidden for pictures, click-through but for them (everywhere while Dune Bot clicks), off on Wayland
+node scripts/check_crew_window.mjs # their window: hidden for pictures, click-through but for them (everywhere while Hope clicks), off on Wayland
 python3 -I scripts/check_sarvam_live.py core/target/debug/dunebot-core <.env with SARVAM_API_KEY> <out dir>
                                    # real Sarvam through the core's stdin (streaming too); the key in no reply or log
 python3 -I scripts/check_languages_live.py core/target/debug/dunebot-core <.env with SARVAM_API_KEY> <out dir>
@@ -82,7 +82,7 @@ node scripts/check_dictation_press.mjs   # Wayland's pressed shortcut: start, en
 node scripts/check_location.mjs    # find_location asked of this system for real (addon): a known answer in time, never the place printed
 node scripts/check_updates.mjs     # the new-version check reads GitHub's answer right (stand-ins; --live asks GitHub once)
 node scripts/check_input.mjs       # clicks, typing, shortcuts by keyboard layout, drags (dropped, or undone when stopped): a fake addon
-node scripts/check_bar_window.mjs  # closing the bar hides it; opening Dune Bot again shows a window
+node scripts/check_bar_window.mjs  # closing the bar hides it; opening Hope again shows a window
 node scripts/check_setup_needed.mjs   # setup reopens only when macOS forgot an answer, never for one left unanswered
 node scripts/check_core_process.mjs   # the core ending, failing to start or refusing input is one "stopped", never an error box
 ```
@@ -92,7 +92,7 @@ move, never sit under the pointer or off the screen, and hold still while a card
 (`caption-grab`): it must keep following while the pointer moves beside it, and stop for good once
 the pointer heads for it. `caption-first-line` checks that the agent's first line is read while its
 step still runs. `caption-dictation` feeds words as if dictated and checks the app types them (stand-in
-keyboard); `caption-dictation-refused` gives Dune Bot's own window the keyboard: nothing typed, and the
+keyboard); `caption-dictation-refused` gives Hope's own window the keyboard: nothing typed, and the
 card says why in one sentence.
 
 UI snapshots without showing a window (no tray, hotkey or notifications in this mode):
@@ -114,7 +114,7 @@ refuses anywhere else); it checks the call was made without an error and the rem
 but not whether a banner appeared. `scripts/check_selection_live.mjs` (CI only: it refuses unless
 `CI=true`) selects made-up words in a window of its own on each system and reads them back through
 the core and the addon, and checks a password field is refused. The agent's file gate is tested for other
-letter cases of Dune Bot's folder (macOS and Windows disks ignore case) and, on Windows, for
+letter cases of Hope's folder (macOS and Windows disks ignore case) and, on Windows, for
 `\`-style paths. On all three (Linux under X11) it uses the machine's own clipboard through the core
 and the app (`scripts/check_clipboard_live.mjs`, which refuses to run anywhere but CI): made-up text,
 a copy read back by another app, and a made-up password with each of that system's hidden marks.

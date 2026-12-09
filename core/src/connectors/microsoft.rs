@@ -1,9 +1,9 @@
 //! Microsoft 365 through Microsoft Graph: the user's Outlook mail and calendar, and OneDrive (read
-//! only). Dune Bot's own tools, not Microsoft's MCP servers (vendor.rs says why). The rules are the
+//! only). Hope's own tools, not Microsoft's MCP servers (vendor.rs says why). The rules are the
 //! other accounts' (mod.rs): a read only when the user named the account in this chat; a draft or an
 //! event only after its card, which shows it whole; what comes back is fenced as data.
 //!
-//! Never a send: there is no send call here (no `/send`, no `sendMail`), and Dune Bot never asks
+//! Never a send: there is no send call here (no `/send`, no `sendMail`), and Hope never asks
 //! Microsoft for Mail.Send. Never an invitation either: an event is added with nobody invited, and
 //! an event with people invited isn't changed (Outlook would email them).
 //!
@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use super::{http, remote::Fail};
 use crate::policy::Action;
 
-/// Dune Bot's tools, by Dune Bot's own short name (the "vendor" name in mod.rs's `Tool`).
+/// Hope's tools, by Hope's own short name (the "vendor" name in mod.rs's `Tool`).
 pub const SEARCH_MAIL: &str = "search_mail";
 pub const READ_MAIL: &str = "read_mail";
 pub const DRAFT: &str = "draft";
@@ -54,7 +54,7 @@ const MAX_TEXT: usize = 20_000;
 /// The furthest apart `from` and `to` may be for events.
 const MAX_DAYS: i64 = 62;
 
-/// Every tool: (Dune Bot's short name, description, input schema).
+/// Every tool: (Hope's short name, description, input schema).
 pub fn tools() -> Vec<(&'static str, String, Value)> {
     let times = "Times are the user's local time, YYYY-MM-DDTHH:MM, like the computer's clock.";
     vec![
@@ -76,7 +76,7 @@ pub fn tools() -> Vec<(&'static str, String, Value)> {
         ),
         (
             DRAFT,
-            "Saves a draft in the user's Outlook Drafts, for them to read and send themselves: a new message, or, with reply_to, a reply to a message (reply_all for everyone on it). The user sees the whole draft on a card and allows it first. Dune Bot never sends mail.".into(),
+            "Saves a draft in the user's Outlook Drafts, for them to read and send themselves: a new message, or, with reply_to, a reply to a message (reply_all for everyone on it). The user sees the whole draft on a card and allows it first. Hope never sends mail.".into(),
             json!({ "type": "object", "properties": {
                 "to": { "type": "array", "items": { "type": "string" }, "description": "Email addresses (a new message only; a reply goes to the sender)." },
                 "cc": { "type": "array", "items": { "type": "string" }, "description": "Email addresses to copy (optional)." },
@@ -88,7 +88,7 @@ pub fn tools() -> Vec<(&'static str, String, Value)> {
         ),
         (
             CHANGE_DRAFT,
-            "Changes one of the user's Outlook drafts (only a draft: never a message that was sent or received). Give only what changes; a new body replaces the whole text. The user sees the change on a card first (who it goes to, and the new subject and whole new text; what isn't changed is said to stay as it is) and allows it. It stays a draft: Dune Bot never sends mail.".into(),
+            "Changes one of the user's Outlook drafts (only a draft: never a message that was sent or received). Give only what changes; a new body replaces the whole text. The user sees the change on a card first (who it goes to, and the new subject and whole new text; what isn't changed is said to stay as it is) and allows it. It stays a draft: Hope never sends mail.".into(),
             json!({ "type": "object", "properties": {
                 "id": { "type": "string", "description": "The draft's id (outlook_search_mail with folder drafts)." },
                 "to": { "type": "array", "items": { "type": "string" } },
@@ -108,7 +108,7 @@ pub fn tools() -> Vec<(&'static str, String, Value)> {
         ),
         (
             ADD_EVENT,
-            format!("Adds an event to the user's Outlook calendar. The user sees the whole event on a card and allows it first. Nobody is invited (Outlook would email an invitation, and Dune Bot never sends mail): to meet with someone, add it for the user and say they can invite people in Outlook. Not all-day events: give a time. {times}"),
+            format!("Adds an event to the user's Outlook calendar. The user sees the whole event on a card and allows it first. Nobody is invited (Outlook would email an invitation, and Hope never sends mail): to meet with someone, add it for the user and say they can invite people in Outlook. Not all-day events: give a time. {times}"),
             json!({ "type": "object", "properties": {
                 "title": { "type": "string" },
                 "start": { "type": "string", "description": "YYYY-MM-DDTHH:MM" },
@@ -119,7 +119,7 @@ pub fn tools() -> Vec<(&'static str, String, Value)> {
         ),
         (
             CHANGE_EVENT,
-            format!("Changes one event in the user's Outlook calendar (its id from outlook_events): its title, time, place or notes. Give only what changes; a new start keeps the length unless an end is given. Only an event the user made with nobody invited: changing one with people invited would email them, so Dune Bot doesn't. The user sees the change on a card and allows it first. {times}"),
+            format!("Changes one event in the user's Outlook calendar (its id from outlook_events): its title, time, place or notes. Give only what changes; a new start keeps the length unless an end is given. Only an event the user made with nobody invited: changing one with people invited would email them, so Hope doesn't. The user sees the change on a card and allows it first. {times}"),
             json!({ "type": "object", "properties": {
                 "id": { "type": "string" },
                 "title": { "type": "string" },
@@ -139,7 +139,7 @@ pub fn tools() -> Vec<(&'static str, String, Value)> {
         ),
         (
             READ_FILE,
-            "Reads one OneDrive item (its id from onedrive_search): a folder's list of files; a text file's text (plain text, Markdown, CSV, JSON, HTML and the like, up to 2 MB); an Excel workbook's sheets, on a work or school OneDrive only (Microsoft doesn't open workbooks on a personal one). Not yet the text inside Word, PowerPoint or PDF files: it says so, with the file's name and link. Read only: Dune Bot never changes OneDrive.".into(),
+            "Reads one OneDrive item (its id from onedrive_search): a folder's list of files; a text file's text (plain text, Markdown, CSV, JSON, HTML and the like, up to 2 MB); an Excel workbook's sheets, on a work or school OneDrive only (Microsoft doesn't open workbooks on a personal one). Not yet the text inside Word, PowerPoint or PDF files: it says so, with the file's name and link. Read only: Hope never changes OneDrive.".into(),
             json!({ "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] }),
         ),
     ]
@@ -199,7 +199,7 @@ fn said(status: u16, v: &Value) -> String {
     let code: String = v.pointer("/error/code").and_then(Value::as_str).unwrap_or("").chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '.').take(60).collect();
     let code = if code.is_empty() { String::new() } else { format!(", {code}") };
     match status {
-        403 => format!("Microsoft refused (403{code}): this account doesn't let Dune Bot do that. A work or school account's admin may have to allow Dune Bot first."),
+        403 => format!("Microsoft refused (403{code}): this account doesn't let Hope do that. A work or school account's admin may have to allow Hope first."),
         404 => format!("Microsoft found no such item (404{code}): it may have been moved or deleted, or the id is wrong."),
         429 => "Microsoft says too many requests (429): try again in a minute.".into(),
         s => format!("Microsoft refused it ({s}{code})."),
@@ -440,7 +440,7 @@ fn read_mail(g: &Graph, args: &Value) -> Result<String, Fail> {
         head.push("(a draft, not sent)".into());
     }
     if m.get("hasAttachments") == Some(&json!(true)) {
-        head.push("(it has attachments; Dune Bot doesn't open them)".into());
+        head.push("(it has attachments; Hope doesn't open them)".into());
     }
     let body = m.pointer("/body/content").and_then(Value::as_str).unwrap_or("");
     Ok(format!("{}\n\n{}", head.join("\n"), body.trim()))
@@ -587,12 +587,12 @@ fn read_file(g: &Graph, args: &Value) -> Result<String, Fail> {
     let text_like = TEXT.contains(&ext.as_str()) || mime.starts_with("text/") || mime == "application/json";
     if !text_like {
         return Ok(format!(
-            "Dune Bot can't read the text inside {about} yet: only text files and, on a work or school OneDrive, Excel workbooks. The user can open it in OneDrive{}.",
+            "Hope can't read the text inside {about} yet: only text files and, on a work or school OneDrive, Excel workbooks. The user can open it in OneDrive{}.",
             if link.is_empty() { String::new() } else { format!(": {link}") }
         ));
     }
     if n > MAX_FILE {
-        return Ok(format!("{about} is larger than Dune Bot reads (2 MB)."));
+        return Ok(format!("{about} is larger than Hope reads (2 MB)."));
     }
     // OneDrive's own short-lived download address: it needs no token, so none is sent to it.
     let url = item.get("@microsoft.graph.downloadUrl").and_then(Value::as_str).unwrap_or("");
@@ -613,7 +613,7 @@ fn workbook(g: &Graph, id: &str, about: &str, link: &str) -> Result<String, Stri
     // The token was just taken for the item itself: a refusal here is about the workbook.
     let cant = |_: Fail| {
         format!(
-            "Microsoft doesn't open {about} for Dune Bot: it reads workbooks only on a work or school OneDrive, not a personal one. The user can open it in OneDrive{}.",
+            "Microsoft doesn't open {about} for Hope: it reads workbooks only on a work or school OneDrive, not a personal one. The user can open it in OneDrive{}.",
             if link.is_empty() { String::new() } else { format!(": {link}") }
         )
     };
@@ -688,7 +688,7 @@ pub fn perform(g: &Graph, p: &Plan) -> Result<String, Fail> {
         Method::Post => g.post(&p.path, &p.body)?,
         Method::Patch => g.patch(&p.path, &p.body)?,
     };
-    // A draft must still be a draft: Dune Bot never sends.
+    // A draft must still be a draft: Hope never sends.
     if v.get("isDraft") == Some(&json!(false)) {
         return Err(Fail::Other("Outlook says that message isn't a draft.".into()));
     }
@@ -803,7 +803,7 @@ fn plan_reply(g: &Graph, args: &Value, me: Option<&str>) -> Result<Plan, Fail> {
     if to.is_empty() && cc.is_empty() {
         return Err(Fail::Other("That message has nobody to reply to.".into()));
     }
-    // The card (and so the activity log) holds what Dune Bot writes and who gets it, never the
+    // The card (and so the activity log) holds what Hope writes and who gets it, never the
     // message's own words: the subject is the message's, with "RE:".
     let mut card = vec![if all { "Reply to everyone on the message".to_string() } else { "Reply to the message".to_string() }, format!("To: {}", to.join(", "))];
     if !cc.is_empty() {
@@ -834,7 +834,7 @@ fn plan_change_draft(g: &Graph, args: &Value) -> Result<Plan, Fail> {
     }
     let m = g.get(&query(&format!("/me/messages/{id}"), &[("$select", "isDraft,toRecipients,ccRecipients")]), None)?;
     if m.get("isDraft") != Some(&json!(true)) {
-        return Err(Fail::Other("That message isn't a draft: Dune Bot changes only drafts, never mail that was sent or received.".into()));
+        return Err(Fail::Other("That message isn't a draft: Hope changes only drafts, never mail that was sent or received.".into()));
     }
     let was = |k: &str| people(m.get(k)).iter().map(address).filter(|a| is_address(a)).collect::<Vec<_>>();
     let shown_to = to.clone().unwrap_or_else(|| was("toRecipients"));
@@ -954,7 +954,7 @@ fn plan_change_event(g: &Graph, args: &Value) -> Result<Plan, Fail> {
     let invited = people(e.get("attendees")).len();
     if invited > 0 {
         return Err(Fail::Other(format!(
-            "That event has {} invited: changing it would email them, so Dune Bot doesn't. The user can change it in Outlook.",
+            "That event has {} invited: changing it would email them, so Hope doesn't. The user can change it in Outlook.",
             count(invited, "person", "people")
         )));
     }
@@ -972,7 +972,7 @@ fn plan_change_event(g: &Graph, args: &Value) -> Result<Plan, Fail> {
         }
     };
     // Which event by its time, not its title: the card (and so the activity log) holds only what
-    // Dune Bot writes, never the calendar's own words.
+    // Hope writes, never the calendar's own words.
     let mut card = vec![format!("The event at {was_when}"), String::new()];
     let mut patch = serde_json::Map::new();
     if let Some(t) = &title {

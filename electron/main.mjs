@@ -1,7 +1,7 @@
 // Thin shell: starts the Rust core, passes calls and events between it and the windows, and
 // owns nothing else. Every decision (what an agent may do, approvals, storage) is in the core.
 //
-// Dune Bot has no main window. It lives in the menu bar (tray); a hotkey opens a small floating
+// Hope has no main window. It lives in the menu bar (tray); a hotkey opens a small floating
 // bar next to the pointer. The full chat history opens from the tray menu when wanted. On first
 // launch (and whenever macOS has forgotten a permission) a setup window asks for everything at once.
 import {
@@ -101,7 +101,7 @@ function startLogFile() {
       logFd = fs.openSync(file, "a");
       const early = logEarly ?? [];
       logEarly = null;
-      toLogFile(`\n=== Dune Bot ${app.getVersion()} started ${new Date().toString()} (${process.platform} ${process.arch})\n`);
+      toLogFile(`\n=== Hope ${app.getVersion()} started ${new Date().toString()} (${process.platform} ${process.arch})\n`);
       for (const t of early) toLogFile(t);
     }
   } catch {
@@ -131,18 +131,18 @@ if (snapshot || selfcheck) {
   if (selfcheck && !process.env.DUNEBOT_DATA_DIR) process.env.DUNEBOT_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-check-"));
 }
 
-// One Dune Bot per user: a second launch just opens the bar. (Where global keys are blocked, a
-// keyboard shortcut in the system's settings that starts Dune Bot does the same.)
+// One Hope per user: a second launch just opens the bar. (Where global keys are blocked, a
+// keyboard shortcut in the system's settings that starts Hope does the same.)
 if (!snapshot && !selfcheck && !app.requestSingleInstanceLock()) {
   app.quit();
   process.exit(0);
 }
-// The stop key (a GNOME shortcut that runs `dunebot --stop`) with no Dune Bot running: nothing to stop.
+// The stop key (a GNOME shortcut that runs `dunebot --stop`) with no Hope running: nothing to stop.
 if (process.argv.includes("--stop") && !snapshot && !selfcheck) {
   app.quit();
   process.exit(0);
 }
-// Dictation's key (`dunebot --dictate`, GNOME on Wayland) with no Dune Bot running: Dune Bot starts as
+// Dictation's key (`dunebot --dictate`, GNOME on Wayland) with no Hope running: Hope starts as
 // usual, and the next press dictates.
 
 function newest(files) {
@@ -185,7 +185,7 @@ function startCore() {
       console.log(`selfcheck ${JSON.stringify({ ok: false, core: `missing: ${bin}` })}`);
       return app.exit(1);
     }
-    dialog.showErrorBox("Dune Bot", "The Dune Bot core is missing. Run `bun run core` first.");
+    dialog.showErrorBox("Hope", "The Hope core is missing. Run `bun run core` first.");
     app.exit(1);
     return;
   }
@@ -247,7 +247,7 @@ function startCore() {
       if (quitting) return;
       // Not asked to: it crashed, or couldn't start. The keys it watched and the chats it ran are
       // gone with it; the menu bar says so and offers a restart.
-      log(`the core stopped (${code}); Dune Bot needs a restart`);
+      log(`the core stopped (${code}); Hope needs a restart`);
       coreGone = true;
       busy.clear();
       refreshTray();
@@ -542,7 +542,7 @@ function setKeys(name) {
     refreshTray();
   });
 }
-// Dune Bot's colours, in every window: dark unless you pick Light or Match the system (pref
+// Hope's colours, in every window: dark unless you pick Light or Match the system (pref
 // `look.theme`; set in Settings › Look or the menu bar's Theme). The pages follow the system's
 // light/dark, which Electron takes from `themeSource`; the glass tint and Windows/Linux title bars
 // follow on nativeTheme's "updated".
@@ -638,7 +638,7 @@ ipcMain.handle("bar:agents", async (e) => {
 });
 
 /** After the bar closes (sent, Esc, or ⌥⌘ again): the app the user was in gets the keyboard back,
- * unless another Dune Bot window has it. */
+ * unless another Hope window has it. */
 function giveKeyboardBack() {
   const from = barCameFrom;
   barCameFrom = null;
@@ -711,7 +711,7 @@ ipcMain.on("bar:open", (e) => {
 // A see-through, click-through window of a fixed size: the card sits in its corner nearest the
 // pointer and grows away from it, so nothing moves while a reply arrives. It never takes focus (a
 // keystroke meant for another app can't reach it); its card takes the mouse while the pointer is on it.
-// The card follows the pointer while Dune Bot listens, works or reads the answer aloud. It stays
+// The card follows the pointer while Hope listens, works or reads the answer aloud. It stays
 // still while a card waits for your OK (so you can click it), when it popped up in the corner, once
 // the answer has been read (until it fades), and from the moment you move toward it, so you can
 // reach it to scroll or click. "Show last answer" (menu, or ↑ in the empty bar) brings it back.
@@ -857,7 +857,7 @@ function createCaption() {
     hasShadow: false, // the card draws its own
     alwaysOnTop: true,
     focusable: false,
-    acceptFirstMouse: true, // a click on its card works without first activating Dune Bot
+    acceptFirstMouse: true, // a click on its card works without first activating Hope
     ...(isMac ? { type: "panel" } : {}),
     // It reads answers aloud without ever being clicked (Chromium otherwise wants a click first).
     webPreferences: { ...webPreferences, backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" },
@@ -918,10 +918,10 @@ ipcMain.on("caption:hide", (e, n) => {
   hideCaption();
 });
 let captionWantsMouse = false; // the pointer is on the card (the page says so)
-let pointerBusy = 0; // Dune Bot is using the mouse for an agent
+let pointerBusy = 0; // Hope is using the mouse for an agent
 
 /** The card takes the mouse only when the pointer is on it, it isn't moving, and the pointer is the
- * user's: while Dune Bot clicks, scrolls or drags, clicks go through the card to what's under it. */
+ * user's: while Hope clicks, scrolls or drags, clicks go through the card to what's under it. */
 function applyCaptionMouse() {
   if (!caption || caption.isDestroyed()) return;
   passClicks(caption, !(captionWantsMouse && !captionMoving && !pointerBusy), { forward: true }, { wayland });
@@ -994,7 +994,7 @@ function showBar({ focus, voice, threadId } = { focus: true }) {
     barOpenedByUser = true;
     barForVoice = false;
     // The app the user was in: it gets the keyboard back when the bar closes (as Spotlight does),
-    // so an agent can type where they were. From Dune Bot's own window: none.
+    // so an agent can type where they were. From Hope's own window: none.
     if (isMac) {
       const front = addon?.frontmostPid?.() ?? -1;
       barCameFrom = front > 0 && front !== process.pid ? front : null;
@@ -1062,11 +1062,11 @@ const startVoice = (source) => voiceStart.start(source);
 // The user's own keys (Settings › Voice): Sarvam AI listens and reads Hindi and other Indian languages;
 // Deepgram reads English answers in an American voice. Each is locked with Electron's safeStorage: the
 // lock is kept by the system (macOS Keychain, Windows DPAPI, the Linux secret store), the locked key in
-// Dune Bot's folder. It's unlocked only when voice first needs it and handed to the core over its
+// Hope's folder. It's unlocked only when voice first needs it and handed to the core over its
 // stdin, never in an environment variable (agents inherit those), a command line, a page or the log.
 function keyCanLock() {
   // Snapshots and self-checks run other copies of Electron: if one of them touched the keychain, macOS
-  // would later ask whether Dune Bot may use its own lock. They never do.
+  // would later ask whether Hope may use its own lock. They never do.
   if (snapshot || selfcheck) return true;
   try {
     if (!safeStorage.isEncryptionAvailable()) return false;
@@ -1091,7 +1091,7 @@ function lockedKey({ id, name, file, pattern, method, onChange }) {
       const key = String(raw ?? "").trim();
       if (!pattern.test(key)) throw new Error(`That doesn't look like a ${name} key.`);
       if (snapshot || selfcheck) throw new Error("Not saved: this is a test run.");
-      if (!keyCanLock()) throw new Error("This computer has no keychain to lock the key with, so Dune Bot won't keep it.");
+      if (!keyCanLock()) throw new Error("This computer has no keychain to lock the key with, so Hope won't keep it.");
       const f = where();
       fs.writeFileSync(`${f}.part`, safeStorage.encryptString(key), { mode: 0o600 });
       fs.renameSync(`${f}.part`, f);
@@ -1170,7 +1170,7 @@ function connectorEvent(m) {
       fs.rmSync(f, { force: true });
       return log(`connectors: ${source}: sign-in removed`);
     }
-    if (!keyCanLock()) return log(`connectors: ${source}: no keychain to lock the sign-in with; kept only until Dune Bot quits`);
+    if (!keyCanLock()) return log(`connectors: ${source}: no keychain to lock the sign-in with; kept only until Hope quits`);
     try {
       fs.writeFileSync(`${f}.part`, safeStorage.encryptString(String(m.secret)), { mode: 0o600 });
       fs.renameSync(`${f}.part`, f);
@@ -1197,7 +1197,7 @@ function connectorEvent(m) {
 /** Connect from Settings: only where the sign-in can be locked away, and never in a test run. */
 function connectorConnect(params) {
   if (snapshot || selfcheck) throw new Error("Not connected: this is a test run.");
-  if (!keyCanLock()) throw new Error("This computer has no keychain to lock the sign-in with, so Dune Bot won't keep it.");
+  if (!keyCanLock()) throw new Error("This computer has no keychain to lock the sign-in with, so Hope won't keep it.");
   return call("connectors.connect", params ?? {});
 }
 
@@ -1286,7 +1286,7 @@ function onChord(kind) {
       hold = null;
       return openSetup("mic");
     }
-    hushCaption(); // the mic mustn't hear Dune Bot
+    hushCaption(); // the mic mustn't hear Hope
     // "Listening…" beside the pointer (a card still waiting for you there stays, under it).
     if (!(captionThread && (waiting.get(captionThread) ?? 0) > 0)) showCaption(null);
     const started = startVoice("chord").catch((e) => {
@@ -1319,7 +1319,7 @@ const dictation = createDictation({
   openSetup,
   startVoice,
   showListening: () => {
-    hushCaption(); // the mic mustn't hear Dune Bot
+    hushCaption(); // the mic mustn't hear Hope
     if (!captionWaits()) showCaption(null);
   },
   hideListening: () => captionThread === null && hideCaption(),
@@ -1336,7 +1336,7 @@ const dictation = createDictation({
       if (/remote desktop portal/i.test(e.message)) throw new Error("Nothing typed: this desktop doesn't let apps type for you.");
       throw e;
     }
-    if (!s?.hand) throw new Error(`Nothing typed: ${waylandDesktop} didn't let Dune Bot use the keyboard. Press the key again and allow it in the box.`);
+    if (!s?.hand) throw new Error(`Nothing typed: ${waylandDesktop} didn't let Hope use the keyboard. Press the key again and allow it in the box.`);
   },
   test: snapshot && process.env.DUNEBOT_DICTATION_TEST === "1" ? { ipcMain, from: (sender) => !!caption && sender === caption.webContents } : undefined,
 });
@@ -1367,7 +1367,7 @@ function openMain(view = "chat") {
     show: false,
     // macOS: a see-through page over glass (sidebar style), which sits on the system's window colour.
     backgroundColor: isMac && !snapshot ? "#00000000" : PAPER(),
-    title: "Dune Bot",
+    title: "Hope",
     ...WINDOW_ICON,
     titleBarStyle: isMac ? "hiddenInset" : "hidden",
     ...(isMac ? { trafficLightPosition: { x: 22, y: 22 } } : { titleBarOverlay: titleBarOverlay() }),
@@ -1395,7 +1395,7 @@ function openMain(view = "chat") {
 
 // ---------- setup: every permission up front ----------
 // Asked on first launch and whenever macOS has forgotten one (a rebuilt or re-signed app is a new
-// app to macOS). Only what Dune Bot uses: Screen Recording (agents look at the screen under the
+// app to macOS). Only what Hope uses: Screen Recording (agents look at the screen under the
 // pointer, 2026-11-16), but no Full Disk Access, Accessibility or Input Monitoring (the ⌥⌘ chord
 // reads modifier keys only).
 const FOLDERS = isMac ? ["Desktop", "Documents", "Downloads"] : [];
@@ -1433,7 +1433,7 @@ function screenStatus() {
 }
 
 // ---------- where the computer is, for the core's find_location ----------
-// The system's location service through the addon, asked here so the permission belongs to Dune Bot:
+// The system's location service through the addon, asked here so the permission belongs to Hope:
 // macOS Location Services (Wi-Fi positioning: a Mac has no GPS), Windows' location service, and on
 // Linux the desktop's Location portal (GeoClue). The place goes to the core only; the log gets its
 // accuracy, never the place. A system the addon can't ask says "unsupported", and the agent asks
@@ -1465,7 +1465,7 @@ async function findLocation() {
         continue;
       }
       if (["denied", "off"].includes(s.status)) return { status: s.status };
-      if (s.status === "nokey") return { status: "error", error: "this copy of Dune Bot can't ask macOS for the location: its Info.plist has no location reason" };
+      if (s.status === "nokey") return { status: "error", error: "this copy of Hope can't ask macOS for the location: its Info.plist has no location reason" };
       if (s.status === "error" && !s.latitude) return { status: "error", error: s.message ?? "Location Services failed" };
       if (s.latitude !== undefined) {
         firstAt ||= Date.now();
@@ -1520,7 +1520,7 @@ async function selectionForCore(requestId) {
 }
 
 // ---------- Apple Calendar and Reminders, for the core's calendar tools (core/src/macapps/calendar.rs) ----------
-// EventKit through the addon, asked here so macOS's permission belongs to Dune Bot. The core decides
+// EventKit through the addon, asked here so macOS's permission belongs to Hope. The core decides
 // what may be read or added (and asked the user); this asks macOS for access the first time (its
 // own box, up to 60 s for the user's click), then fetches or saves. The log gets the kind and how
 // many, never what an event or reminder says.
@@ -1586,7 +1586,7 @@ async function calendarForCore(m) {
 // Electron's clipboard, here so a Mac's "paste from other apps" prompt names Dunebot. The core has
 // decided it may (the user asked, in their own words); electron/clipboard.mjs never reads what a
 // password manager marked hidden. The log gets kinds and lengths, never the text.
-// How Dune Bot runs on a Wayland desktop (natively, Electron's default there, or under XWayland): a
+// How Hope runs on a Wayland desktop (natively, Electron's default there, or under XWayland): a
 // native Wayland app is shown the clipboard only while one of its windows is in front. So a message
 // that names the clipboard has it read as it's sent (the core's `early` request), while the bar or
 // chat window it came from is still in front: the bar closes only once the core has taken the message.
@@ -1598,8 +1598,8 @@ async function clipboardForCore(m) {
 }
 
 // ---------- the mouse and keyboard, for the core's click, scroll, drag, type_text and press_keys ----------
-// Done here, not in the core, so the permission (macOS's Accessibility list) belongs to Dune Bot.
-// Never on Dune Bot's own windows, and never typing into Dune Bot: an agent must not answer its own
+// Done here, not in the core, so the permission (macOS's Accessibility list) belongs to Hope.
+// Never on Hope's own windows, and never typing into Hope: an agent must not answer its own
 // cards or change its settings.
 const ACCESSIBILITY_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
 const ownName = (w) => (w === caption ? "answer card" : w === bar ? "bar" : crew.is(w) ? "agents on the screen's edge" : "window");
@@ -1617,9 +1617,9 @@ const crew = createCrew({
  * Never in a test run: a scene that draws it asks for it (crew.window()). */
 const applyCrew = () => !snapshot && !selfcheck && crew.setEdge(prefs["setup.done"] === "1" ? (prefs.crew ?? "right") : "off");
 
-/** Which of Dune Bot's own windows a click at this point would reach, if one would. A window of
- * Dune Bot's behind another app's doesn't count; the card while it follows the pointer, or while
- * Dune Bot itself uses the mouse, doesn't either (it lets clicks through then, to what's under it),
+/** Which of Hope's own windows a click at this point would reach, if one would. A window of
+ * Hope's behind another app's doesn't count; the card while it follows the pointer, or while
+ * Hope itself uses the mouse, doesn't either (it lets clicks through then, to what's under it),
  * and the highlight never does (it lets every click through). The highlight counts as shown while
  * it's up, even hidden for a picture or in a hidden-window test, so the test checks this rule. */
 function ownWindowAt(x, y) {
@@ -1638,7 +1638,7 @@ function ownWindowAt(x, y) {
     return w ? ownName(w) : isMac ? "menu bar icon" : "window";
   }
   // Wayland: a window doesn't know where it is on the screen, so this can't tell. Instead, every
-  // window of Dune Bot's lets clicks through while it uses the pointer, and presses nothing (guard).
+  // window of Hope's lets clicks through while it uses the pointer, and presses nothing (guard).
   if (wayland) return null;
   const w = shown.find(hit);
   return w ? ownName(w) : null;
@@ -1648,17 +1648,17 @@ function refuseOwn(x, y, verb) {
   const own = ownWindowAt(x, y);
   if (own)
     throw new Error(
-      `That point is on Dune Bot's own ${own}, and Dune Bot never ${verb} itself. If what you want is under it, ask the user to move it out of the way, then look again.`,
+      `That point is on Hope's own ${own}, and Hope never ${verb} itself. If what you want is under it, ask the user to move it out of the way, then look again.`,
     );
 }
 
-/** Why Dune Bot mustn't type now (one of its own windows, or Dune Bot itself, has the keyboard). */
+/** Why Hope mustn't type now (one of its own windows, or Hope itself, has the keyboard). */
 function keyboardIsOurs() {
   // Hidden-window checks only: snapshot windows never have the keyboard, so a check can say one does.
-  if (snapshot && process.env.DUNEBOT_SNAPSHOT_KEYBOARD === "ours") return "Dune Bot's own window has the keyboard";
+  if (snapshot && process.env.DUNEBOT_SNAPSHOT_KEYBOARD === "ours") return "Hope's own window has the keyboard";
   const focused = BrowserWindow.getFocusedWindow();
-  if (focused && !focused.isDestroyed()) return `Dune Bot's own ${ownName(focused)} has the keyboard`;
-  if (!wayland && inputAddon?.frontmostPid && inputAddon.frontmostPid() === process.pid) return "Dune Bot is the app in front";
+  if (focused && !focused.isDestroyed()) return `Hope's own ${ownName(focused)} has the keyboard`;
+  if (!wayland && inputAddon?.frontmostPid && inputAddon.frontmostPid() === process.pid) return "Hope is the app in front";
   return null;
 }
 
@@ -1666,11 +1666,11 @@ function refuseKeyboard() {
   const ours = keyboardIsOurs();
   if (ours)
     throw new Error(
-      `${ours}, and Dune Bot never types into itself. Click the place the text or keys should go first (look_at_screen, then click), then try again.`,
+      `${ours}, and Hope never types into itself. Click the place the text or keys should go first (look_at_screen, then click), then try again.`,
     );
 }
 
-/** Whether Dune Bot may use the mouse and keyboard here. macOS: the Accessibility switch (off: the
+/** Whether Hope may use the mouse and keyboard here. macOS: the Accessibility switch (off: the
  * list opens for the user, the first time with macOS's box). Linux: X11 only. */
 function needAccess() {
   const addon = inputAddon;
@@ -1680,17 +1680,17 @@ function needAccess() {
   if (wayland || (process.platform === "linux" && !process.env.DISPLAY))
     throw new Error("This Linux desktop runs Wayland, which doesn't let apps move the pointer or type into other apps. Tell the user what to do instead.");
   if (addon.postEventAccess(false)) return;
-  if (!isMac) throw new Error("Dune Bot couldn't reach this computer's mouse and keyboard (on Linux it needs X11 with the XTest extension). Tell the user what to do instead.");
+  if (!isMac) throw new Error("Hope couldn't reach this computer's mouse and keyboard (on Linux it needs X11 with the XTest extension). Tell the user what to do instead.");
   addon.postEventAccess(true);
   shell.openExternal(ACCESSIBILITY_PANE);
   throw new Error(
-    "Dune Bot can't use the mouse or keyboard yet: macOS needs Dune Bot turned on in System Settings → Privacy & Security → Accessibility (open on the user's screen now). Ask the user to turn it on, then try again.",
+    "Hope can't use the mouse or keyboard yet: macOS needs Hope turned on in System Settings → Privacy & Security → Accessibility (open on the user's screen now). Ask the user to turn it on, then try again.",
   );
 }
 
 // ---------- Wayland (GNOME): the screen, mouse and keyboard through dunebot-wayland ----------
-// GNOME's OK (a restore token) is locked like the voice keys: by the system's secret store, in Dune
-// Bot's folder, and handed to the helper over its stdin only. With no secret store it's kept in
+// GNOME's OK (a restore token) is locked like the voice keys: by the system's secret store, in Hope's
+// folder, and handed to the helper over its stdin only. With no secret store it's kept in
 // memory only, so GNOME asks again after each restart.
 const waylandToken = (() => {
   const where = () => path.join(app.getPath("userData"), "gnome-screen.bin");
@@ -1754,7 +1754,7 @@ function stopAgents(why, { keepSession = false } = {}) {
   return call("agents.stopAll").catch(() => {});
 }
 
-/** Wayland: Dune Bot's windows while an agent uses the pointer (electron/pass-clicks.mjs): clicks let
+/** Wayland: Hope's windows while an agent uses the pointer (electron/pass-clicks.mjs): clicks let
  * through where GNOME honours it, and every page shielded, so a click that still lands on one presses
  * nothing and the step says so. The card's click-through has its own rule (applyCaptionMouse). */
 if (wayland) watchScales(ipcMain);
@@ -1782,9 +1782,9 @@ async function inputForCore(m) {
   try {
     wl?.begin();
     const run = INPUTS[m.kind];
-    if (!run) throw new Error(`Dune Bot can't do "${m.kind}".`);
+    if (!run) throw new Error(`Hope can't do "${m.kind}".`);
     const nums = ["x", "y", "x1", "y1", "x2", "y2"].filter((k) => k in m);
-    if (nums.some((k) => !Number.isFinite(Number(m[k])))) throw new Error("Dune Bot couldn't do it: no point was given.");
+    if (nums.some((k) => !Number.isFinite(Number(m[k])))) throw new Error("Hope couldn't do it: no point was given.");
     if (snapshot || selfcheck) {
       if (!process.env.DUNEBOT_INPUT_STUB) throw new Error("The mouse and keyboard are off in this test run.");
     }
@@ -1805,7 +1805,7 @@ async function inputForCore(m) {
         crew.pointerBusy(true);
         const deaf = guard ? await guard.raise() : [];
         if (deaf.length)
-          throw new Error(`Dune Bot's own ${deaf[0]} didn't answer in time, so Dune Bot can't be sure the ${m.kind} wouldn't land on it, and didn't do it. Try again.`);
+          throw new Error(`Hope's own ${deaf[0]} didn't answer in time, so Hope can't be sure the ${m.kind} wouldn't land on it, and didn't do it. Try again.`);
       }
       done = await run(args);
     } finally {
@@ -1819,7 +1819,7 @@ async function inputForCore(m) {
     const own = pointer && guard ? await guard.hitSince(since) : null;
     if (own)
       throw new Error(
-        `That point is on Dune Bot's own ${own} (on Wayland Dune Bot can't tell where its windows are), so the ${m.kind} went to it and nothing in it was pressed. Nothing else was ${m.kind === "click" ? "clicked" : m.kind === "drag" ? "dragged" : "scrolled"}. Ask the user to move it out of the way, then look again.`,
+        `That point is on Hope's own ${own} (on Wayland Hope can't tell where its windows are), so the ${m.kind} went to it and nothing in it was pressed. Nothing else was ${m.kind === "click" ? "clicked" : m.kind === "drag" ? "dragged" : "scrolled"}. Ask the user to move it out of the way, then look again.`,
       );
     // A step answers a line for the log, or that and a note for the agent (what a click landed on).
     const said = typeof done === "string" ? { log: done, note: "" } : done;
@@ -1834,7 +1834,7 @@ async function inputForCore(m) {
 }
 
 // ---------- pictures of the screen, for the core's look_at_screen ----------
-// Taken here, not in the core, so the permission belongs to Dune Bot (the same app as the mic).
+// Taken here, not in the core, so the permission belongs to Hope (the same app as the mic).
 // One picture of the display under the pointer, its long edge at most what Claude reads unshrunk.
 // It goes to the core over its stdin, never through a window, and nothing keeps it.
 const SHOT_EDGE = 1568;
@@ -1846,17 +1846,17 @@ async function takeScreenshot() {
   const stub = process.env.DUNEBOT_SCREEN_STUB;
   if (stub) {
     const img = nativeImage.createFromPath(stub);
-    if (img.isEmpty()) throw new Error("Dune Bot couldn't take a picture of the screen.");
+    if (img.isEmpty()) throw new Error("Hope couldn't take a picture of the screen.");
     const size = img.getSize();
     return { data: img.toPNG().toString("base64"), mime: "image/png", ...size, display: d.bounds, pointer };
   }
   if (snapshot || selfcheck) throw new Error("Pictures of the screen are off in this test run.");
-  // Wayland: from GNOME's screen share (the screen Dune Bot last pointed at, else the main one).
+  // Wayland: from GNOME's screen share (the screen Hope last pointed at, else the main one).
   // Wayland doesn't say where the pointer is, so the picture doesn't either.
   if (wl) {
     const f = await wl.frame();
     const img = nativeImage.createFromBitmap(f.data.subarray(0, f.width * f.height * 4), { width: f.width, height: f.height });
-    if (img.isEmpty()) throw new Error("Dune Bot couldn't take a picture of the screen.");
+    if (img.isEmpty()) throw new Error("Hope couldn't take a picture of the screen.");
     const k = Math.min(1, SHOT_EDGE / Math.max(f.width, f.height));
     const out = k < 1 ? img.resize({ width: Math.round(f.width * k), height: Math.round(f.height * k), quality: "good" }) : img;
     return { data: out.toJPEG(75).toString("base64"), mime: "image/jpeg", ...out.getSize(), display: f.display };
@@ -1864,7 +1864,7 @@ async function takeScreenshot() {
   if (screenStatus() !== "granted") {
     openSetup("screen");
     throw new Error(
-      "Dune Bot can't see the screen yet: macOS needs Screen Recording turned on for Dune Bot. The setup window is open on it; ask again once it's on.",
+      "Hope can't see the screen yet: macOS needs Screen Recording turned on for Hope. The setup window is open on it; ask again once it's on.",
     );
   }
   const px = { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) };
@@ -1872,12 +1872,12 @@ async function takeScreenshot() {
   const want = { width: Math.round(px.width * k), height: Math.round(px.height * k) };
   const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: want });
   const src = sources.find((s) => s.display_id === String(d.id)) ?? (sources.length === 1 ? sources[0] : null);
-  if (!src || src.thumbnail.isEmpty()) throw new Error("Dune Bot couldn't take a picture of the screen.");
+  if (!src || src.thumbnail.isEmpty()) throw new Error("Hope couldn't take a picture of the screen.");
   const size = src.thumbnail.getSize();
   return { data: src.thumbnail.toJPEG(75).toString("base64"), mime: "image/jpeg", ...size, display: d.bounds, pointer };
 }
 
-// Asking macOS directly is what puts Dune Bot in System Settings' Screen Recording list; the
+// Asking macOS directly is what puts Hope in System Settings' Screen Recording list; the
 // capture calls alone don't, until a picture is actually taken.
 let screenAsked = false;
 function askScreen() {
@@ -1935,7 +1935,7 @@ async function savePref(key, value) {
   if (r) prefs = r.prefs;
 }
 
-// ---------- a newer Dune Bot (electron/updates.mjs): asked of GitHub once a day, never installed ----------
+// ---------- a newer Hope (electron/updates.mjs): asked of GitHub once a day, never installed ----------
 const DAY_MS = 24 * 60 * 60 * 1000;
 let updateTimer = null;
 /** The newer version GitHub last named while it's still newer than this one, else "". */
@@ -1962,7 +1962,7 @@ async function checkForUpdate() {
   broadcast({ event: "prefs.updated", prefs });
   refreshTray();
   // Once per version: the menu keeps saying so until it's installed.
-  if (found && found !== before) notify(`Dune Bot ${found} is out`, "Click to get it from the releases page.", () => shell.openExternal(`${RELEASES}/latest`));
+  if (found && found !== before) notify(`Hope ${found} is out`, "Click to get it from the releases page.", () => shell.openExternal(`${RELEASES}/latest`));
 }
 
 /** The next check in `ms`, then one a day; none while checks are off (Settings › Updates). */
@@ -1996,7 +1996,7 @@ function openSetup(step = "") {
     maximizable: false,
     fullscreenable: false,
     hasShadow: true,
-    title: "Set up Dune Bot",
+    title: "Set up Hope",
     ...WINDOW_ICON,
     webPreferences,
   });
@@ -2116,7 +2116,7 @@ const SETTINGS_PANES = isMac
 
 ipcMain.on("setup:settings", (e, what) => {
   if (!fromSetup(e) || !SETTINGS_PANES[what]) return;
-  if (what === "screen") askScreen(); // so Dune Bot is in the list there
+  if (what === "screen") askScreen(); // so Hope is in the list there
   shell.openExternal(SETTINGS_PANES[what]);
 });
 
@@ -2160,7 +2160,7 @@ function refreshTray() {
   const need = [...waiting.values()].reduce((a, b) => a + b, 0);
   tray.setImage(nativeImage.createFromPath(path.join(here, "assets", busy.size || need ? ICONS.busy : ICONS.idle)));
   if (isMac) tray.setTitle(need ? " Needs OK" : "");
-  tray.setToolTip(need ? "Dune Bot: waiting for your OK" : busy.size ? "Dune Bot: working…" : "Dune Bot");
+  tray.setToolTip(need ? "Hope: waiting for your OK" : busy.size ? "Hope: working…" : "Hope");
   const agentItems = agents
     .filter((a) => a.installed)
     .map((a) => ({
@@ -2177,15 +2177,15 @@ function refreshTray() {
     Menu.buildFromTemplate([
       ...(coreGone
         ? [
-            { label: "Dune Bot stopped working: restart it", click: () => (app.relaunch(), app.exit(0)) },
+            { label: "Hope stopped working: restart it", click: () => (app.relaunch(), app.exit(0)) },
             { type: "separator" },
           ]
         : []),
       isMac
-        ? { label: chord ? `Ask Dune Bot        tap ${keysLabel()}` : "Ask Dune Bot", click: () => showBar({ focus: true }) }
+        ? { label: chord ? `Ask Hope        tap ${keysLabel()}` : "Ask Hope", click: () => showBar({ focus: true }) }
         : hotkey
-          ? { label: "Ask Dune Bot", accelerator: hotkey, registerAccelerator: false, click: () => showBar({ focus: true }) }
-          : { label: "Ask Dune Bot (no hotkey: all choices taken)", click: () => showBar({ focus: true }) },
+          ? { label: "Ask Hope", accelerator: hotkey, registerAccelerator: false, click: () => showBar({ focus: true }) }
+          : { label: "Ask Hope (no hotkey: all choices taken)", click: () => showBar({ focus: true }) },
       { label: isMac && chord ? `Talk                       hold ${keysLabel()}` : "Talk: hold the mic button in the bar", enabled: false },
       ...dictation.hint(),
       ...(voiceNote ? [{ label: voiceNote, enabled: false }] : []),
@@ -2198,7 +2198,7 @@ function refreshTray() {
       { label: "Agents & activity…", click: () => openMain("chat") },
       { label: "What agents may do…", click: () => openMain("permissions") },
       { label: "Settings…", accelerator: isMac ? "Command+," : undefined, click: () => openMain("settings") },
-      { label: "Set up Dune Bot…", click: () => openSetup() },
+      { label: "Set up Hope…", click: () => openSetup() },
       {
         label: "Open the bar",
         submenu: BAR_PLACES.map(([k, label]) => ({ label, type: "radio", checked: barPlace() === k, click: () => setBarPlace(k) })),
@@ -2212,8 +2212,8 @@ function refreshTray() {
       // For new agents: the main agent keeps its engine and what it remembers (the bar's picker moves it).
       { label: "Engine for New Agents", submenu: agentItems.length ? agentItems : [{ label: "Looking for agents…", enabled: false }] },
       { type: "separator" },
-      ...(newerKnown() ? [{ label: `Dune Bot ${newerKnown()} is out…`, click: () => shell.openExternal(`${RELEASES}/latest`) }] : []),
-      { label: "Quit Dune Bot", accelerator: isMac ? "Command+Q" : undefined, click: () => app.quit() },
+      ...(newerKnown() ? [{ label: `Hope ${newerKnown()} is out…`, click: () => shell.openExternal(`${RELEASES}/latest`) }] : []),
+      { label: "Quit Hope", accelerator: isMac ? "Command+Q" : undefined, click: () => app.quit() },
     ]),
   );
 }
@@ -2274,7 +2274,7 @@ function onCoreEvent(m) {
       hideVoiceBarSoon(8000);
       if (m.status === "cancelled" && captionThread === m.threadId) hushCaption();
       if (!someWindowFocused() && m.status !== "cancelled" && !captionShows(m.threadId))
-        notify(m.status === "error" ? "Dune Bot hit a problem" : "Dune Bot finished", titles.get(m.threadId) ?? "", () =>
+        notify(m.status === "error" ? "Hope hit a problem" : "Hope finished", titles.get(m.threadId) ?? "", () =>
           openMain(`thread:${m.threadId}`),
         );
       break;
@@ -2327,7 +2327,7 @@ function onCoreEvent(m) {
         if (!setupWin) notify("Voice is ready", isMac ? `Hold ${keysLabel()} and talk.` : "Hold the mic button in the bar and talk.");
       } else if (m.state === "error") {
         voiceNote = "";
-        if (!bar?.isVisible() && !setupWin) notify("Dune Bot voice", m.message ?? "Something went wrong.");
+        if (!bar?.isVisible() && !setupWin) notify("Hope voice", m.message ?? "Something went wrong.");
         hideVoiceBarSoon(5000);
       } else return;
       break;
@@ -2357,7 +2357,7 @@ function onCoreEvent(m) {
     }
     case "schedule.ran":
       log(`schedule started: ${String(m.title).length} characters of title`);
-      if (!someWindowFocused()) notify("Dune Bot started a scheduled task", String(m.title).slice(0, 120), () => openMain(`thread:${m.threadId}`));
+      if (!someWindowFocused()) notify("Hope started a scheduled task", String(m.title).slice(0, 120), () => openMain(`thread:${m.threadId}`));
       return;
     case "approval.request":
       waiting.set(m.threadId, (waiting.get(m.threadId) ?? 0) + 1);
@@ -2367,7 +2367,7 @@ function onCoreEvent(m) {
       if (captionShows(m.threadId)) break;
       if (!(mainWin && !mainWin.isDestroyed() && mainWin.isFocused())) {
         showCaption(m.threadId, { speak: false, corner: true });
-        notify("Dune Bot needs your OK", `${m.label}: ${String(m.target).slice(0, 120)}`, () => openMain(`thread:${m.threadId}`));
+        notify("Hope needs your OK", `${m.label}: ${String(m.target).slice(0, 120)}`, () => openMain(`thread:${m.threadId}`));
       }
       break;
     case "message.updated":
@@ -2660,14 +2660,14 @@ async function takeSnapshot(win) {
 
 // ---------- start ----------
 // The app was called "Deskmate" until 2026-11-16. The core moves that folder's chats, history and
-// settings to Dune Bot's (core/src/main.rs); Electron has made its new folder by now, so its old
+// settings to Hope's (core/src/main.rs); Electron has made its new folder by now, so its old
 // browser cache stays behind.
 app.setName("Dunebot");
 startLogFile();
 // Another launch: the GNOME shortcuts run `dunebot --bar` and `dunebot --stop`; anything else opens the bar.
 app.on("second-instance", (_e, argv) => {
   if (argv.includes("--stop")) return void stopAgents("the stop key");
-  // Before the bar: it would take the keyboard, and the words would be refused (never into Dune Bot).
+  // Before the bar: it would take the keyboard, and the words would be refused (never into Hope).
   if (argv.includes("--dictate")) return void dictation.press();
   if (argv.includes("--bar")) return toggleBar();
   showBar({ focus: true });
@@ -2786,11 +2786,11 @@ app.whenReady().then(async () => {
   log(`permissions: mic ${micStatus()}, notifications ${notificationStatus()}${isMac ? `, screen ${screenStatus()}` : ""}, setup ${prefs["setup.done"] === "1" ? "done" : "not done"}`);
   if (needsSetup()) return openSetup();
   if (prefs["setup.done"] === "1") await keepAnswers();
-  // Say where Dune Bot lives without taking focus (keystrokes meant for another app must not reach an agent).
+  // Say where Hope lives without taking focus (keystrokes meant for another app must not reach an agent).
   setTimeout(
     () =>
       notify(
-        "Dune Bot is in the menu bar",
+        "Hope is in the menu bar",
         isMac ? (chord ? `Tap ${keysLabel()} to ask it something. Hold ${keysLabel()} to talk.` : "Click its icon to ask it something.") : hotkey ? `Press ${hotkey} to ask it something.` : "Click its icon to ask it something.",
         () => showBar({ focus: true }),
       ),

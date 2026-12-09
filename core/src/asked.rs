@@ -1,4 +1,4 @@
-//! Whether the user asked for Dune Bot to read one of their accounts (Slack, Gmail, Notion,
+//! Whether the user asked for Hope to read one of their accounts (Slack, Gmail, Notion,
 //! Calendar, X, Microsoft 365). The user's rule: "don't make it read until asked to do so by me, so it can't be
 //! tricked". So only the user's own words count: the messages they typed or said. Once they name
 //! an account in a chat, it may be read for the rest of that conversation (their choice,
@@ -27,11 +27,11 @@ pub enum Origin {
     Phone,
     /// A schedule: the user may be away.
     Schedule,
-    /// Another of Dune Bot's bots handed this over.
+    /// Another of Hope's bots handed this over.
     Bot,
 }
 
-/// An account Dune Bot can be connected to.
+/// An account Hope can be connected to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Source {
     Slack,
@@ -87,7 +87,7 @@ impl Source {
     }
 }
 
-/// One of the user's Mac apps Dune Bot can read (macapps/): read under the same rule as an account.
+/// One of the user's Mac apps Hope can read (macapps/): read under the same rule as an account.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MacApp {
     Notes,
@@ -389,13 +389,13 @@ pub fn forget(thread_id: &str) {
 /// Whether this chat's current turn may read `source`: the user's own words in this chat named it,
 /// and the turn is theirs. `phone_reads`: the user's setting that lets turns from their paired
 /// phone read accounts (off unless they turn it on). The error is what the agent is told, to pass
-/// on. Kept in memory only: after Dune Bot restarts, a chat must name the account again.
+/// on. Kept in memory only: after Hope restarts, a chat must name the account again.
 pub fn may_read(thread_id: &str, source: Source, phone_reads: bool) -> Result<(), String> {
     decide(thread_id, source.label(), |t| t.named.contains(&source), phone_reads)
 }
 
 /// What a schedule's own text may open: the user's choice (2026-12-01), so a "morning agenda" they
-/// set up can read their Calendar and Reminders. Schedules are made only on Dune Bot's own page, so
+/// set up can read their Calendar and Reminders. Schedules are made only on Hope's own page, so
 /// their text is the user's. Mail, Notes, Messages and the connected accounts stay closed to them.
 const SCHEDULE_MAY_READ: [MacApp; 2] = [MacApp::Calendar, MacApp::Reminders];
 
@@ -417,7 +417,7 @@ pub fn may_read_app(thread_id: &str, app: MacApp, phone_reads: bool) -> Result<(
     // phone turn's answer goes out through Telegram.
     let origin = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).map(|t| t.origin);
     if app == MacApp::Messages && origin == Some(Origin::Phone) {
-        return Err("Dune Bot never reads the user's Messages from their phone (one-time codes and bank alerts come by text). They can ask at the computer.".into());
+        return Err("Hope never reads the user's Messages from their phone (one-time codes and bank alerts come by text). They can ask at the computer.".into());
     }
     decide(thread_id, app.label(), |t| t.apps.contains(&app), phone_reads)
 }
@@ -425,21 +425,21 @@ pub fn may_read_app(thread_id: &str, app: MacApp, phone_reads: bool) -> Result<(
 fn decide(thread_id: &str, name: &str, named: impl Fn(&Asked) -> bool, phone_reads: bool) -> Result<(), String> {
     let turn = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).cloned();
     let Some(turn) = turn else {
-        return Err(format!("Dune Bot reads your {name} only when you ask for it in a message."));
+        return Err(format!("Hope reads your {name} only when you ask for it in a message."));
     };
     match turn.origin {
         Origin::Schedule => Err(format!(
             "A chat a schedule started never reads your {name} (you may be away, and only your own words can ask for it). Ask in a message when you want it."
         )),
         Origin::Bot => Err(format!(
-            "Another bot handed this over, and only your own words can ask Dune Bot to read your {name}. The bot that you asked can read it, if you named it there."
+            "Another bot handed this over, and only your own words can ask Hope to read your {name}. The bot that you asked can read it, if you named it there."
         )),
         Origin::Phone if !phone_reads => Err(format!(
-            "Reading your {name} from your phone is off. The user can turn it on in Dune Bot's settings on their computer (Phone)."
+            "Reading your {name} from your phone is off. The user can turn it on in Hope's settings on their computer (Phone)."
         )),
         Origin::User | Origin::Phone if named(&turn) => Ok(()),
         Origin::User | Origin::Phone => Err(format!(
-            "The user hasn't asked for their {name} in this conversation, so Dune Bot won't read it (text read anywhere else can't ask for it). If they want it, they say so, naming it: \"check my {name}\"."
+            "The user hasn't asked for their {name} in this conversation, so Hope won't read it (text read anywhere else can't ask for it). If they want it, they say so, naming it: \"check my {name}\"."
         )),
     }
 }
@@ -477,7 +477,7 @@ fn may_run_shortcut(thread_id: &str, name: &str, phone_reads: bool) -> Result<()
     };
     decide(thread_id, MacApp::Shortcuts.label(), said, phone_reads).map_err(|e| {
         if e.starts_with("The user hasn't asked") {
-            format!("No message of the user's in this chat names the shortcut \"{name}\" or says \"shortcut\", so Dune Bot won't run it. If they want it, they say so: \"run my {name} shortcut\".")
+            format!("No message of the user's in this chat names the shortcut \"{name}\" or says \"shortcut\", so Hope won't run it. If they want it, they say so: \"run my {name} shortcut\".")
         } else {
             e
         }
@@ -496,14 +496,14 @@ pub fn check_clipboard_write(thread_id: &str) -> Result<(), String> {
     const COPY: &[&str] = &["copy", "copy-paste", "clipboard", "clipboards", "clip-board", "pasteboard", "कॉपी", "क्लिपबोर्ड"];
     let turn = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).cloned();
     let Some(turn) = turn else {
-        return Err("Dune Bot puts text on your clipboard only when you ask for it in a message.".into());
+        return Err("Hope puts text on your clipboard only when you ask for it in a message.".into());
     };
     match turn.origin {
         Origin::Schedule => Err("A chat a schedule started never puts text on your clipboard (only your own words can ask for that). Ask in a message when you want it.".into()),
-        Origin::Bot => Err("Another bot handed this over, and only your own words can ask Dune Bot to put text on your clipboard.".into()),
+        Origin::Bot => Err("Another bot handed this over, and only your own words can ask Hope to put text on your clipboard.".into()),
         Origin::User | Origin::Phone if turn.messages.iter().any(|m| m.iter().any(|w| COPY.contains(&w.as_str()))) => Ok(()),
         Origin::User | Origin::Phone => Err(
-            "The user hasn't asked to copy anything in this conversation, so Dune Bot won't put text on their clipboard (text read anywhere else can't ask for it). If they want it, they say so: \"copy it\".".into(),
+            "The user hasn't asked to copy anything in this conversation, so Hope won't put text on their clipboard (text read anywhere else can't ask for it). If they want it, they say so: \"copy it\".".into(),
         ),
     }
 }

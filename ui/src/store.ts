@@ -5,7 +5,7 @@ import { botOf, loadBots } from "./bots";
 export type AgentState = "working" | "needs-you" | "failed" | "done" | "idle";
 
 /** A chat, shown as an agent: `title` is its name, `agent` its engine (or bot). `parent`/`schedule`:
- * a chat Dune Bot started on its own (a bot's handoff, a scheduled run), filed under that. `overall`:
+ * a chat Hope started on its own (a bot's handoff, a scheduled run), filed under that. `overall`:
  * the most pressing state of it and the chats filed under it (core/src/app.rs `views`). */
 export type Thread = {
   id: string;
@@ -61,7 +61,7 @@ export type Message = {
   createdAt: number;
 };
 
-/** `api`: Dune Bot's own agent with the user's key (Settings › AI); `note` says what it needs. */
+/** `api`: Hope's own agent with the user's key (Settings › AI); `note` says what it needs. */
 export type Agent = { id: string; name: string; installed: boolean; version?: string; problem?: string; api?: boolean; note?: string };
 /** `mac`: only on macOS (Apple Notes); the Permissions page hides it elsewhere. */
 export type ModeRow = { action: string; label: string; mode: "auto" | "always" | "ask" | "never"; choices?: string[]; mac?: boolean; beta?: boolean };

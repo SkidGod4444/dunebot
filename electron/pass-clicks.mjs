@@ -1,6 +1,6 @@
-// Wayland: Dune Bot's own windows during an agent's pointer step. Wayland never tells a window where
-// it is on the screen, so a click can't be checked against Dune Bot's windows before it's made, as it
-// is on macOS, Windows and X11. An agent must never press anything in Dune Bot (its own approval
+// Wayland: Hope's own windows during an agent's pointer step. Wayland never tells a window where
+// it is on the screen, so a click can't be checked against Hope's windows before it's made, as it
+// is on macOS, Windows and X11. An agent must never press anything in Hope (its own approval
 // card least of all), so while a step runs:
 //
 // 1. Each window lets clicks through to what's under it (setIgnoreMouseEvents, and a frame drawn so
@@ -22,7 +22,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * @param {object} o
  * @param {Electron.IpcMain} o.ipcMain
- * @param {() => Electron.BrowserWindow[]} o.windows every Dune Bot window
+ * @param {() => Electron.BrowserWindow[]} o.windows every Hope window
  * @param {(w: Electron.BrowserWindow) => boolean} [o.ownRule] windows that set click-through themselves (the answer card)
  * @param {(w: Electron.BrowserWindow) => string} [o.name] what to call a window ("bar", "answer card")
  * @param {number} [o.settleMs] after raising, a moment for the input regions to land
@@ -47,7 +47,7 @@ export function createGuard({ ipcMain, windows, ownRule = () => false, name = ()
     if (up) shielded.add(e.sender);
     e.returnValue = up;
   });
-  // Any of Dune Bot's windows (none loads another site's page); a stray one only fails a step.
+  // Any of Hope's windows (none loads another site's page); a stray one only fails a step.
   ipcMain.on("guard:hit", (e) => {
     if (!up) return;
     hits.push({ at: Date.now(), sender: e.sender });
@@ -102,7 +102,7 @@ export function createGuard({ ipcMain, windows, ownRule = () => false, name = ()
         set(false, 0);
       }, holdMs);
     },
-    /** The Dune Bot window a press reached since `since` (ms), if one did. Waits a moment first:
+    /** The Hope window a press reached since `since` (ms), if one did. Waits a moment first:
      * the page hears of a press a little after the step that made it returns. */
     async hitSince(since) {
       await sleep(250);

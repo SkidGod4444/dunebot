@@ -1,6 +1,6 @@
-<img src="assets/icon/dunebot.svg" width="128" height="128" alt="Dune Bot's icon: a white kitten on a black tile">
+<img src="assets/icon/dunebot.svg" width="128" height="128" alt="Hope's icon: a white kitten on a black tile">
 
-# Dune Bot
+# Hope
 
 An assistant for your own computer. Ask from a small bar, or hold a key and talk. A coding agent you
 already use (Claude Code, Codex, Cursor, OpenCode, Grok or Antigravity) does the work on your
@@ -38,15 +38,15 @@ and every action goes through one gate that asks you first when it's risky.
   Windows and Linux. The answer is read aloud in a card beside your pointer.
 - **Dictate into any app.** Hold Right ⌥ (macOS) or Right Ctrl, talk, let go: the words are typed
   where your text cursor is.
-- **Uses the agent you have.** codemax, included in every download, runs it with Dune Bot's tools
+- **Uses the agent you have.** codemax, included in every download, runs it with Hope's tools
   only: its own file and shell tools are switched off. Or save your own Anthropic or OpenAI API key
-  in Settings › AI, and Dune Bot runs the agent itself.
+  in Settings › AI, and Hope runs the agent itself.
 - **Asks before it acts.** Each kind of action is Auto, Ask, Always or Never, and the risky ones show
   a card first ([Safety](docs/safety.md)).
 - **Knows your Mac.** Apple Notes, Mail, Calendar, Reminders, Shortcuts, your browser's front tab
   and, if you turn it on, Messages. Each is read only when your own words name it.
 - **Connects your accounts.** Slack, Notion, Gmail, Google Calendar, X, and Outlook and OneDrive
-  (Beta), each in Permissions › Connectors. Dune Bot talks to each service directly.
+  (Beta), each in Permissions › Connectors. Hope talks to each service directly.
 - **And more:** your phone through a Telegram bot of your own, bots with their own role and
   limits, scheduled chats, quick reminders, the clipboard and the selected text.
 
@@ -72,15 +72,15 @@ and every action goes through one gate that asks you first when it's risky.
 Each download has a `.sha256` file next to it. To check one, compare the file's contents with what
 `shasum -a 256 <download>` prints (Linux: `sha256sum`; Windows: `Get-FileHash <download>`).
 
-**Updates:** once a day Dune Bot asks GitHub whether a newer full release is out and says so in the
+**Updates:** once a day Hope asks GitHub whether a newer full release is out and says so in the
 menu bar (the tray) and once as a notification. It never downloads or installs anything by itself,
 and it doesn't announce betas. Settings › Updates turns the check off.
 
 ## First launch and permissions
 
-Dune Bot has no main window. It lives in the menu bar (the tray on Windows and Linux); on macOS it
+Hope has no main window. It lives in the menu bar (the tray on Windows and Linux); on macOS it
 shows in the Dock and ⌘-Tab only while its chats window or setup is open. A setup window asks once
-for what it needs. Reopen it from the menu bar: **Set up Dune Bot…**.
+for what it needs. Reopen it from the menu bar: **Set up Hope…**.
 
 On macOS:
 
@@ -89,13 +89,13 @@ On macOS:
 | Microphone | In setup (then it checks sound really arrives) | Talking and dictating |
 | Notifications | In setup | Quick reminders, and cards waiting for your OK |
 | Desktop, Documents, Downloads | In setup | The agent's file tools |
-| Screen Recording | Last in setup; macOS answers it in System Settings, then asks to reopen Dune Bot | `look_at_screen` |
+| Screen Recording | Last in setup; macOS answers it in System Settings, then asks to reopen Hope | `look_at_screen` |
 | Accessibility | The first time an agent clicks or types for you, you dictate, or it reads the selected text | The mouse, keyboard and selection |
 | Notes, Mail, browsers (Automation); Calendar, Reminders | The first time you ask about them | Those apps |
 | Location Services | The first time an agent needs where you are | `find_location` |
 | Full Disk Access | Never asked: you give it, only to turn on reading Messages | Messages' history |
 
-Dune Bot never asks for Input Monitoring: the keys are read from the keyboard's state, not by
+Hope never asks for Input Monitoring: the keys are read from the keyboard's state, not by
 watching what you type.
 
 ## Use it
@@ -122,11 +122,11 @@ watching what you type.
   (Settings › Look; not under Wayland yet). Only names and states, never their answers.
 - Light or dark: dark by default; Settings › Look, or menu bar › Theme.
 
-Every detail, including the keys' alternatives when another app uses ⌥⌘: [Using Dune Bot](docs/guide.md).
+Every detail, including the keys' alternatives when another app uses ⌥⌘: [Using Hope](docs/guide.md).
 
 ## What agents may do
 
-Agents act only through Dune Bot's tools. Each kind of action has a setting in **Permissions**:
+Agents act only through Hope's tools. Each kind of action has a setting in **Permissions**:
 Auto (commands only), Ask, Always or Never.
 
 | Action | Default |
@@ -141,8 +141,8 @@ Auto (commands only), Ask, Always or Never.
 | Your Mac's apps, accounts, clipboard and selection | Read only when your own words name them; adding or changing something in an app or account shows a card first |
 
 Some things no setting lifts: the file tools never touch SSH keys, logins, keychains, browser
-profiles, Mail, Notes or Messages data, `.env` files or Dune Bot's own data. An approval card is
-single use and can't be clicked in the first half second. Dune Bot never sends email or texts from
+profiles, Mail, Notes or Messages data, `.env` files or Hope's own data. An approval card is
+single use and can't be clicked in the first half second. Hope never sends email or texts from
 Messages, and never deletes a note, an event or a reminder. Every attempt is in the Activity log.
 
 The full rules, action by action: **[Safety](docs/safety.md)**.
@@ -169,15 +169,15 @@ voice local even with keys saved. Details: [Voice](docs/guide.md#voice).
 | Log (`main.log`) | `~/Library/Logs/Dunebot` | `%APPDATA%\Dunebot\logs` | `~/.config/Dunebot/logs` |
 
 Chats are kept in a database and exported as one MDX file per chat in `history/`. The log is
-written to record what happened, not what was said: lengths and counts, not words. Dune Bot keeps
+written to record what happened, not what was said: lengths and counts, not words. Hope keeps
 nothing in the cloud.
 
 ### What goes out
 
 | Goes to | What | When |
 |---|---|---|
-| The agent you picked, and its provider (Claude Code to Anthropic, Codex to OpenAI, …) | What you ask, Dune Bot's instructions, and what the agent's tools read, see or find for you (notes, mail, events, pictures of your screen, when you ask) | Every chat |
-| Anthropic or OpenAI directly, on your account | The same, from Dune Bot's own agent | Chats whose agent is **Claude (your API key)** or **OpenAI (your API key)** |
+| The agent you picked, and its provider (Claude Code to Anthropic, Codex to OpenAI, …) | What you ask, Hope's instructions, and what the agent's tools read, see or find for you (notes, mail, events, pictures of your screen, when you ask) | Every chat |
+| Anthropic or OpenAI directly, on your account | The same, from Hope's own agent | Chats whose agent is **Claude (your API key)** or **OpenAI (your API key)** |
 | Sarvam AI | Your recording, and the words of answers read aloud | With a Sarvam key and Settings › Voice › Sarvam |
 | Deepgram | The words of English answers read aloud | With a Deepgram key |
 | Slack, Notion, Google, X, Microsoft | Requests for what you ask about that account | Once you connect it |
@@ -191,7 +191,7 @@ at most about 4,000 characters), so a follow-up in a fresh chat still knows what
 
 ### Uninstall
 
-Quit Dune Bot from the menu bar, delete the app, then delete the data and log folders above. On
+Quit Hope from the menu bar, delete the app, then delete the data and log folders above. On
 macOS, the permissions you gave can be removed in System Settings › Privacy & Security.
 
 ## Troubleshooting
@@ -201,19 +201,19 @@ macOS, the permissions you gave can be removed in System Settings › Privacy & 
 | ⌥⌘ already does something in another app | Pick ⌃⌥, ⌃⌘ or Right ⌘ alone in Settings › Keys (or menu bar › Keys). |
 | No Right ⌥ or Right Ctrl on your keyboard | Settings › Keys › Dictation key › **Ctrl twice**: tap Ctrl, then press it again within 0.4 s and hold. |
 | Apple's Dictation also starts on Control twice | Change its shortcut in System Settings › Keyboard › Dictation. Settings says when they clash. |
-| The agent can't see the screen after you allowed it | Quit and reopen Dune Bot: macOS applies Screen Recording only after a restart. |
-| A click or typing does nothing | Turn Dune Bot on in System Settings › Privacy & Security › Accessibility. |
-| An agent shows "Not installed" | Install that agent's command-line tool and sign in to it once, then restart Dune Bot. |
+| The agent can't see the screen after you allowed it | Quit and reopen Hope: macOS applies Screen Recording only after a restart. |
+| A click or typing does nothing | Turn Hope on in System Settings › Privacy & Security › Accessibility. |
+| An agent shows "Not installed" | Install that agent's command-line tool and sign in to it once, then restart Hope. |
 | No reminder banners | Turn notifications on for Dunebot in System Settings › Notifications. Reminders are still kept. |
 | Linux: no tray icon on GNOME | Install the AppIndicator extension. On Wayland, the bar opens where the desktop puts it. |
-| Something else | Look in `main.log` ([where](#where-it-lives)), then [open an issue](https://github.com/SkidGod4444/dunebot/issues). Dune Bot keeps what you said or read out of it, but an agent's own messages land there too: read it before attaching it. |
+| Something else | Look in `main.log` ([where](#where-it-lives)), then [open an issue](https://github.com/SkidGod4444/dunebot/issues). Hope keeps what you said or read out of it, but an agent's own messages land there too: read it before attaching it. |
 
 ## Develop
 
 ```sh
 bun install
 bun run build     # the Rust core, the addon and the pages
-bun run start     # opens Dune Bot (macOS: as "Dunebot Dev", with its own permissions)
+bun run start     # opens Hope (macOS: as "Dunebot Dev", with its own permissions)
 bun run dev       # the same, with hot reload for the pages
 bun run test:core # the core's unit tests and a run with the test agent
 ```
@@ -223,7 +223,7 @@ bun run test:core # the core's unit tests and a run with the test agent
 | `core/` | Rust | Owns everything: chats, approvals, permissions, the activity log, the tool endpoint, starting agents |
 | `electron/` | JS | Starts the core, passes calls and events to the windows. No logic. |
 | `ui/` | React + Tailwind | Draws what the core says. Sends only ids and choices. |
-| `agent-host/` | JS (Vercel AI SDK) | Dune Bot's own agent for a Claude or OpenAI API key, in an Electron utility process |
+| `agent-host/` | JS (Vercel AI SDK) | Hope's own agent for a Claude or OpenAI API key, in an Electron utility process |
 | `native/` | Rust (napi) | The mouse and keyboard, the selected text, where the computer is; on macOS also Calendar and Reminders (EventKit), notifications, window looks and Screen Recording access |
 
 - [Developing](docs/development.md): prerequisites, running, how it fits together, packaging and signing.
@@ -234,7 +234,7 @@ CI runs every check on macOS, Windows and Linux for each pull request.
 
 ## License
 
-© 2026 OpenHorizon Labs. Dune Bot is free software under the
+© 2026 OpenHorizon Labs. Hope is free software under the
 [GNU Affero General Public License v3.0 only](LICENSE) (AGPL-3.0-only), the same as codemax. You may
 use, study, change and share it. If you share a changed copy, or let people use a changed copy over a
 network, you must offer them its source under the same license. It comes with no warranty.
@@ -242,7 +242,7 @@ network, you must offer them its source under the same license. It comes with no
 The downloads also include:
 
 - [codemax](https://github.com/SkidGod4444/codemax-cli), which runs the agents: AGPL-3.0-only, a
-  separate program Dune Bot starts; its source is at that link.
+  separate program Hope starts; its source is at that link.
 - [electron-liquid-glass](https://github.com/Meridius-Labs/electron-liquid-glass): MIT.
 - The [Geist](https://vercel.com/font) fonts: SIL Open Font License 1.1.
 - [Electron](https://www.electronjs.org): MIT.

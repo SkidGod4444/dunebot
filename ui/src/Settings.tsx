@@ -9,7 +9,7 @@ const THEMES = [
   ["system", "Match the system"],
 ] as const;
 
-/** Dune Bot's colours in every window: dark unless you pick Light or Match the system. */
+/** Hope's colours in every window: dark unless you pick Light or Match the system. */
 function ThemeSettings() {
   const saved = useStore((s) => s.prefs["look.theme"]);
   const now = THEMES.some(([k]) => k === saved) ? saved : "dark";
@@ -57,7 +57,7 @@ function CrewSettings() {
 /** The releases page, where a new version is downloaded (the app never installs one itself). */
 const RELEASES = "https://github.com/SkidGod4444/dunebot/releases/latest";
 
-/** Whether Dune Bot asks GitHub once a day for a newer version (electron/updates.mjs). Off sends nothing. */
+/** Whether Hope asks GitHub once a day for a newer version (electron/updates.mjs). Off sends nothing. */
 function UpdateSettings() {
   const prefs = useStore((s) => s.prefs);
   const on = prefs["updates.check"] !== "off";
@@ -78,11 +78,11 @@ function UpdateSettings() {
         />
       </div>
       <p className="mt-1.5 text-[13px] text-muted">
-        Once a day Dune Bot asks GitHub for its newest version number; nothing about you goes with it. A new version shows in the {menu} and once as a notification. Nothing downloads by itself: you get it from the releases page.
+        Once a day Hope asks GitHub for its newest version number; nothing about you goes with it. A new version shows in the {menu} and once as a notification. Nothing downloads by itself: you get it from the releases page.
       </p>
       {latest && (
         <p className="mt-1.5 text-[13px] text-ink">
-          Dune Bot {latest} is out.{" "}
+          Hope {latest} is out.{" "}
           <a href={RELEASES} target="_blank" rel="noreferrer" className="underline underline-offset-2">
             Get it from the releases page
           </a>
@@ -92,11 +92,11 @@ function UpdateSettings() {
   );
 }
 
-/** Settings: Dune Bot's own choices (the look, keys, voice, updates). Everything about what may be done
+/** Settings: Hope's own choices (the look, keys, voice, updates). Everything about what may be done
  *  (agents, connected accounts, the phone, bots) stays on Permissions, in one place. */
 export function SettingsPage() {
   return (
-    <PageShell title="Settings" intro="How Dune Bot looks, its keys, your own AI keys, how it listens and talks, and new versions. What agents, bots, your accounts and your phone may do is in Permissions.">
+    <PageShell title="Settings" intro="How Hope looks, its keys, your own AI keys, how it listens and talks, and new versions. What agents, bots, your accounts and your phone may do is in Permissions.">
       <h2 className="mt-6 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Look</h2>
       <ThemeSettings />
       <CrewSettings />
@@ -162,7 +162,7 @@ function VoiceSettings() {
                 american
                   ? "English answers go to Deepgram to be read aloud in an American voice; answers in Hindi and other Indian languages go to Sarvam."
                   : "Answers go to Sarvam to be read aloud (English with an Indian accent; save a Deepgram key below for an American voice)."
-              } Silence never goes, and Dune Bot keeps no recording. If none of them answers, this computer listens and reads instead.`
+              } Silence never goes, and Hope keeps no recording. If none of them answers, this computer listens and reads instead.`
             : engine === "sarvam"
               ? `Save a Sarvam key below to use it. Until then, this computer listens (English)${american ? ", and English answers are read by Deepgram." : " and reads aloud."}`
               : "Listening (English) and reading aloud stay on this computer. Nothing is sent."}
@@ -174,7 +174,7 @@ function VoiceSettings() {
   );
 }
 
-/** Claude and OpenAI with the user's own API keys: Dune Bot's own agent, no codemax needed
+/** Claude and OpenAI with the user's own API keys: Hope's own agent, no codemax needed
  *  (core/src/api_agent.rs). The keys stay in the app, locked by the keychain. */
 function AiSettings() {
   const [claude, setClaude] = useState<SarvamStatus | null>(null);
@@ -191,7 +191,7 @@ function AiSettings() {
         <span className="text-[15px] font-medium">Claude and OpenAI with your own key</span>
         <p className="mt-1.5 text-[13px] text-muted">
           Pick "Claude (your API key)" or "OpenAI (your API key)" as a chat's agent: no other app needed. {any ? "In those chats, " : "Once a key is saved, in those chats "}
-          what you ask, Dune Bot's instructions and what its tools find (pictures of your screen too) go to Anthropic or OpenAI, and they bill your account. Every
+          what you ask, Hope's instructions and what its tools find (pictures of your screen too) go to Anthropic or OpenAI, and they bill your account. Every
           tool still asks first where Permissions says Ask.
         </p>
       </div>
@@ -307,7 +307,7 @@ function KeyRow({ title, hint, api, placeholder, onStatus }: { title: string; hi
         </form>
       )}
       {st && !st.saved && !st.canSave && (
-        <p className="mt-1.5 text-[13px] text-ink">This computer has no {lockNoun()} to lock a key with, so Dune Bot won't keep one.</p>
+        <p className="mt-1.5 text-[13px] text-ink">This computer has no {lockNoun()} to lock a key with, so Hope won't keep one.</p>
       )}
       {problem && (
         <p role="alert" className="mt-1.5 text-[13px] font-medium text-ink">

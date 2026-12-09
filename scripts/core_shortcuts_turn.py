@@ -6,7 +6,7 @@ agent:
    two messages it doesn't), else refused with no card; a "keyboard shortcut" doesn't count;
  - once said, the names come with their folders, fenced as data; words narrow them;
  - a run asks first, every time: the card names the shortcut and its folder and shows the whole
-   input, says Dune Bot can't see inside it, and offers no "for this chat"; an answer of "for this
+   input, says Hope can't see inside it, and offers no "for this chat"; an answer of "for this
    chat" counts once; declined, nothing runs;
  - a name that isn't there, or that two share, is refused before the card, naming no other;
  - what a shortcut gives back is fenced; its error reads inside the fence; nothing back says so; a
@@ -123,7 +123,7 @@ check("a folder narrows the list", status == "done" and "2 of the user's 8" in o
 clear(); c.decision = "deny"
 tool, status, out = c.send(chat, cmd("runsh", name="echo BACK", input="hello\nsecond line"))
 card = c.shown[0] if c.shown else {}
-check("a run asks: the name, its folder, the whole input, and that Dune Bot can't see inside",
+check("a run asks: the name, its folder, the whole input, and that Hope can't see inside",
       card.get("target") == 'Shortcuts: run "Echo back" (folder "Tools")' and "Its input:\nhello\nsecond line" in card.get("detail", "")
       and "can't see what this shortcut does" in card.get("detail", "") and card.get("onceOnly") is True and card.get("action") == "shortcuts-run", f"{card}")
 check("declined: nothing runs", status == "failed" and "declined" in out and not runs(), f"{status} {runs()}")

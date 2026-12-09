@@ -1,7 +1,7 @@
 /* The crew (Crew.tsx): your agents as little characters on the screen's edge, over other apps. The
    page is see-through; only the characters, a "+N" and the name beside the one under the pointer are
    drawn. Each character has its own colour; the outline and shadow keep it readable on light and dark
-   apps alike. The art is Dune Bot's own (drawn here, nothing copied). */
+   apps alike. The art is Hope's own (drawn here, nothing copied). */
 html.crew, html.crew body { background: transparent; overflow: hidden; }
 .dm-crew { position: fixed; inset: 0; user-select: none; font: 500 13px/18px "Geist", ui-sans-serif, system-ui, sans-serif; }
 .dm-crew-col { position: absolute; top: 8px; display: flex; flex-direction: column; gap: 8px; }

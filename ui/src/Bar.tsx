@@ -8,7 +8,7 @@ import { Level } from "./ui";
 
 const mac = window.dunebot.platform === "darwin";
 
-/** Dune Bot's own logo at the bar's start; it pulses while the chat works. */
+/** Hope's own logo at the bar's start; it pulses while the chat works. */
 function Logo({ busy }: { busy?: boolean }) {
   return (
     <span className={`block overflow-hidden rounded-[6px] ${busy ? "animate-pulse" : ""}`}>
@@ -281,7 +281,7 @@ export function Bar() {
                     window.dunebot.bar.last();
                   }
                 }}
-                placeholder={coreDown ? "Dune Bot's core stopped. Quit and reopen it." : main?.preview ? "Ask a follow-up…" : "What should I do on your computer?"}
+                placeholder={coreDown ? "Hope's core stopped. Quit and reopen it." : main?.preview ? "Ask a follow-up…" : "What should I do on your computer?"}
                 className="no-drag field-sizing-content block max-h-40 min-h-9 w-full resize-none bg-transparent py-[7px] text-[16px] leading-[1.4] outline-none"
               />
             )}

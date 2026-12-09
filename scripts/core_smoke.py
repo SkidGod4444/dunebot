@@ -385,7 +385,7 @@ ok(any(r["action"] == "click" and r["decision"] == "allowed (always)" and r["tar
 used = echo_turn("click 100 50 the same tab again")
 ok("Look at the screen first" in used["meta"].get("output", ""), "a picture is good for one click: the next one looks again")
 look()
-_, refused = input_turn("click 100 50 Dune Bot's card", error="That point is on Dune Bot's own answer card, and Dune Bot never clicks itself.")
+_, refused = input_turn("click 100 50 Hope's card", error="That point is on Hope's own answer card, and Hope never clicks itself.")
 ok(refused["meta"]["status"] != "done" and "never clicks itself" in refused["meta"].get("output", ""), "the app's refusal reaches the agent")
 look()
 outside = echo_turn("click 900 50 off the picture")

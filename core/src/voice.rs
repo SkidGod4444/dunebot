@@ -511,7 +511,7 @@ mod engine {
         match check_speech(&audio) {
             Heard::Speech => {}
             Heard::Blocked => {
-                return Ok((String::new(), Some("Dune Bot can't hear the microphone. Allow it in System Settings › Privacy & Security › Microphone.")));
+                return Ok((String::new(), Some("Hope can't hear the microphone. Allow it in System Settings › Privacy & Security › Microphone.")));
             }
             Heard::Silence => return Ok((String::new(), Some("Didn't hear anything."))),
             Heard::TooShort => return Ok((String::new(), Some("Hold the keys while you talk."))),
@@ -647,16 +647,16 @@ mod engine_off {
         serde_json::json!({ "available": false, "engine": if app.sarvam_on() { "sarvam" } else { "local" } })
     }
     pub fn transcribe(_: &App, _: &[f32], _: u32, _: crate::sarvam::Words) -> anyhow::Result<(String, Option<&'static str>)> {
-        anyhow::bail!("this build of Dune Bot has no voice")
+        anyhow::bail!("this build of Hope has no voice")
     }
     pub fn start(_: &Arc<App>, _: &str) -> anyhow::Result<u64> {
-        anyhow::bail!("this build of Dune Bot has no voice")
+        anyhow::bail!("this build of Hope has no voice")
     }
     pub fn prepare(app: &Arc<App>) -> serde_json::Value {
         status(app)
     }
     pub fn test(_: &Arc<App>) -> anyhow::Result<serde_json::Value> {
-        anyhow::bail!("this build of Dune Bot has no voice")
+        anyhow::bail!("this build of Hope has no voice")
     }
     pub fn stop(_: &Arc<App>) {}
     pub fn warm() {}

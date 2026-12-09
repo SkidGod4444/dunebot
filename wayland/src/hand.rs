@@ -252,7 +252,7 @@ impl Hand {
         let d = if keyboard { &s.keyboard } else { &s.pointer };
         let d = d.as_ref().ok_or(if keyboard { "The desktop gave no keyboard." } else { "The desktop gave no pointer." })?;
         if !s.resumed.contains(d) {
-            return Err("The desktop paused Dune Bot's keyboard and pointer.".into());
+            return Err("The desktop paused Hope's keyboard and pointer.".into());
         }
         Ok(d.clone())
     }
@@ -416,7 +416,7 @@ impl Hand {
     /// One character, down and up, with Shift and/or AltGr around it when the layout puts it there.
     pub async fn text(&mut self, ch: char) -> Result<(), String> {
         let p = self.lookup(keysym_of(ch), true)?.ok_or_else(|| {
-            format!("The keyboard layout in use ({}) has no key for \"{ch}\", so Dune Bot can't type it. A layout that has it, switched to first, fixes this.", self.layout_name())
+            format!("The keyboard layout in use ({}) has no key for \"{ch}\", so Hope can't type it. A layout that has it, switched to first, fixes this.", self.layout_name())
         })?;
         let mods = self.modifier_codes(p);
         let mut pressed = vec![];
@@ -490,7 +490,7 @@ fn desktop_state(keys: &Keys) -> Result<Mods, String> {
         // "A different source for each window": GNOME then switches layouts on each focus change
         // without recording which (only switches the user makes are), so the active one can't be told.
         if setting("per-window").as_deref() == Some("true") {
-            return Err("GNOME keeps a separate keyboard layout for each window here, so Dune Bot can't tell which one is in use and won't type (it could come out wrong). Turning off \"Switch input sources individually for each window\" in Settings › Keyboard fixes this.".into());
+            return Err("GNOME keeps a separate keyboard layout for each window here, so Hope can't tell which one is in use and won't type (it could come out wrong). Turning off \"Switch input sources individually for each window\" in Settings › Keyboard fixes this.".into());
         }
         let all = sources("sources").unwrap_or_default();
         let mru = sources("mru-sources").unwrap_or_default();
@@ -500,10 +500,10 @@ fn desktop_state(keys: &Keys) -> Result<Mods, String> {
         // GNOME records the active source first in this list (once IBus, its input-method service,
         // is up, as on every stock GNOME desktop). Nothing recorded: no guess.
         let Some((kind, id)) = mru.into_iter().find(|s| all.contains(s)) else {
-            return Err("Dune Bot can't tell which of your keyboard layouts is in use, so it won't type (it could come out wrong). Switching layouts once (Super+Space) lets it tell.".into());
+            return Err("Hope can't tell which of your keyboard layouts is in use, so it won't type (it could come out wrong). Switching layouts once (Super+Space) lets it tell.".into());
         };
         if kind != "xkb" {
-            return Err(format!("An input method ({id}) is in use, so Dune Bot won't type: it could change what arrives. Switching to a plain keyboard layout fixes this."));
+            return Err(format!("An input method ({id}) is in use, so Hope won't type: it could change what arrives. Switching to a plain keyboard layout fixes this."));
         }
         let (layout, variant) = id.split_once('+').unwrap_or((&id, ""));
         let ctx = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
@@ -515,7 +515,7 @@ fn desktop_state(keys: &Keys) -> Result<Mods, String> {
         }
         match keys.names.iter().position(|n| !name.is_empty() && *n == name) {
             Some(g) => g as u32,
-            None => return Err(format!("Dune Bot can't tell which keyboard layout is in use ({id}), so it won't type (it could come out wrong).")),
+            None => return Err(format!("Hope can't tell which keyboard layout is in use ({id}), so it won't type (it could come out wrong).")),
         }
     };
     let locked = if caps_light() == Some(true) { keys.lock } else { 0 };

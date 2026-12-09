@@ -1,4 +1,4 @@
-// Dune Bot keeps its log in a file (here DUNEBOT_LOG_DIR, a test folder): the app's lines and the
+// Hope keeps its log in a file (here DUNEBOT_LOG_DIR, a test folder): the app's lines and the
 // core's. A turn of the test agent that crashes on purpose makes the core say so.
 (async () => {
   const dm = window.__dm;

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SignPath artifact configuration "windows": paste it into the SignPath project (docs/code-signing.md).
      The artifact is the packaged folder Dunebot-win32-x64 (.github/workflows/release.yml), so paths
-     start inside it. Only Dune Bot's own programs are signed: Electron's DLLs ship unsigned, as
+     start inside it. Only Hope's own programs are signed: Electron's DLLs ship unsigned, as
      SignPath Foundation's terms require for upstream binaries. -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <zip-file>

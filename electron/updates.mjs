@@ -1,7 +1,7 @@
-// Is there a newer Dune Bot? Once a day, and a minute after launch, the app asks GitHub for the
+// Is there a newer Hope? Once a day, and a minute after launch, the app asks GitHub for the
 // latest release's version number: one request to api.github.com that carries nothing about the
 // user beyond the address any request comes from. A newer version shows in the menu bar / tray
-// ("Dune Bot 0.2.0 is out…", opening the releases page) and once as a notification. Nothing is
+// ("Hope 0.2.0 is out…", opening the releases page) and once as a notification. Nothing is
 // downloaded or installed: the user gets it from the page (user's choice, 2026-11-30: "notify only,
 // all systems"). Settings › Updates off (pref `updates.check` = "off") sends no request at all.
 export const RELEASES = "https://github.com/SkidGod4444/dunebot/releases";

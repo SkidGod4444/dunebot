@@ -94,7 +94,7 @@ async function main() {
 
   // The mark on the app's pages: the drawing itself (sharp at any size), cropped, without the header.
   const page = crop(full).replace(/^<!--.*?-->\s*/s, "");
-  fs.writeFileSync(path.join(root, "ui", "src", "mascot.svg"), `<!-- Dune Bot's mark on its pages: drawn by scripts/icon.mjs from assets/icon/dunebot.svg. -->\n${page}`);
+  fs.writeFileSync(path.join(root, "ui", "src", "mascot.svg"), `<!-- Hope's mark on its pages: drawn by scripts/icon.mjs from assets/icon/dunebot.svg. -->\n${page}`);
 
   // The window icon.
   fs.writeFileSync(path.join(root, "electron", "assets", "icon.png"), await draw(square(512), 512));

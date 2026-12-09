@@ -124,7 +124,7 @@ app.whenReady().then(async () => {
       // would refuse every click). The runner's own level is printed: an elevated runner can't
       // show a real refusal (nothing on it is above us).
       const own = addon.ownIntegrity();
-      console.log(`Windows: Dune Bot runs at integrity 0x${own.toString(16)}${own >= 0x3000 ? " (as administrator)" : ""}`);
+      console.log(`Windows: Hope runs at integrity 0x${own.toString(16)}${own >= 0x3000 ? " (as administrator)" : ""}`);
       ok(addon.adminAt(at.x, at.y) === 0, `Windows: the test window isn't taken for an admin one (${addon.adminAt(at.x, at.y)})`);
       ok(addon.adminFront() === 0, `Windows: the app in front isn't taken for an admin one (${addon.adminFront()})`);
     }

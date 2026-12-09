@@ -77,7 +77,7 @@ export function Schedules() {
       intro={
         <>
           Each run starts a new chat with your words. It asks before every command and file change, even where Permissions
-          says Always. If a card is still waiting when the next time comes, that run is skipped. Dune Bot must be open.
+          says Always. If a card is still waiting when the next time comes, that run is skipped. Hope must be open.
         </>
       }
     >

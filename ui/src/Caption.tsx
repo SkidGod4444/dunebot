@@ -11,7 +11,7 @@ import { useDictation } from "./dictation";
 import { Level } from "./ui";
 
 /**
- * The answer beside the pointer (HeyClicky-style): no chat, just what Dune Bot is doing now and its
+ * The answer beside the pointer (HeyClicky-style): no chat, just what Hope is doing now and its
  * answer, read aloud. The window is see-through, click-through and a fixed size; the card sits in the
  * corner nearest the pointer and grows away from it, so the window itself never moves while a reply
  * arrives. It carries everything a turn can need from you: listening, working (thinking dots, and

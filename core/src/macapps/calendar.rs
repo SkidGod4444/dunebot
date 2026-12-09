@@ -51,7 +51,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": CREATE_EVENT,
-            "description": format!("Add an event to the user's Apple Calendar. The user sees the whole event on a card and allows it first. Nobody is invited (Dune Bot never sends invitations): to meet with someone, add it for the user and say they can invite people in Calendar. It goes in the calendar named, or the user's default calendar. Dune Bot never changes or deletes events. {BOTH_CALENDARS}"),
+            "description": format!("Add an event to the user's Apple Calendar. The user sees the whole event on a card and allows it first. Nobody is invited (Hope never sends invitations): to meet with someone, add it for the user and say they can invite people in Calendar. It goes in the calendar named, or the user's default calendar. Hope never changes or deletes events. {BOTH_CALENDARS}"),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -67,7 +67,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": REMINDERS,
-            "description": "The user's Apple Reminders (on this Mac): those not done yet, due soonest first (no due date last); or, with completed, those done in the last 30 days. Only when the user asked about their reminders or to-dos in this conversation (\"what's on my to-do list?\"), or a schedule they set up names them; otherwise it's refused and you say how to ask. Its answer starts with the date and time now. Returns each reminder's title, list, due date, priority and notes, and the lists there are. Not Dune Bot's own quick reminders (list_quick_reminders lists those).",
+            "description": "The user's Apple Reminders (on this Mac): those not done yet, due soonest first (no due date last); or, with completed, those done in the last 30 days. Only when the user asked about their reminders or to-dos in this conversation (\"what's on my to-do list?\"), or a schedule they set up names them; otherwise it's refused and you say how to ask. Its answer starts with the date and time now. Returns each reminder's title, list, due date, priority and notes, and the lists there are. Not Hope's own quick reminders (list_quick_reminders lists those).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -80,7 +80,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": CREATE_REMINDER,
-            "description": "Add a reminder to the user's Apple Reminders. The user sees it on a card and allows it first. With a due time it also alerts the user then. It goes in the list named, or the user's default list. Dune Bot never changes, completes or deletes reminders. Only when the user names the Reminders app or one of its lists (\"add it to Reminders\", \"on my Groceries list\"); for \"remind me in 20 minutes\" or \"at 5 pm tell me to…\", use set_quick_reminder (Dune Bot's own notification) instead.",
+            "description": "Add a reminder to the user's Apple Reminders. The user sees it on a card and allows it first. With a due time it also alerts the user then. It goes in the list named, or the user's default list. Hope never changes, completes or deletes reminders. Only when the user names the Reminders app or one of its lists (\"add it to Reminders\", \"on my Groceries list\"); for \"remind me in 20 minutes\" or \"at 5 pm tell me to…\", use set_quick_reminder (Hope's own notification) instead.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -101,7 +101,7 @@ pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Resul
         CREATE_EVENT => create_event(app, thread, args).await,
         REMINDERS => reminders(app, thread, args).await,
         CREATE_REMINDER => create_reminder(app, thread, args).await,
-        _ => Err(format!("Dune Bot has no tool named \"{name}\".")),
+        _ => Err(format!("Hope has no tool named \"{name}\".")),
     }
 }
 
@@ -164,12 +164,12 @@ async fn ask_app(app: &App, mac_app: MacApp, req: Value) -> Result<Value, String
     let pane = if mac_app == MacApp::Reminders { "Reminders" } else { "Calendars" };
     match status {
         "ok" => Ok(answer),
-        "denied" => Err(format!("macOS doesn't let Dune Bot use {name}. The user can allow it in System Settings → Privacy & Security → {pane} → Dunebot, then try again.")),
+        "denied" => Err(format!("macOS doesn't let Hope use {name}. The user can allow it in System Settings → Privacy & Security → {pane} → Dunebot, then try again.")),
         "write-only" => Err(format!(
-            "macOS lets Dune Bot add to {name} but not see it. The user can give it full access in System Settings → Privacy & Security → {pane} → Dunebot, then try again."
+            "macOS lets Hope add to {name} but not see it. The user can give it full access in System Settings → Privacy & Security → {pane} → Dunebot, then try again."
         )),
         "restricted" => Err(format!("This Mac doesn't let apps use {name} (a profile or Screen Time restricts it).")),
-        "asking" | "not-determined" => Err(format!("macOS is asking the user whether Dune Bot may use {name}: ask them to click Allow, then try again.")),
+        "asking" | "not-determined" => Err(format!("macOS is asking the user whether Hope may use {name}: ask them to click Allow, then try again.")),
         "unsupported" => Err(format!("Apple {name} is only on a Mac.")),
         _ => {
             let why = answer.get("error").and_then(Value::as_str).unwrap_or("it failed");
@@ -212,7 +212,7 @@ fn calendar_names(list: &[Value]) -> String {
 fn refused_at_once(app: &App, thread: &Thread, action: Action, card: &str) -> Result<(), String> {
     if app.mode(action) == crate::policy::Mode::Never {
         app.ledger(&thread.id, action, card, "blocked by settings", "");
-        return Err(format!("\"{}\" is turned off in Dune Bot's settings, so this was not done.", action.label()));
+        return Err(format!("\"{}\" is turned off in Hope's settings, so this was not done.", action.label()));
     }
     let from_phone = crate::telegram::switch_for(action).filter(|_| crate::team::works_for(app, &thread.id) == crate::asked::Origin::Phone);
     if let Some(key) = from_phone {
@@ -252,7 +252,7 @@ async fn target(app: &App, mac_app: MacApp, name: &str) -> Result<(String, Strin
     let pick = match found.len() {
         0 => return Err(format!("There's no {what} named \"{name}\" ({lists}, when the user has asked about theirs). Or leave it out for their default.")),
         1 => found[0],
-        _ => return Err(format!("More than one {what} is named \"{name}\", so Dune Bot can't tell which is meant. Ask the user, or leave it out for their default.")),
+        _ => return Err(format!("More than one {what} is named \"{name}\", so Hope can't tell which is meant. Ask the user, or leave it out for their default.")),
     };
     if pick.get("writable").and_then(Value::as_bool) == Some(false) {
         return Err(format!("The {what} \"{name}\" is read-only: nothing can be added to it. Leave it out for the user's default, or ask them which."));
@@ -386,7 +386,7 @@ fn new_event(start: &str, end: &str) -> Result<NewEvent, String> {
                 return Err("The end comes before the start.".into());
             }
             if (last - first).num_days() > 31 {
-                return Err("An all-day event from Dune Bot lasts at most a month.".into());
+                return Err("An all-day event from Hope lasts at most a month.".into());
             }
             let (a, b) = (midnight(first)?, midnight(last)?);
             let when = if last == first { format!("{}, all day", long_day(a)) } else { format!("{} to {}, all day", long_day(a), long_day(b)) };
@@ -409,7 +409,7 @@ fn new_event(start: &str, end: &str) -> Result<NewEvent, String> {
                 return Err("The end must come after the start.".into());
             }
             if b - a > Duration::days(14) {
-                return Err("An event from Dune Bot lasts at most 14 days.".into());
+                return Err("An event from Hope lasts at most 14 days.".into());
             }
             let when = if a.date_naive() == b.date_naive() {
                 format!("{}, {}–{} ({})", long_day(a), a.format("%H:%M"), b.format("%H:%M"), zone(a))

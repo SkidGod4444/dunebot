@@ -19,7 +19,7 @@ export type SetupStatus = {
   /** Linux on Wayland: the desktop that asks ("GNOME", "KDE", "Your desktop"); its box gives the
    * screen, keyboard and pointer in one OK. */
   wayland?: string | null;
-  /** GNOME on Wayland: Dune Bot's shortcuts in GNOME's settings (added only when the user says so). */
+  /** GNOME on Wayland: Hope's shortcuts in GNOME's settings (added only when the user says so). */
   gnomeKeys?: { added: boolean; bar: string | null; stop: string | null; dictate?: string | null } | null;
 };
 
@@ -250,11 +250,11 @@ export function Setup() {
       <div className="drag flex items-center gap-3.5">
         <Mascot size={44} />
         <div>
-          <h1 className="text-[21px] font-semibold tracking-[-0.01em]">Set up Dune Bot</h1>
+          <h1 className="text-[21px] font-semibold tracking-[-0.01em]">Set up Hope</h1>
           <p className="mt-0.5 text-[13.5px] text-muted">
             {mac
               ? `Lives in your menu bar. Tap ${keys} to ask. Hold ${keys} to talk.`
-              : `Lives in your tray. ${hotkey ? `${hotkey} to ask.` : "Open Dune Bot again to ask."} Hold the mic button to talk.`}
+              : `Lives in your tray. ${hotkey ? `${hotkey} to ask.` : "Open Hope again to ask."} Hold the mic button to talk.`}
           </p>
         </div>
       </div>
@@ -263,7 +263,7 @@ export function Setup() {
         <p className="mt-4 rounded-xl bg-brand/12 px-3.5 py-2.5 text-[13px] font-medium text-ink">
           {wl
             ? `Looking at your screen and clicking for you need ${desk === "Your desktop" ? "your desktop" : desk}'s OK. Press Allow, then in its box ${allowIt}.`
-            : "Looking at your screen needs Screen Recording. Allow it below; macOS then asks to quit and reopen Dune Bot."}
+            : "Looking at your screen needs Screen Recording. Allow it below; macOS then asks to quit and reopen Hope."}
         </p>
       )}
 
@@ -337,7 +337,7 @@ export function Setup() {
           why={
             wl
               ? `${desk} asks once: ${allowIt}. Agents look at your screen and click and type for you; ${desk === "GNOME" ? "GNOME's top bar shows a dot" : "the desktop shows it"} while they do.`
-              : "Agents look at the screen under your pointer, without asking, to answer you. Each picture goes only to your agent; Dune Bot keeps none."
+              : "Agents look at the screen under your pointer, without asking, to answer you. Each picture goes only to your agent; Hope keeps none."
           }
           focus={step === "screen" && !screenOk}
           {...(!asks.screen
@@ -359,8 +359,8 @@ export function Setup() {
             title="Keyboard shortcuts"
             why={
               gk.added
-                ? `${ctrl(gk.bar)} asks Dune Bot. ${ctrl(gk.stop)} stops every agent. Change them in GNOME's Settings › Keyboard.`
-                : "GNOME doesn't let apps set keys of their own, and moving the mouse doesn't stop Dune Bot here. Add two to GNOME's settings: one asks, one stops every agent."
+                ? `${ctrl(gk.bar)} asks Hope. ${ctrl(gk.stop)} stops every agent. Change them in GNOME's Settings › Keyboard.`
+                : "GNOME doesn't let apps set keys of their own, and moving the mouse doesn't stop Hope here. Add two to GNOME's settings: one asks, one stops every agent."
             }
             {...(asking === "gnome-keys"
               ? { tone: "busy" as Tone, label: "Adding" }
@@ -391,8 +391,8 @@ export function Setup() {
 
       <p className="mt-4 text-[12px] leading-snug text-muted">
         {mac
-          ? `Dune Bot never asks for Input Monitoring, asks for Accessibility only the first time an agent clicks for you, and to control Notes or Mail only the first time you ask about them. Full Disk Access only if you turn on reading your Messages (Permissions), and you give it yourself. ${keys} is read from the modifier keys only, never what you type.`
-          : "You can change any of these later from the tray menu: Set up Dune Bot."}
+          ? `Hope never asks for Input Monitoring, asks for Accessibility only the first time an agent clicks for you, and to control Notes or Mail only the first time you ask about them. Full Disk Access only if you turn on reading your Messages (Permissions), and you give it yourself. ${keys} is read from the modifier keys only, never what you type.`
+          : "You can change any of these later from the tray menu: Set up Hope."}
       </p>
 
       <div className="mt-5 flex items-center gap-2">

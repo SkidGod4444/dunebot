@@ -1,6 +1,6 @@
-// Dune Bot's API agent (Claude or OpenAI with the user's own key) runs here, in an Electron utility
-// process: inside Dune Bot's own helper, so there's no extra program to ship or sign and nothing
-// another program could start to borrow Dune Bot's permissions. The core asks for one per chat
+// Hope's API agent (Claude or OpenAI with the user's own key) runs here, in an Electron utility
+// process: inside Hope's own helper, so there's no extra program to ship or sign and nothing
+// another program could start to borrow Hope's permissions. The core asks for one per chat
 // (`apiAgent.start`, core/src/api_agent.rs); the key goes to it by message only, never in its
 // environment, its command line, a window or the log. See agent-host/host.mjs.
 import { randomBytes } from "node:crypto";
@@ -17,7 +17,7 @@ export const hostFile = path.join(here, "..", "dist", "agent-host", "host.mjs");
 
 const running = new Map(); // requestId -> the utility process
 
-/** The agent's environment: Dune Bot's, without anything that would point the AI libraries
+/** The agent's environment: Hope's, without anything that would point the AI libraries
  * somewhere else or bill another key. */
 function cleanEnv() {
   const env = {};
@@ -29,7 +29,7 @@ function cleanEnv() {
 }
 
 function fork(log) {
-  const child = utilityProcess.fork(hostFile, [], { serviceName: "Dune Bot agent", stdio: ["ignore", "ignore", "pipe"], env: cleanEnv() });
+  const child = utilityProcess.fork(hostFile, [], { serviceName: "Hope agent", stdio: ["ignore", "ignore", "pipe"], env: cleanEnv() });
   let rest = "";
   child.stderr?.on("data", (d) => {
     const lines = (rest + String(d)).split("\n");

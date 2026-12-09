@@ -147,7 +147,7 @@ jobs:
       # The selected text for real, through the core and the built addon: made-up words in a window of
       # the check's own, part selected, read back exactly; a password field refused (fails closed).
       # Only here (it refuses unless CI=true). The Mac runner may not give it Accessibility: it then
-      # checks Dune Bot says so, and prints what didn't run.
+      # checks Hope says so, and prints what didn't run.
       - name: The selected text for real (made-up words, a password field refused)
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1440x900x24" node scripts/check_selection_live.mjs

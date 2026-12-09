@@ -1,4 +1,4 @@
-//! Dune Bot core: owns every decision. The Electron shell only draws what this process says.
+//! Hope core: owns every decision. The Electron shell only draws what this process says.
 //!
 //! Host protocol: one JSON object per line on stdin/stdout (see docs/protocol.md).
 //! Agent tools: a loopback MCP endpoint, one bearer token per chat (see mcp.rs).
@@ -116,7 +116,7 @@ fn on_chord(app: &std::sync::Arc<app::App>, fire: keys::Fire) {
 }
 
 /// The app was called "Deskmate" until 2026-11-16: its folder (chats, history, settings, the speech model)
-/// moves to Dune Bot's once. What the new folder already has (the shell may have started it) stays;
+/// moves to Hope's once. What the new folder already has (the shell may have started it) stays;
 /// the rest moves, and the old folder goes once it's empty.
 fn move_renamed(old: &std::path::Path, new: &std::path::Path) {
     if !old.is_dir() {

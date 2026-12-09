@@ -31,7 +31,7 @@ function UndoChanges({ id, busy }: { id: string; busy: boolean }) {
       const r = await call<UndoResult>("threads.undo", { id });
       const done = [
         r.restored && `put back ${r.restored} file${r.restored > 1 ? "s" : ""}`,
-        r.removed && `moved ${r.removed} new file${r.removed > 1 ? "s" : ""} to Dune Bot's undo folder`,
+        r.removed && `moved ${r.removed} new file${r.removed > 1 ? "s" : ""} to Hope's undo folder`,
       ].filter(Boolean);
       const left = r.skipped.map((s) => `${s.path.split(/[\\/]/).pop()}: ${s.why}`);
       toast(
@@ -58,7 +58,7 @@ function UndoChanges({ id, busy }: { id: string; busy: boolean }) {
       </button>
       {asking && (
         <Confirm title={`Undo this chat's ${files}?`} confirm="Undo" onConfirm={undo} onClose={() => setAsking(false)}>
-          Each file goes back to how it was; files the agent created move to Dune Bot's undo folder, so nothing is lost. A
+          Each file goes back to how it was; files the agent created move to Hope's undo folder, so nothing is lost. A
           file you changed since is left alone. Commands it ran aren't undone.
         </Confirm>
       )}
@@ -92,7 +92,7 @@ function DeleteChat({ id, title, main }: { id: string; title: string; main?: boo
       </button>
       {asking && (
         <Confirm title="Delete this agent?" confirm="Delete" onConfirm={remove} onClose={() => setAsking(false)}>
-          “{title}” and its conversation{filed ? `, with the ${filed === 1 ? "chat" : `${filed} chats`} it had with your bots,` : ""} are removed from Dune Bot. Files it
+          “{title}” and its conversation{filed ? `, with the ${filed === 1 ? "chat" : `${filed} chats`} it had with your bots,` : ""} are removed from Hope. Files it
           changed stay as they are.
           {main && " ⌥⌘ starts a new main agent next time."}
         </Confirm>
@@ -138,7 +138,7 @@ function AgentName({ t }: { t: Thread }) {
   );
 }
 
-/** For a chat Dune Bot started on its own: what it's filed under. */
+/** For a chat Hope started on its own: what it's filed under. */
 function Filed({ t }: { t: Thread }) {
   const parent = useStore((s) => (t.parent ? s.threads.find((x) => x.id === t.parent) : undefined));
   if (parent)
@@ -342,7 +342,7 @@ function Composer({ threadId, agent, busy }: { threadId: string; agent: string; 
             </button>
           )}
         </div>
-        <p className="mt-2 text-center text-[11.5px] text-muted">Dune Bot works on this computer. What it asks about first is set in Permissions.</p>
+        <p className="mt-2 text-center text-[11.5px] text-muted">Hope works on this computer. What it asks about first is set in Permissions.</p>
       </div>
     </div>
   );

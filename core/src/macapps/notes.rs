@@ -44,7 +44,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": CREATE,
-            "description": "Create a new note in the user's Apple Notes, with a title and plain text (no formatting; new lines are kept). The user sees the whole note on a card and allows it first. It goes in the folder named, or Notes' default folder. Dune Bot never changes, moves or deletes existing notes: to add to one, create a new note and say so.",
+            "description": "Create a new note in the user's Apple Notes, with a title and plain text (no formatting; new lines are kept). The user sees the whole note on a card and allows it first. It goes in the folder named, or Notes' default folder. Hope never changes, moves or deletes existing notes: to add to one, create a new note and say so.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -63,7 +63,7 @@ pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Resul
         SEARCH => search(app, thread, args).await,
         READ => read(app, thread, args).await,
         CREATE => create(app, thread, args).await,
-        _ => Err(format!("Dune Bot has no tool named \"{name}\".")),
+        _ => Err(format!("Hope has no tool named \"{name}\".")),
     }
 }
 
@@ -133,7 +133,7 @@ async fn create(app: &App, thread: &Thread, args: &Value) -> Result<String, Stri
         return Err(format!("Give the note a one-line title (at most {MAX_TITLE} characters)."));
     }
     if text.chars().count() > MAX_TEXT {
-        return Err(format!("That's too long for one note from Dune Bot (at most {MAX_TEXT} characters)."));
+        return Err(format!("That's too long for one note from Hope (at most {MAX_TEXT} characters)."));
     }
     if folder.chars().count() > 100 {
         return Err("Give the folder's exact name.".into());
@@ -253,7 +253,7 @@ function run(argv) {
   if (input.op === "read") {
     const n = Notes.notes.byId(input.id);
     const title = n.name();
-    if (n.passwordProtected()) throw new Error("DUNEBOT: That note is locked, so Dune Bot can't read it. The user can open it in Notes.");
+    if (n.passwordProtected()) throw new Error("DUNEBOT: That note is locked, so Hope can't read it. The user can open it in Notes.");
     return JSON.stringify({
       title: title, folder: folderOf(n), created: when(n.creationDate()), modified: when(n.modificationDate()),
       attachments: n.attachments.length, text: (n.plaintext() || "").slice(0, 20000)

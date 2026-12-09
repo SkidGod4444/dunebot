@@ -26,7 +26,7 @@ pub mod notes;
 pub mod shortcuts;
 
 /// What an app may take to answer: the first call can start the app, and macOS may be asking the
-/// user to allow Dune Bot to control it. DUNEBOT_MACAPPS_WAIT_SECS: shorter, for tests.
+/// user to allow Hope to control it. DUNEBOT_MACAPPS_WAIT_SECS: shorter, for tests.
 fn wait() -> Duration {
     let secs = std::env::var("DUNEBOT_MACAPPS_WAIT_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
     Duration::from_secs(secs)
@@ -94,18 +94,18 @@ pub async fn jxa_as(name: &str, script: &str, input: &Value) -> Result<Value, St
     let out = match tokio::time::timeout(wait(), cmd.output()).await {
         Err(_) => {
             return Err(format!(
-                "{name} didn't answer within {} s. macOS may be asking the user whether Dune Bot may control {name}: ask them to click OK, then try again.",
+                "{name} didn't answer within {} s. macOS may be asking the user whether Hope may control {name}: ask them to click OK, then try again.",
                 wait().as_secs()
             ))
         }
-        Ok(Err(e)) => return Err(format!("Dune Bot couldn't run osascript to reach {name}: {e}")),
+        Ok(Err(e)) => return Err(format!("Hope couldn't run osascript to reach {name}: {e}")),
         Ok(Ok(out)) => out,
     };
     if !out.status.success() {
         return Err(why_as(name, &String::from_utf8_lossy(&out.stderr)));
     }
     let text = String::from_utf8_lossy(&out.stdout);
-    read_answer(text.trim()).map_err(|_| format!("{name} gave an answer Dune Bot couldn't read."))
+    read_answer(text.trim()).map_err(|_| format!("{name} gave an answer Hope couldn't read."))
 }
 
 /// A script's JSON answer. Half an emoji (a lone `\ud83d`, from a cut in UTF-16 units) becomes
@@ -165,7 +165,7 @@ pub fn why_as(name: &str, stderr: &str) -> String {
     }
     if stderr.contains("-1743") || stderr.contains("Not authorized to send Apple events") || stderr.contains("not allowed to send Apple events") {
         return format!(
-            "macOS doesn't let Dune Bot control {name}. The user can allow it in System Settings → Privacy & Security → Automation → Dunebot → {name}, then try again."
+            "macOS doesn't let Hope control {name}. The user can allow it in System Settings → Privacy & Security → Automation → Dunebot → {name}, then try again."
         );
     }
     if stderr.contains("-1712") {
@@ -228,7 +228,7 @@ mod tests {
 
     #[test]
     fn the_scripts_own_sentence_wins_over_codes_in_it() {
-        // The folder name and the address are the agent's words, inside Dune Bot's own sentence:
+        // The folder name and the address are the agent's words, inside Hope's own sentence:
         // a "-600" or "-1743" there isn't osascript's error code.
         let e = why_as("Notes", "execution error: Error: DUNEBOT: Notes has no folder named \"Q4-600\". Leave the folder out to use the default one. (-2700)");
         assert_eq!(e, "Notes has no folder named \"Q4-600\". Leave the folder out to use the default one.");

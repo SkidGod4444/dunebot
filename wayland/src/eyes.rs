@@ -1,7 +1,7 @@
 //! The screen, from the desktop's video stream (PipeWire, through the portal's private remote).
 //! Each picture opens the monitor's stream, takes the first full frame and closes it again: the
 //! desktop sends a fresh frame when a stream starts (40-200 ms in the GNOME 46 spike), and nothing
-//! streams while Dune Bot isn't looking. Frames come as shared memory (no GPU modifiers offered),
+//! streams while Hope isn't looking. Frames come as shared memory (no GPU modifiers offered),
 //! and are written as tightly packed BGRA rows.
 
 use pipewire as pw;

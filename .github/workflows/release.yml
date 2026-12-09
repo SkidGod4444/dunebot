@@ -30,7 +30,7 @@ jobs:
       - name: Draft release (left as it is when it already exists)
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Dune Bot ${GITHUB_REF_NAME#v}" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Hope ${GITHUB_REF_NAME#v}" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
 
   build:
     needs: draft

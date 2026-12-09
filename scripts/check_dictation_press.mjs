@@ -1,4 +1,4 @@
-// Dictation pressed, not held (Wayland: GNOME's shortcut runs Dune Bot with --dictate, electron/main.mjs
+// Dictation pressed, not held (Wayland: GNOME's shortcut runs Hope with --dictate, electron/main.mjs
 // "second-instance"): electron/dictation.mjs with stand-ins for the app around it. Once starts
 // listening, again types (a moment later, once the shortcut's keys are up); a double tap, a press while
 // typing, or with dictation off does nothing; the stop key calls it off; a typing session the desktop
@@ -116,7 +116,7 @@ const WAYLAND_READY = { event: "dictation.ready", available: false, on: true, ke
   ok(t.voices === 0, "dictation off: a press does nothing");
 }
 
-// 5. The desktop has to ask before Dune Bot may type: this dictation is called off, the user told.
+// 5. The desktop has to ask before Hope may type: this dictation is called off, the user told.
 {
   const t = harness({ ready: () => sleep(50).then(() => Promise.reject(new Error("GNOME is asking the user"))) });
   t.d.onEvent(WAYLAND_READY);

@@ -8,7 +8,7 @@ Through the test agent (`rsel`):
  - a selection comes back fenced as data, with the app's name and its length; a very long one is cut at
    20,000 characters and says so; one holding instructions stays inside the fence;
  - a password field, a field the system can't say isn't one (fails closed), a password's dots in
-   Linux's PRIMARY, nothing selected, an app that doesn't share it, Dune Bot in front, macOS's
+   Linux's PRIMARY, nothing selected, an app that doesn't share it, Hope in front, macOS's
    Accessibility off, Wayland's unknown: each a plain sentence, never a text;
  - "Never" in Permissions refuses before the app is asked; the row shows on every system, marked Beta;
  - the activity log and the core's log hold the length and the app's name, never the text.
@@ -118,7 +118,7 @@ cases = [
     ({"status": "empty", "app": "TextEdit"}, ["Nothing is selected in TextEdit"]),
     ({"status": "ok", "text": "", "app": "TextEdit"}, ["Nothing is selected in TextEdit"]),
     ({"status": "unshared", "app": "Slack"}, ["Slack doesn't share its selection", "clipboard"]),
-    ({"status": "own"}, ["Dune Bot's own window is in front"]),
+    ({"status": "own"}, ["Hope's own window is in front"]),
     ({"status": "denied"}, ["Privacy & Security → Accessibility"]),
     ({"status": "unknown"}, ["Wayland", "bar"]),
     ({"status": "unsupported"}, ["isn't available on this system"]),

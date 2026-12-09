@@ -125,7 +125,7 @@ fn a_long_pdf_stops_at_the_cap_and_says_where_to_read_on() {
 #[test]
 fn a_scanned_pdf_says_it_has_no_text() {
     let e = all(fixture!("scanned.pdf"), Kind::Pdf).unwrap_err();
-    assert!(e.starts_with("x.doc has 2 pages but no text in them: they're pictures, probably scanned. Dune Bot can't read text in pictures."), "{e}");
+    assert!(e.starts_with("x.doc has 2 pages but no text in them: they're pictures, probably scanned. Hope can't read text in pictures."), "{e}");
     let one = show(fixture!("scanned.pdf"), Kind::Pdf, &pages("2"), &Limits::default()).unwrap_err();
     assert!(one.starts_with("The page asked for in x.doc (of 2) has no text"), "{one}");
 }
@@ -134,7 +134,7 @@ fn a_scanned_pdf_says_it_has_no_text() {
 fn a_password_is_never_tried_but_a_pdf_that_opens_without_one_is_read() {
     let e = all(fixture!("locked.pdf"), Kind::Pdf).unwrap_err();
     assert!(e.contains("password-protected") && e.contains("never tries passwords") && !e.contains("LOCKED-SECRET"), "{e}");
-    // Encrypted only to stop printing and copying: every reader opens it, and so does Dune Bot.
+    // Encrypted only to stop printing and copying: every reader opens it, and so does Hope.
     let open = all(fixture!("restricted.pdf"), Kind::Pdf).unwrap();
     assert!(open.contains("Locked text: LOCKED-SECRET-7731"), "{open}");
 }
@@ -287,11 +287,11 @@ fn what_unpacks_to_too_much_is_stopped() {
     let lim = Limits { unpacked: 1 << 20, stream: 1 << 20, content: 2 << 20, ..Limits::default() };
     let docx = bomb(3 << 20);
     assert!(docx.len() < 64 * 1024, "{}", docx.len());
-    assert_eq!(show(&docx, Kind::Word, &Ask::default(), &lim).unwrap_err(), "x.doc holds too much once unpacked to read safely, so Dune Bot stopped.");
+    assert_eq!(show(&docx, Kind::Word, &Ask::default(), &lim).unwrap_err(), "x.doc holds too much once unpacked to read safely, so Hope stopped.");
     assert!(show(&bomb(1000), Kind::Word, &Ask::default(), &lim).unwrap().contains(&"a".repeat(1000)));
     let pdf = pdf_bomb(3 << 20);
     assert!(pdf.len() < 64 * 1024, "{}", pdf.len());
-    assert_eq!(show(&pdf, Kind::Pdf, &Ask::default(), &lim).unwrap_err(), "x.doc holds too much once unpacked to read safely, so Dune Bot stopped.");
+    assert_eq!(show(&pdf, Kind::Pdf, &Ask::default(), &lim).unwrap_err(), "x.doc holds too much once unpacked to read safely, so Hope stopped.");
 }
 
 #[test]
@@ -367,7 +367,7 @@ fn page_ranges_and_starts_are_checked() {
 fn reading_stops_starting_pages_after_its_time() {
     let lim = Limits { soft: Duration::ZERO, ..Limits::default() };
     let out = show(fixture!("pages.pdf"), Kind::Pdf, &Ask::default(), &lim).unwrap();
-    assert!(out.contains("Shown: page 1. Dune Bot stopped reading there (after 0 seconds). To read on, call read_file again with pages \"2-6\"."), "{out}");
+    assert!(out.contains("Shown: page 1. Hope stopped reading there (after 0 seconds). To read on, call read_file again with pages \"2-6\"."), "{out}");
 }
 
 /// The two places for documents read at once are shared by the whole process, so the tests that
@@ -395,7 +395,7 @@ async fn a_crash_a_hang_or_a_crowd_gets_a_plain_answer() {
     drop((a, b));
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(guarded(Duration::from_secs(5), || 7).await.unwrap(), 7);
-    assert_eq!(Fail::Busy.say("x", Kind::Pdf, &Limits::default()), "Dune Bot is still reading other documents; try again in a moment.");
+    assert_eq!(Fail::Busy.say("x", Kind::Pdf, &Limits::default()), "Hope is still reading other documents; try again in a moment.");
     assert!(Fail::TooSlow.say("x.pdf", Kind::Pdf, &Limits::default()).starts_with("x.pdf took too long to read (over 30 seconds)"));
 
     // Too big a file isn't opened.
@@ -405,7 +405,7 @@ async fn a_crash_a_hang_or_a_crowd_gets_a_plain_answer() {
     std::fs::write(&path, fixture!("plain.pdf")).unwrap();
     let tiny = Limits { file: 100, ..Limits::default() };
     let e = read_with(&path, "big.pdf", Kind::Pdf, 3 * 1024 * 1024, &Ask::default(), &tiny).await.unwrap_err();
-    assert_eq!(e, "big.pdf is 3 MB; Dune Bot reads documents up to 0 MB.");
+    assert_eq!(e, "big.pdf is 3 MB; Hope reads documents up to 0 MB.");
     let ok = read(&path, &path.display().to_string(), Kind::Pdf, 1109, &Ask::default()).await.unwrap();
     assert!(ok.contains("Signed in Pune."), "{ok}");
     let _ = std::fs::remove_dir_all(dir);
@@ -479,7 +479,7 @@ async fn read_file_reads_documents_under_the_file_rules() {
     let (text, failed) = read(json!({ "path": "lease.pdf", "pages": "0" })).await;
     assert!(failed && text.contains("pages should look like"), "{text}");
 
-    // Off limits: by its own path (Windows: with \ or /), through a link, and Dune Bot's own folder.
+    // Off limits: by its own path (Windows: with \ or /), through a link, and Hope's own folder.
     let hidden = docs.join(".ssh").join("lease.pdf");
     for path in [hidden.display().to_string(), format!("{}/.ssh/lease.pdf", docs.display()), ".ssh/lease.pdf".to_string()] {
         let (text, failed) = read(json!({ "path": path })).await;
@@ -492,7 +492,7 @@ async fn read_file_reads_documents_under_the_file_rules() {
         assert!(failed && text.contains("a private folder (.ssh)") && !text.contains("Pune"), "{text}");
     }
     let (text, failed) = read(json!({ "path": data.join("mine.pdf").display().to_string() })).await;
-    assert!(failed && text.contains("Dune Bot's own settings"), "{text}");
+    assert!(failed && text.contains("Hope's own settings"), "{text}");
 
     // "Read a file" on Never stops documents too, before anything is opened; "Read PDFs and Word
     // files" on Never stops documents (an old .doc too) but not text files.

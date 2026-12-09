@@ -32,7 +32,7 @@ export function keepOpen(win, quitting) {
   });
 }
 
-/** Dune Bot opened again (macOS: from Finder, Spotlight or the Dock, as "activate"): the chats window
+/** Hope opened again (macOS: from Finder, Spotlight or the Dock, as "activate"): the chats window
  * or setup to the front if one is open, else the bar, as a second launch does elsewhere. */
 export function reopen(windows, showBar) {
   const w = windows.find((w) => w && !w.isDestroyed());

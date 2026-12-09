@@ -1,4 +1,4 @@
-"""Dune Bot's API agent (Claude or OpenAI with the user's own key; core/src/api_agent.rs and
+"""Hope's API agent (Claude or OpenAI with the user's own key; core/src/api_agent.rs and
 agent-host/host.mjs) through the real core, with this script playing the app: it starts the bundled
 agent with plain Node when the core asks, as electron/api-agent.mjs does in a utility process, and
 points it at stand-ins for Anthropic's and OpenAI's APIs (made-up keys, made-up chats):
@@ -194,7 +194,7 @@ if not NODE: sys.exit("needs node")
 if not os.path.exists(host): sys.exit(f"missing {host}: run `bun run agent-host`")
 fake = Fake()
 app = App(fake)
-cwd = tempfile.mkdtemp(prefix="dunebot-api-agent-")  # the chats' folder: not in the data folder, which is Dune Bot's own
+cwd = tempfile.mkdtemp(prefix="dunebot-api-agent-")  # the chats' folder: not in the data folder, which is Hope's own
 
 # The picker: both engines, ready once a key is saved.
 rows = {a["id"]: a for a in app.call("agents.list")["agents"]}
@@ -218,8 +218,8 @@ check("claude: three requests, each with the key in its header only", len(reqs) 
 first = reqs[0]["body"]
 check("claude: the default model, streaming, caching asked", first.get("model") == "claude-opus-5-5" and first.get("stream") is True and first.get("cache_control") == {"type": "ephemeral"}, json.dumps({k: first.get(k) for k in ("model", "stream", "cache_control")}))
 names = {x["name"] for x in first.get("tools", [])}
-check("claude: Dune Bot's tools only, from the chat's endpoint", {"look_at_screen", "write_file", "read_file"} <= names and not any(n.startswith(("bash", "computer", "web_")) for n in names), sorted(names)[:8])
-check("claude: Dune Bot's instructions as the system prompt", "Dune Bot" in json.dumps(first.get("system", "")))
+check("claude: Hope's tools only, from the chat's endpoint", {"look_at_screen", "write_file", "read_file"} <= names and not any(n.startswith(("bash", "computer", "web_")) for n in names), sorted(names)[:8])
+check("claude: Hope's instructions as the system prompt", "Hope" in json.dumps(first.get("system", "")))
 blocks = reqs[1]["body"]["messages"][-1]["content"][0]["content"]
 check("claude: the screen reaches it as an image", any(b.get("type") == "image" and b["source"].get("media_type") == "image/png" and b["source"].get("data") == PNG for b in blocks), json.dumps(blocks)[:300])
 fake.plan("anthropic", ("text", "Second answer."))

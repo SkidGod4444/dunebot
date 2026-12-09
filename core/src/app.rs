@@ -51,7 +51,7 @@ fn min_read_time() -> Duration {
 /// `voice.engine`: "local" listens and reads aloud on this computer even when a Sarvam key is saved.
 /// `keys.chord`: the keys that tap/hold on macOS ("opt-cmd" ⌥⌘ by default, "ctrl-opt", "ctrl-cmd", "right-cmd").
 /// `dictation`: "off" stops Right ⌥ held alone from typing what you say (macOS; unset is on).
-/// `look.theme`: Dune Bot's colours: unset is dark; "light", or "system" to follow the computer.
+/// `look.theme`: Hope's colours: unset is dark; "light", or "system" to follow the computer.
 /// `dictation.key`: the key dictation listens for (dictation::CHOICES; unset is Right ⌥ / Right Ctrl).
 /// `updates.check`: "off" stops the app asking GitHub once a day for a newer version (unset is on).
 /// `updates.latest`: the newer version GitHub last named ("0.2.0"), "" when there's none.
@@ -178,7 +178,7 @@ impl App {
         self.captures.lock().unwrap().remove(&id);
         match answer {
             Ok(Ok(r)) => r,
-            _ => Err("Dune Bot couldn't take a picture of the screen: the app didn't answer.".into()),
+            _ => Err("Hope couldn't take a picture of the screen: the app didn't answer.".into()),
         }
     }
 
@@ -247,7 +247,7 @@ impl App {
         self.clipboards.lock().unwrap().remove(&id);
         match answer {
             Ok(Ok(v)) => Ok(v),
-            _ => Err(format!("The app didn't answer for the clipboard in {} s. If the system is asking the user whether Dune Bot may use the clipboard, ask them to allow it, then try again.", wait.as_secs())),
+            _ => Err(format!("The app didn't answer for the clipboard in {} s. If the system is asking the user whether Hope may use the clipboard, ask them to allow it, then try again.", wait.as_secs())),
         }
     }
 
@@ -271,7 +271,7 @@ impl App {
         self.selections.lock().unwrap().remove(&id);
         match answer {
             Ok(Ok(v)) => Ok(v),
-            _ => Err("Dune Bot couldn't read the selection: the app didn't answer.".into()),
+            _ => Err("Hope couldn't read the selection: the app didn't answer.".into()),
         }
     }
 
@@ -316,7 +316,7 @@ impl App {
                 pending.answered = true;
                 r
             }
-            _ => Err("Dune Bot couldn't do it: the app didn't answer, so it was told to stop.".into()),
+            _ => Err("Hope couldn't do it: the app didn't answer, so it was told to stop.".into()),
         }
     }
 
@@ -462,7 +462,7 @@ impl App {
         if let Some(id) = set {
             let t = self.view(self.db(|d| d.get_thread(id))?);
             if t.parent.is_some() || t.schedule.is_some() {
-                bail!("a chat Dune Bot started on its own can't be the main agent");
+                bail!("a chat Hope started on its own can't be the main agent");
             }
             let was = self.db(|d| d.get_setting(MAIN_AGENT))?;
             self.db(|d| d.set_setting(MAIN_AGENT, id))?;
@@ -827,7 +827,7 @@ impl App {
         let decision = match mode {
             Mode::Never => {
                 self.ledger(thread_id, action, target, "blocked by settings", detail);
-                return Err(format!("\"{}\" is turned off in Dune Bot's settings, so this was not done.", action.label()));
+                return Err(format!("\"{}\" is turned off in Hope's settings, so this was not done.", action.label()));
             }
             Mode::Always => "allowed (always)",
             // (Auto has been decided above: it never gets here as Auto.)

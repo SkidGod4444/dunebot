@@ -30,7 +30,7 @@ pub struct Thread {
     /// When its last turn ended, and when the user last looked at it (ms; 0: never).
     pub finished_at: i64,
     pub seen_at: i64,
-    /// Filled by `App::view`, never stored. A chat Dune Bot started on its own is filed under what
+    /// Filled by `App::view`, never stored. A chat Hope started on its own is filed under what
     /// started it: `parent`, the agent whose bot handed it work; `schedule`, the schedule whose run
     /// it is. Such chats have no character of their own.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -80,7 +80,7 @@ pub struct Change {
 }
 
 /// A failure and the user's fix for it. Agents read fixes as notes; a fix never changes what
-/// Dune Bot allows (the gate reads settings only).
+/// Hope allows (the gate reads settings only).
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Fix {
@@ -153,11 +153,11 @@ CREATE TABLE IF NOT EXISTS bots(
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
 ";
 
-/// Whatever was in flight when Dune Bot last closed can't finish now; say so instead of spinning.
+/// Whatever was in flight when Hope last closed can't finish now; say so instead of spinning.
 const RECOVER: &str = "
 UPDATE messages SET meta = json_set(meta, '$.status', 'expired')
   WHERE role = 'approval' AND json_extract(meta, '$.status') = 'pending';
-UPDATE messages SET meta = json_set(meta, '$.status', 'failed', '$.output', 'Dune Bot closed before this finished.')
+UPDATE messages SET meta = json_set(meta, '$.status', 'failed', '$.output', 'Hope closed before this finished.')
   WHERE role = 'tool' AND json_extract(meta, '$.status') = 'running';
 UPDATE messages SET meta = json_set(meta, '$.status', 'done')
   WHERE role = 'assistant' AND json_extract(meta, '$.status') = 'streaming';
@@ -579,7 +579,7 @@ pub struct Reminder {
     pub thread_id: Option<String>,
     pub created_at: i64,
     pub shown_at: Option<i64>,
-    /// Shown late (Dune Bot was closed, or the computer asleep, when it was due).
+    /// Shown late (Hope was closed, or the computer asleep, when it was due).
     pub missed: bool,
     pub cancelled_at: Option<i64>,
 }

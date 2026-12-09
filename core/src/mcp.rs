@@ -110,7 +110,7 @@ async fn one(app: &Arc<App>, thread_id: &str, m: Value) -> Option<Value> {
             "protocolVersion": params.get("protocolVersion").and_then(Value::as_str).unwrap_or("2025-06-18"),
             "capabilities": { "tools": {} },
             "serverInfo": { "name": "dunebot", "version": env!("CARGO_PKG_VERSION") },
-            "instructions": "Dune Bot's tools act on the user's own computer. Some ask the user first; a declined action must not be retried.",
+            "instructions": "Hope's tools act on the user's own computer. Some ask the user first; a declined action must not be retried.",
         }),
         "ping" => json!({}),
         "tools/list" => json!({ "tools": tools::list_for(app) }),

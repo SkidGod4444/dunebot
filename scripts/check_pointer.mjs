@@ -12,14 +12,14 @@ import { createPointer, layout } from "../electron/pointer.mjs";
 
 /** What the snapshot suite's "pointer" run must show in its log: the highlight up, hidden while the
  * second picture was taken, and the stand-in click at a point inside the highlight's window, never
- * refused as Dune Bot's own. */
+ * refused as Hope's own. */
 export function pointerRun(log) {
   const problems = [];
   const shown = log.match(/pointer: shown, ring (-?\d+),(-?\d+) (\d+)x(\d+) in window (-?\d+),(-?\d+) (\d+)x(\d+)/);
   const click = log.match(/input: stand-in click ×1 at (-?\d+),(-?\d+)/);
   if (!shown) problems.push("the highlight was never shown (no \"pointer: shown\" line)");
   if (!/pointer: hidden while a picture of the screen is taken/.test(log)) problems.push("the highlight wasn't hidden while the second picture was taken");
-  if (/Dune Bot's own/.test(log)) problems.push(`a click under the highlight was refused as Dune Bot's own: ${log.match(/.*Dune Bot's own.*/)?.[0]}`);
+  if (/Hope's own/.test(log)) problems.push(`a click under the highlight was refused as Hope's own: ${log.match(/.*Hope's own.*/)?.[0]}`);
   if (!click) problems.push("the stand-in click never happened");
   let note = "";
   if (shown && click) {
@@ -225,7 +225,7 @@ async function main() {
   const good = "pointer: shown, ring 700,400 265x53 in window 680,376 314x137\npointer: hidden while a picture of the screen is taken\ninput: stand-in click ×1 at 832,426";
   ok(pointerRun(good).problems.length === 0, "the log check passes a good run");
   ok(pointerRun(good.replace("832,426", "100,100")).problems.some((s) => /proves nothing/.test(s)), "the log check fails a click that wasn't under the highlight");
-  ok(pointerRun(good + "\ninput: click: That point is on Dune Bot's own window").problems.some((s) => /refused/.test(s)), "the log check fails a refused click");
+  ok(pointerRun(good + "\ninput: click: That point is on Hope's own window").problems.some((s) => /refused/.test(s)), "the log check fails a refused click");
 
   console.log(failed ? `${failed} FAILED` : "ALL PASS");
   process.exit(failed ? 1 : 0);

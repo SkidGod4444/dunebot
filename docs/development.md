@@ -1,4 +1,4 @@
-# Developing Dune Bot
+# Developing Hope
 
 Building, running and packaging it, and how the parts fit. Tests: [testing.md](testing.md). Releases: [releasing.md](releasing.md).
 
@@ -13,17 +13,17 @@ Building, running and packaging it, and how the parts fit. Tests: [testing.md](t
 ```sh
 bun install
 bun run build     # Rust core + window
-bun run start     # opens Dune Bot
+bun run start     # opens Hope
 bun run dev       # same, with hot reload for the window
 ```
 
-On macOS, `dev` and `start` run Dune Bot as its own small app, `.dev/Dunebot Dev.app` (a copy of
-Electron with its own bundle id), started by macOS. So the microphone prompt names Dune Bot and the
-permission goes to Dune Bot only, not to your terminal. Its output is in
+On macOS, `dev` and `start` run Hope as its own small app, `.dev/Dunebot Dev.app` (a copy of
+Electron with its own bundle id), started by macOS. So the microphone prompt names Hope and the
+permission goes to Hope only, not to your terminal. Its output is in
 `$TMPDIR/dunebot-dev/app.log`. If the repo is under ~/Desktop or ~/Documents, macOS asks once
 whether Dunebot Dev may read that folder (it loads its own code from there).
 
-Agents run through `codemax serve`. In dev, Dune Bot uses `../codemax-cli/dist/codemax` if it
+Agents run through `codemax serve`. In dev, Hope uses `../codemax-cli/dist/codemax` if it
 exists; otherwise set `DUNEBOT_CODEMAX=/path/to/codemax`. The Homebrew `codemax` must be new enough
 to have `serve`.
 
@@ -34,11 +34,11 @@ to have `serve`.
 | `core/` | Rust | Owns everything: chats, approvals, permissions, the activity log, the tool endpoint, starting agents |
 | `electron/` | JS | Starts the core, passes calls and events to the window. No logic. |
 | `ui/` | React + Tailwind | Draws what the core says. Sends only ids and choices. |
-| `agent-host/` | JS (Vercel AI SDK) | Dune Bot's own agent for Claude and OpenAI API keys. The core asks for one per chat (`core/src/api_agent.rs`); the app starts it in an Electron utility process (`electron/api-agent.mjs`), hands it the key, and it connects back to the core on a one-time loopback port and token. It speaks the same lines as `codemax serve`, and its only tools are the chat's tool endpoint. |
+| `agent-host/` | JS (Vercel AI SDK) | Hope's own agent for Claude and OpenAI API keys. The core asks for one per chat (`core/src/api_agent.rs`); the app starts it in an Electron utility process (`electron/api-agent.mjs`), hands it the key, and it connects back to the core on a one-time loopback port and token. It speaks the same lines as `codemax serve`, and its only tools are the chat's tool endpoint. |
 | `native/` | Rust (napi) | The mouse and keyboard (Quartz on macOS, SendInput on Windows, XTest on Linux), and where the computer is (Location Services, Windows.Devices.Geolocation, the Linux desktop's Location portal). macOS also: notification permission, window appearance, the glass's corners, Screen Recording access |
 
 Agents run in codemax's `mcp-only` policy: their own file and shell tools are refused, so their only
-way to act is Dune Bot's tools (`tools::list_for` in `core/src/tools.rs`: commands, files, past
+way to act is Hope's tools (`tools::list_for` in `core/src/tools.rs`: commands, files, past
 chats, the screen, the mouse and keyboard, where the computer is, the clipboard and selection,
 quick reminders, the Mac's apps, and connected accounts), served on a loopback port with a separate
 token per chat (`core/src/mcp.rs`). Each call goes through the same gate (`core/src/policy.rs`). Agents are told to write one short line saying what they're doing before they use a tool
@@ -54,7 +54,7 @@ by default); cross-builds use `--no-default-features` (reading aloud by Sarvam s
 Chat history files are MDX: an `export const meta` line, what you said, the replies, and `<Tool>` /
 `<Approval>` lines for what the agent did. Rewritten when you send and when a turn ends, removed with
 the chat, backfilled at start. They're an export: memory comes from the database, agents can't open
-Dune Bot's folder, and editing a file changes nothing the agent sees. `node scripts/check_mdx.mjs
+Hope's folder, and editing a file changes nothing the agent sees. `node scripts/check_mdx.mjs
 <folder>` compiles them; the smoke test does it with a deliberately awkward message.
 
 **Look:** dark by default; Light or Match the system in Settings › Look (pref `look.theme`). On macOS 26+ the bar, setup and the history

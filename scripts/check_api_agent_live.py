@@ -1,4 +1,4 @@
-"""Dune Bot's API agent against the real Anthropic and OpenAI APIs, with your own keys, the way the app
+"""Hope's API agent against the real Anthropic and OpenAI APIs, with your own keys, the way the app
 runs it: this script plays the app, starts the bundled agent with plain Node when the core asks, and
 hands it the key over stdin (never an environment variable or a command line). Billed to your account:
 a few small requests per provider. Made-up prompts only; the screen it "sees" is a made-up 1x1 picture.

@@ -85,7 +85,7 @@ if (platform === "linux") {
   fs.copyFileSync(path.join(root, "wayland", "target", "release", "dunebot-wayland"), helper);
   fs.chmodSync(helper, 0o755);
 }
-// Dune Bot's license (AGPL-3.0-only) ships with every download: resources/LICENSE.
+// Hope's license (AGPL-3.0-only) ships with every download: resources/LICENSE.
 const extraResource = [path.join(res, "core"), path.join(root, "LICENSE")];
 const codemax = process.env.DUNEBOT_CODEMAX_BIN || path.join(root, "..", "codemax-cli", "dist", cross ? `codemax-darwin-${arch}` : `codemax${exe}`);
 const codemaxFits = () => {
@@ -123,7 +123,7 @@ const REMINDERS_WHY = "Dunebot reads your reminders only when you ask about them
 const allow = (...keys) => keys.map((k) => `com.apple.security.${k}`);
 const ENTITLEMENTS = {
   // The app: V8 needs JIT; it asks for the microphone and, for find_location, the location. macOS
-  // asks it, as the responsible app, whether Dune Bot may control Notes (core/src/macapps).
+  // asks it, as the responsible app, whether Hope may control Notes (core/src/macapps).
   app: allow("cs.allow-jit", "device.audio-input", "personal-information.location", "personal-information.calendars", "automation.apple-events"),
   // The core records from the microphone itself, and runs osascript for the Notes tools.
   core: allow("device.audio-input", "automation.apple-events"),

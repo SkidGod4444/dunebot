@@ -1,6 +1,6 @@
 """Quitting ends the work too: when the app closes the core's input (it's quitting), a command an
-agent is running is stopped with it, the processes it started included, not left running after Dune
-Bot has gone. The test agent runs a made-up command that starts a long sleep in the background.
+agent is running is stopped with it, the processes it started included, not left running after Hope
+has gone. The test agent runs a made-up command that starts a long sleep in the background.
 macOS and Linux. Usage: python3 -I core_quit_turn.py <core> <data-dir>"""
 import json, os, queue, subprocess, sys, tempfile, threading, time
 core, data = sys.argv[1], sys.argv[2]

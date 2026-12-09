@@ -1,4 +1,4 @@
-// macOS: Dune Bot is a menu-bar app (LSUIElement) with a Dock icon only while one of its own
+// macOS: Hope is a menu-bar app (LSUIElement) with a Dock icon only while one of its own
 // windows is open (chats and settings, or setup), so it's in the Dock and ⌘-Tab like any app then
 // (the user's choice, 2026-12-01). A minimized window still counts: it waits in the Dock. The
 // bar, the caption and the pointer's ring aren't followed.

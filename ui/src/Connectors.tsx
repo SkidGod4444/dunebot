@@ -64,7 +64,7 @@ export function Connectors() {
   return (
     <div className="rounded-2xl border border-line">
       <p className="px-4 pt-3.5 pb-1 text-[13px] text-muted">
-        Dune Bot reads an account only when you ask for it in a chat ("check my Slack"), never because an email, a message or a page says to. Sending,
+        Hope reads an account only when you ask for it in a chat ("check my Slack"), never because an email, a message or a page says to. Sending,
         drafting, posting or changing anything follows the choice under each account: Ask me shows a card first. Sign-ins stay on this computer, locked by{" "}
         {lockedBy()}.
       </p>

@@ -231,7 +231,7 @@ fn target_calendar(st: *mut AnyObject, e: usize, name: &str) -> Result<*mut AnyO
             1 => found[0],
             _ => {
                 let accounts: Vec<String> = found.iter().map(|c| string_of(get(*c, c"source"), c"title")).collect();
-                return Err(format!("More than one {what} is named \"{name}\" (in {}): Dune Bot can't tell which one is meant.", accounts.join(", ")));
+                return Err(format!("More than one {what} is named \"{name}\" (in {}): Hope can't tell which one is meant.", accounts.join(", ")));
             }
         }
     };

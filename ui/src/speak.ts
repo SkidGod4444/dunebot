@@ -26,7 +26,7 @@ export function plainForSpeech(md: string): string {
   s = s.replace(/^[ \t]*(#{1,6}|>+|[-*+]|\d{1,3}[.)])[ \t]+/gm, ""); // headings, quotes, list markers
   s = s.replace(/^[ \t]*\|?[ \t:|-]*-[ \t:|-]*\|?[ \t]*$/gm, ""); // table rules
   s = s.replace(/\|/g, ", ");
-  s = s.replace(/\bDunebot\b/gi, "Dune Bot"); // the name is two words (older chats wrote it as one)
+  s = s.replace(/\bDunebot\b/gi, "Hope"); // the name is two words (older chats wrote it as one)
   s = s.replace(/(\*\*|__|\*|_|~~)(?=\S)([^\n]*?\S)\1/g, "$2"); // bold, italic, struck
   s = s.replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{2,}/g, "\n");
   return s.replace(/ ([,.!?;:])/g, "$1").trim();

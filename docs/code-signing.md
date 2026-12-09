@@ -1,7 +1,7 @@
 # Code signing policy
 
 > **Status:** Windows downloads are not signed yet. This page takes effect from the first release
-> SignPath Foundation signs. Until then, Windows' SmartScreen may warn when Dune Bot first runs.
+> SignPath Foundation signs. Until then, Windows' SmartScreen may warn when Hope first runs.
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
 [SignPath Foundation](https://signpath.org).
@@ -12,7 +12,7 @@ The Windows download's own programs, each built in this repository's GitHub Acti
 workflow (`.github/workflows/release.yml`) from the tagged source:
 
 - `Dunebot.exe` (the app)
-- `resources/core/dunebot-core.exe` (Dune Bot's core)
+- `resources/core/dunebot-core.exe` (Hope's core)
 - `resources/codemax/codemax.exe` (the bundled agent runner, when the release includes it)
 
 Electron's own libraries ship as Electron publishes them, unsigned by this project. The macOS
@@ -30,7 +30,7 @@ Every release is approved by hand in SignPath before anything is signed.
 
 ## Privacy
 
-Dune Bot sends data only where the README's "What goes out" section says
+Hope sends data only where the README's "What goes out" section says
 ([README](../README.md)). For example:
 
 - What you ask goes to the agent you picked, and from there to its provider.
@@ -50,7 +50,7 @@ step 4 exist, so tagging a release before then still works, unsigned.
 1. **Apply** at [signpath.org](https://signpath.org) for free open-source signing. Turn on
    multi-factor sign-in for GitHub and for SignPath first; their terms require both.
 2. **Ask SignPath, when applying,** about these three files:
-   - `Dunebot.exe` is Electron's program, renamed and given Dune Bot's icon and details by the build.
+   - `Dunebot.exe` is Electron's program, renamed and given Hope's icon and details by the build.
    - The `.node` addon is a Windows DLL, but not in their list of signable file types. It's left out
      for now.
    - `codemax.exe` is built from the maintainer's other repository, SkidGod4444/codemax-cli.

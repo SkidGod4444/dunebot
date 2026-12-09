@@ -1,7 +1,7 @@
 // Dictation end to end with nothing real touched: the core (core/src/dictation.rs) is fed words as if
 // just said (DUNEBOT_DICTATION_TEST, no microphone), asks the app to type them, and electron/input.mjs
 // types them into a fake addon, as main.mjs's inputForCore does. Checks the words arrive exactly, that a
-// refusal (Dune Bot's own window has the keyboard, Accessibility off) types nothing and gives the card
+// refusal (Hope's own window has the keyboard, Accessibility off) types nothing and gives the card
 // one sentence, that nothing heard types nothing, that dictation's stop/cancel leave other listening
 // alone, the setting, and that the words reach no log and no other event.
 //   node scripts/check_dictation.mjs [core binary]
@@ -98,13 +98,13 @@ const input = createInput({
   refuseKeyboard: () => {
     if (ours)
       throw new Error(
-        "Dune Bot's own window has the keyboard, and Dune Bot never types into itself. Click the place the text or keys should go first (look_at_screen, then click), then try again.",
+        "Hope's own window has the keyboard, and Hope never types into itself. Click the place the text or keys should go first (look_at_screen, then click), then try again.",
       );
   },
   needAccess: () => {
     if (accessOff)
       throw new Error(
-        "Dune Bot can't use the mouse or keyboard yet: macOS needs Dune Bot turned on in System Settings → Privacy & Security → Accessibility (open on the user's screen now). Ask the user to turn it on, then try again.",
+        "Hope can't use the mouse or keyboard yet: macOS needs Hope turned on in System Settings → Privacy & Security → Accessibility (open on the user's screen now). Ask the user to turn it on, then try again.",
       );
   },
   cancelled: () => false,
@@ -131,7 +131,7 @@ const outcome = (from) => core.wait((m) => m.event === "dictation.state" && m.st
 
 // 1. Words as if just said: typed exactly, in order, through typeText; the card hears "typing", then "typed".
 {
-  const words = "Hello from Dune Bot, é ok.";
+  const words = "Hello from Hope, é ok.";
   const from = core.events.length;
   keys.length = 0;
   ok((await core.call("dictation.feed", { text: words })).result?.ok, "the core takes words to type (test hook on)");
@@ -182,14 +182,14 @@ const outcome = (from) => core.wait((m) => m.event === "dictation.state" && m.st
   ok(end.state === "typed" && typed === words, `the mouse moving doesn't stop dictation (${end.state}, ${JSON.stringify(typed)})`);
 }
 
-// 2. Dune Bot's own window has the keyboard: nothing typed, one sentence for the card.
+// 2. Hope's own window has the keyboard: nothing typed, one sentence for the card.
 {
   ours = true;
   keys.length = 0;
   const from = core.events.length;
   await core.call("dictation.feed", { text: "secret words" });
   const end = await outcome(from);
-  ok(end.state === "refused" && keys.length === 0, `Dune Bot's window in front: refused, ${keys.length} keys sent`);
+  ok(end.state === "refused" && keys.length === 0, `Hope's window in front: refused, ${keys.length} keys sent`);
   ok(/own windows/.test(end.message) && !/look_at_screen/.test(end.message), `the card says one sentence: "${end.message}"`);
   ours = false;
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A stand-in for osascript running Dune Bot's Notes and Mail scripts (core/src/macapps), for tests:
+"""A stand-in for osascript running Hope's Notes and Mail scripts (core/src/macapps), for tests:
 a few made-up notes and messages, no Notes or Mail app. The core runs it when DUNEBOT_OSASCRIPT names it. It answers
 the script's JSON the way Notes would, fails the way osascript does, and writes each request to
 DUNEBOT_NOTES_LOG (one JSON line) so a test can see what reached "Notes"."""
@@ -44,7 +44,7 @@ MAIL = {
 op = req.get("op")
 # The browser (macapps/browser.rs): DUNEBOT_STANDIN_BROWSER names a JSON file the test rewrites between
 # turns: {"running": ["safari", …], "front": "chrome" | null, "pages": {"safari": {"title", "url"} |
-# {"private": true} | {"none": true}}, "denied": "safari"} (macOS refusing Dune Bot control of it).
+# {"private": true} | {"none": true}}, "denied": "safari"} (macOS refusing Hope control of it).
 if op in ("browser-which", "browser-page"):
     state = json.load(open(os.environ["DUNEBOT_STANDIN_BROWSER"], encoding="utf-8"))
     if op == "browser-which":
@@ -52,9 +52,9 @@ if op in ("browser-which", "browser-page"):
         sys.exit(0)
     k = req.get("browser")
     if k not in ("safari", "chrome", "brave"):
-        fail("DUNEBOT: Dune Bot reads only Safari, Chrome and Brave.", -2700)
+        fail("DUNEBOT: Hope reads only Safari, Chrome and Brave.", -2700)
     if k not in state.get("running", []):
-        fail("DUNEBOT: That browser isn't open, and Dune Bot doesn't open it.", -2700)
+        fail("DUNEBOT: That browser isn't open, and Hope doesn't open it.", -2700)
     if state.get("denied") == k:
         fail("Not authorized to send Apple events to the browser.", -1743)
     print(json.dumps(state.get("pages", {}).get(k, {"none": True})))
@@ -106,7 +106,7 @@ elif op == "read":
     if n is None:
         fail("Error: Can't get object.", -1728)
     if n["locked"]:
-        fail("DUNEBOT: That note is locked, so Dune Bot can't read it. The user can open it in Notes.", -2700)
+        fail("DUNEBOT: That note is locked, so Hope can't read it. The user can open it in Notes.", -2700)
     print(json.dumps({k: n[k] for k in ("title", "folder", "created", "modified", "attachments", "text")}))
 elif op == "create":
     folder = req.get("folder") or "Notes"

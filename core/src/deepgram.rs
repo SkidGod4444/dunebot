@@ -103,7 +103,7 @@ mod tests {
     #[test]
     fn english_or_not() {
         assert!(is_english("Your downloads folder has twelve files."));
-        assert!(is_english("I'm Dune Bot — 17 × 23 = 391."));
+        assert!(is_english("I'm Hope — 17 × 23 = 391."));
         assert!(!is_english("आपके फ़ोल्डर में 12 फ़ाइलें हैं।"));
         assert!(!is_english("Downloads में 960 files हैं।"));
         assert!(!is_english("உங்கள் கோப்புகள்")); // Tamil

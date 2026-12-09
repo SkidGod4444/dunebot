@@ -2,7 +2,7 @@
 // its own hidden window. The test agent looks at a stand-in picture (DUNEBOT_SCREEN_STUB), points at
 // a tab in it, looks again (the highlight must stay out of the picture), then clicks the middle of
 // that tab, under the highlight: a stand-in click (DUNEBOT_INPUT_STUB) that must not be refused as
-// Dune Bot's own window (scripts/check_pointer.mjs reads the log). Light and dark patches go behind
+// Hope's own window (scripts/check_pointer.mjs reads the log). Light and dark patches go behind
 // the ring so its white stroke and dark outline can be judged in the picture.
 (async () => {
   const call = window.dunebot.call;

@@ -134,8 +134,8 @@ contextBridge.exposeInMainWorld("dunebot", {
 });
 
 // Wayland, while an agent uses the pointer: this page takes no mouse input (electron/pass-clicks.mjs).
-// Wayland never says where Dune Bot's windows are, so an agent's click can land on one; it's
-// swallowed here, before the page's own handlers, and reported, so nothing in Dune Bot is pressed.
+// Wayland never says where Hope's windows are, so an agent's click can land on one; it's
+// swallowed here, before the page's own handlers, and reported, so nothing in Hope is pressed.
 let guarded = false;
 const swallow = (e) => {
   if (!guarded) return;

@@ -1,4 +1,4 @@
-# Releasing Dune Bot
+# Releasing Hope
 
 1. Set the version in `package.json` and write `docs/releases/v<version>.md`.
 2. Push the tag `v<version>`. `.github/workflows/release.yml` makes a draft release with those notes

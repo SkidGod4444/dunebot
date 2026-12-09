@@ -1,12 +1,12 @@
-// One real run of the user's own test shortcut "Dune Bot test" through the app's core, with the
+// One real run of the user's own test shortcut "Hope test" through the app's core, with the
 // test agent (run by scripts/check_shortcuts.mjs, only after the user made that shortcut and said
 // yes; never by the snapshots). Its card is allowed here, and only a card for that shortcut. Hands
-// back Dune Bot's own answers about it (the shortcut gives back the text it was given), email
+// back Hope's own answers about it (the shortcut gives back the text it was given), email
 // addresses masked; other shortcuts' names never leave the page. The page is blanked first.
 (async () => {
   const call = window.dunebot.call;
-  const NAME = "Dune Bot test";
-  const INPUT = "hello from Dune Bot";
+  const NAME = "Hope test";
+  const INPUT = "hello from Hope";
   const mask = (s) => String(s ?? "").replace(/[^\s@()"]+@[^\s@()"]+/g, "<email>");
   const t = await call("threads.create", { agent: "echo", cwd: "~" });
   const cards = [];

@@ -4,7 +4,7 @@ files, never anyone's real account. The core is pointed at it with DUNEBOT_MICRO
 the test agent:
  - with no Microsoft app built in and no client ID pasted, connecting says plainly it isn't set up,
    and Microsoft isn't asked; Settings shows the redirect URI to register and wants no secret;
- - a work or school account whose admins must approve Dune Bot first (Microsoft's AADSTS65001)
+ - a work or school account whose admins must approve Hope first (Microsoft's AADSTS65001)
    is told so in plain words, not Microsoft's error;
  - with a client ID: the sign-in page is Microsoft's, with the scopes asked for (never Mail.Send),
    and the browser comes back to http://localhost:<port>/callback (this system's own localhost);
@@ -226,7 +226,7 @@ c = Core()
 # ---------- not set up, then signing in ----------
 a = c.account()
 check("Settings: Microsoft 365, the user's own client ID, no secret, the redirect URI to register", a["label"] == "Microsoft 365" and a["needs"] == "client"
-      and a["secret"] == "none" and a["redirect"] == "http://localhost/callback" and "isn't set up in this copy of Dune Bot yet" in a["help"], f"{a}")
+      and a["secret"] == "none" and a["redirect"] == "http://localhost/callback" and "isn't set up in this copy of Hope yet" in a["help"], f"{a}")
 c.call("connectors.connect", source="microsoft")
 a = c.settled()
 check("no client ID: says plainly it isn't set up; Microsoft not asked", a["state"] == "off" and "isn't set up" in (a.get("error") or "") and not MS.forms and not MS.requests, f"{a}")
@@ -249,11 +249,11 @@ def sign_in():
     return url, q, page
 
 MS.token_error = {"error": "invalid_grant", "error_codes": [65001],
-                  "error_description": f"AADSTS65001: The user or administrator has not consented to use the application with ID '{CLIENT}' named 'Dune Bot'."}
+                  "error_description": f"AADSTS65001: The user or administrator has not consented to use the application with ID '{CLIENT}' named 'Hope'."}
 sign_in()
 a = c.settled()
-check("a work account whose admins must approve Dune Bot: told so plainly", a["state"] == "off"
-      and a.get("error") == "Your work or school account's admins have to approve Dune Bot before it can connect. Personal Microsoft accounts work without that.", f"{a.get('error')!r}")
+check("a work account whose admins must approve Hope: told so plainly", a["state"] == "off"
+      and a.get("error") == "Your work or school account's admins have to approve Hope before it can connect. Personal Microsoft accounts work without that.", f"{a.get('error')!r}")
 MS.token_error = None
 MS.forms.clear()
 
@@ -261,7 +261,7 @@ url, q, page = sign_in()
 check("the sign-in page: Microsoft's, the scopes asked for, never Mail.Send, pick an account", url.startswith(f"{STANDIN}/common/oauth2/v2.0/authorize?")
       and q.get("scope") == "offline_access User.Read Mail.ReadWrite Calendars.ReadWrite Files.Read" and q.get("prompt") == "select_account"
       and q.get("client_id") == CLIENT and q.get("code_challenge_method") == "S256" and q.get("redirect_uri", "").startswith("http://localhost:"), url)
-check("the browser comes back to this system's own localhost", "Dune Bot is connected" in page, page[:120])
+check("the browser comes back to this system's own localhost", "Hope is connected" in page, page[:120])
 a = c.settled()
 check("connected, named from Graph, nine tools", a["state"] == "connected" and a["account"] == "me@contoso.example" and a["tools"] == 9, f"{a}")
 check("a public client: no client secret is ever sent", MS.forms and all("client_secret" not in f for f in MS.forms), f"{MS.forms}")

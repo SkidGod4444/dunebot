@@ -158,7 +158,7 @@ export function TeachFix({ failure, detail, threadId }: { failure: string; detai
 
 const firstLine = (s?: string) => (s ?? "").split("\n").map((l) => l.trim()).find(Boolean)?.slice(0, 200) ?? "";
 
-/** Dune Bot's own mark: the app's icon (the white kitten on its black tile), drawn by scripts/icon.mjs. */
+/** Hope's own mark: the app's icon (the white kitten on its black tile), drawn by scripts/icon.mjs. */
 export function Mascot({ size = 40 }: { size?: number }) {
   return <img src={mascot} width={size} height={size} alt="" draggable={false} className="shrink-0 select-none" />;
 }

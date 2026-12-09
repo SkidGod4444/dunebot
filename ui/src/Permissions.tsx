@@ -22,7 +22,7 @@ const PROTECTED = [
   "iPhone backups",
   "With Full Disk Access: every app's data (Safari, WhatsApp, Telegram…)",
   ".env secret files",
-  "Dune Bot's own settings and approvals",
+  "Hope's own settings and approvals",
 ];
 
 export function Permissions() {
@@ -60,21 +60,21 @@ export function Permissions() {
           )}
           {r.action === "click" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              A click, scroll or drag where an agent saw something on your screen (a tab, a button, a list): the pointer glides there like a hand. Move the mouse to stop it. Never on Dune Bot itself. {window.dunebot.platform === "darwin" ? "macOS asks once to let Dune Bot control the computer. " : window.dunebot.platform === "linux" ? "Linux: X11 desktops only (Wayland doesn't allow it). " : ""}Scheduled chats always ask.
+              A click, scroll or drag where an agent saw something on your screen (a tab, a button, a list): the pointer glides there like a hand. Move the mouse to stop it. Never on Hope itself. {window.dunebot.platform === "darwin" ? "macOS asks once to let Hope control the computer. " : window.dunebot.platform === "linux" ? "Linux: X11 desktops only (Wayland doesn't allow it). " : ""}Scheduled chats always ask.
             </p>
           )}
           {r.action === "type" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              Typing and shortcuts in the app you're in, at a person's pace. This can do whatever you could at the keyboard, including Return in Terminal. Move the mouse to stop it. Never into Dune Bot itself. The activity log keeps how many characters, never the text. Scheduled chats always ask.
+              Typing and shortcuts in the app you're in, at a person's pace. This can do whatever you could at the keyboard, including Return in Terminal. Move the mouse to stop it. Never into Hope itself. The activity log keeps how many characters, never the text. Scheduled chats always ask.
             </p>
           )}
           {r.action === "notes-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              Apple Notes, only when you ask about your notes in a chat ("check my notes"). Never in scheduled chats, never for another bot, and from your phone only with Phone's reading switch on. Locked notes stay locked. macOS asks once to let Dune Bot control Notes.
+              Apple Notes, only when you ask about your notes in a chat ("check my notes"). Never in scheduled chats, never for another bot, and from your phone only with Phone's reading switch on. Locked notes stay locked. macOS asks once to let Hope control Notes.
             </p>
           )}
           {r.action === "notes-write" && r.mode !== "never" && (
-            <p className="mt-1.5 text-[13px] text-muted">New notes only, shown whole on a card before they're made. Dune Bot never changes, moves or deletes a note.</p>
+            <p className="mt-1.5 text-[13px] text-muted">New notes only, shown whole on a card before they're made. Hope never changes, moves or deletes a note.</p>
           )}
           {r.action === "mail-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
@@ -83,7 +83,7 @@ export function Permissions() {
           )}
           {r.action === "messages-read" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              Off until you turn it on. iMessage and texts on this Mac, only when you ask about your own messages in a chat ("check my messages", "my texts"). Never from your phone, never in scheduled chats, never for another bot, and Dune Bot can't send a message. Needs Full Disk Access for Dunebot, which also lets commands you allow reach other apps' data (Dune Bot's own file tools still refuse it). Turning this off doesn't take that access away: remove it in System Settings too.{" "}
+              Off until you turn it on. iMessage and texts on this Mac, only when you ask about your own messages in a chat ("check my messages", "my texts"). Never from your phone, never in scheduled chats, never for another bot, and Hope can't send a message. Needs Full Disk Access for Dunebot, which also lets commands you allow reach other apps' data (Hope's own file tools still refuse it). Turning this off doesn't take that access away: remove it in System Settings too.{" "}
               <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => window.dunebot.openFullDiskAccess()}>
                 Open Full Disk Access
               </button>
@@ -91,19 +91,19 @@ export function Permissions() {
           )}
           {r.action === "apple-calendar-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              Apple Calendar, every calendar it shows (iCloud, Google, work), only when you ask about your calendar, meetings or schedule in a chat ("what's on my calendar tomorrow?"), or a schedule you set up names it ("every morning: what's on my calendar today?"). Never for another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Dune Bot use Calendar.
+              Apple Calendar, every calendar it shows (iCloud, Google, work), only when you ask about your calendar, meetings or schedule in a chat ("what's on my calendar tomorrow?"), or a schedule you set up names it ("every morning: what's on my calendar today?"). Never for another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Hope use Calendar.
             </p>
           )}
           {r.action === "apple-calendar-write" && r.mode !== "never" && (
-            <p className="mt-1.5 text-[13px] text-muted">New events only, shown whole on a card first. Dune Bot never invites anyone, and never changes or deletes an event.</p>
+            <p className="mt-1.5 text-[13px] text-muted">New events only, shown whole on a card first. Hope never invites anyone, and never changes or deletes an event.</p>
           )}
           {r.action === "reminders-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              Apple Reminders, only when you ask about your reminders or to-dos in a chat ("what's on my to-do list?"), or a schedule you set up names them. Never for another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Dune Bot use Reminders.
+              Apple Reminders, only when you ask about your reminders or to-dos in a chat ("what's on my to-do list?"), or a schedule you set up names them. Never for another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Hope use Reminders.
             </p>
           )}
           {r.action === "reminders-write" && r.mode !== "never" && (
-            <p className="mt-1.5 text-[13px] text-muted">New reminders only, shown on a card first; one with a time alerts you then. Dune Bot never changes, completes or deletes a reminder.</p>
+            <p className="mt-1.5 text-[13px] text-muted">New reminders only, shown on a card first; one with a time alerts you then. Hope never changes, completes or deletes a reminder.</p>
           )}
           {r.action === "shortcuts-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
@@ -112,27 +112,27 @@ export function Permissions() {
           )}
           {r.action === "shortcuts-run" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              One shortcut, when your message says "shortcut" or has every word of its name ("turn on the lights" → "Lights On"), after you allow it on a card, every time: a shortcut does whatever it was built to do, and Dune Bot can't see inside it. So there's no "Always", and a schedule can't run one while you're away. Clicks and commands can still open Shortcuts.
+              One shortcut, when your message says "shortcut" or has every word of its name ("turn on the lights" → "Lights On"), after you allow it on a card, every time: a shortcut does whatever it was built to do, and Hope can't see inside it. So there's no "Always", and a schedule can't run one while you're away. Clicks and commands can still open Shortcuts.
             </p>
           )}
           {r.action === "browser-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              The address and title of the front tab in Safari, Chrome or Brave, only when you point at it in a chat ("summarise this page", "what's this site?", "in Safari"). Never the page itself, never an incognito window in Chrome or Brave, and never a browser that isn't open. Safari doesn't say whether a window is private, so a private Safari window's address and title can be read. Never for a schedule or another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Dune Bot control each browser.
+              The address and title of the front tab in Safari, Chrome or Brave, only when you point at it in a chat ("summarise this page", "what's this site?", "in Safari"). Never the page itself, never an incognito window in Chrome or Brave, and never a browser that isn't open. Safari doesn't say whether a window is private, so a private Safari window's address and title can be read. Never for a schedule or another bot, and from your phone only with Phone's reading switch on. macOS asks once to let Hope control each browser.
             </p>
           )}
           {r.action === "clipboard-read" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              The text you copied, only when you mention it in a chat ("summarise what I copied", "fix the grammar in my clipboard"). Something a password manager marked hidden is never read, and a picture or files only by their kind and size. Never for a schedule or another bot, and from your phone only with Phone's reading switch on. The activity log keeps only how long it was. If macOS asks whether Dune Bot may paste from other apps, that's this. On Wayland it can see the clipboard only while a Dune Bot window is in front, so when you ask from the bar or a chat window (typed or said), it reads it as your question goes, on Always only. Otherwise it says it couldn't, and you can paste the text into the chat.
+              The text you copied, only when you mention it in a chat ("summarise what I copied", "fix the grammar in my clipboard"). Something a password manager marked hidden is never read, and a picture or files only by their kind and size. Never for a schedule or another bot, and from your phone only with Phone's reading switch on. The activity log keeps only how long it was. If macOS asks whether Hope may paste from other apps, that's this. On Wayland it can see the clipboard only while a Hope window is in front, so when you ask from the bar or a chat window (typed or said), it reads it as your question goes, on Always only. Otherwise it says it couldn't, and you can paste the text into the chat.
             </p>
           )}
           {r.action === "clipboard-write" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              Puts text on your clipboard, replacing what's there, only when you ask in a chat ("copy that", "put the command on my clipboard"), so a web page or a file can't plant something there. Never for a schedule or another bot, and from your phone only with "Let my phone run actions" on. On Ask, the card shows the whole text first. On Wayland it copies only while a Dune Bot window is in front, and can't confirm the copy took, so the text is in its answer too.
+              Puts text on your clipboard, replacing what's there, only when you ask in a chat ("copy that", "put the command on my clipboard"), so a web page or a file can't plant something there. Never for a schedule or another bot, and from your phone only with "Let my phone run actions" on. On Ask, the card shows the whole text first. On Wayland it copies only while a Hope window is in front, and can't confirm the copy took, so the text is in its answer too.
             </p>
           )}
           {r.action === "quick-reminders" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              A notification at the time you asked for ("remind me in 20 minutes to stretch", "at 5 pm tell me to call Mum"), titled "Reminder you set", with a copy on your phone when it's paired. Both go out only while this computer is awake and Dune Bot is running; if it's asleep or closed then, you'll see it late, marked missed. Set from your phone too, with no switch needed. Only in your own chats: never for a schedule or another bot, so nothing an agent reads can put one on your screen. Not Apple Reminders: say "Reminders" or a list's name for those.
+              A notification at the time you asked for ("remind me in 20 minutes to stretch", "at 5 pm tell me to call Mum"), titled "Reminder you set", with a copy on your phone when it's paired. Both go out only while this computer is awake and Hope is running; if it's asleep or closed then, you'll see it late, marked missed. Set from your phone too, with no switch needed. Only in your own chats: never for a schedule or another bot, so nothing an agent reads can put one on your screen. Not Apple Reminders: say "Reminders" or a list's name for those.
             </p>
           )}
           {r.action === "documents-read" && r.mode !== "never" && (
@@ -141,11 +141,11 @@ export function Permissions() {
             </p>
           )}
           {r.action === "mail-draft" && r.mode !== "never" && (
-            <p className="mt-1.5 text-[13px] text-muted">Drafts only, shown whole on a card first, then left in Mail's Drafts for you to send. Dune Bot never sends, deletes or moves mail.</p>
+            <p className="mt-1.5 text-[13px] text-muted">Drafts only, shown whole on a card first, then left in Mail's Drafts for you to send. Hope never sends, deletes or moves mail.</p>
           )}
           {r.action === "look-screen" && r.mode !== "never" && (
             <p className="mt-1.5 text-[13px] text-muted">
-              A picture of the screen under your pointer, when an agent needs to see it. It goes only to that agent; Dune Bot keeps none. Scheduled chats always ask.
+              A picture of the screen under your pointer, when an agent needs to see it. It goes only to that agent; Hope keeps none. Scheduled chats always ask.
             </p>
           )}
           {r.action === "selection-read" && r.mode !== "never" && (
@@ -164,7 +164,7 @@ export function Permissions() {
       <BotsSettings />
       <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Off limits to file tools</h2>
       <div className="rounded-2xl bg-side px-4 py-3.5">
-        <p className="text-[14px] text-ink/70">Dune Bot's file tools never read or change these, whatever the settings above say:</p>
+        <p className="text-[14px] text-ink/70">Hope's file tools never read or change these, whatever the settings above say:</p>
         <ul className="mt-2 grid gap-1 text-[14px] sm:grid-cols-2">
           {PROTECTED.map((p) => (
             <li key={p} className="flex items-center gap-2">

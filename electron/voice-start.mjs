@@ -18,10 +18,10 @@ export function createVoiceStart(h) {
   return {
     /** Starts recording for `source` ("dictation", "chord", "button"). */
     async start(source) {
-      h.hush(); // the mic mustn't hear Dune Bot
+      h.hush(); // the mic mustn't hear Hope
       if (h.micBlocked()) {
         h.openSetup();
-        throw new Error("Allow the microphone first. Dune Bot's setup is open.");
+        throw new Error("Allow the microphone first. Hope's setup is open.");
       }
       h.keysReady(); // in the background (it never fails); asked first, so the core knows they're coming
       return h.call("voice.start", { source });

@@ -18,7 +18,7 @@ pub const TTS_URL: &str = "https://api.sarvam.ai/text-to-speech";
 pub const TRANSLATE_URL: &str = "https://api.sarvam.ai/translate";
 pub const STT_MODEL: &str = "saaras:v4";
 
-/// What a recording becomes. Talking to Dune Bot keeps your words as said (Hindi in Devanagari,
+/// What a recording becomes. Talking to Hope keeps your words as said (Hindi in Devanagari,
 /// English words as English); dictation types English whatever you speak (Sarvam's speech-to-English).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Words {
@@ -42,7 +42,7 @@ pub const MAX_PART_SECS: f32 = 29.0;
 /// The most one request may ask to read aloud (pages send a sentence at a time, ~360 characters a reply).
 pub const MAX_SAY_CHARS: usize = 500;
 /// Words Sarvam should expect (its spelling of them wins).
-const KEYTERMS: &str = r#"["Dune Bot","Claude","Codex"]"#;
+const KEYTERMS: &str = r#"["Hope","Claude","Codex"]"#;
 
 #[derive(Default)]
 pub struct Sarvam {
@@ -472,7 +472,7 @@ mod tests {
         for english in [
             "Your Downloads folder has 12 files, and the biggest one is a video.",
             "Open a new tab and paste the key there.",
-            "I'm Dune Bot, made to help with your files and apps.",
+            "I'm Hope, made to help with your files and apps.",
             "The agar plate is in the fridge; ask Ki if you need it.",
             "Kaizen means small changes, so start with one.",
             "Load module.ko first, then check the SE region.",

@@ -82,8 +82,8 @@ export function PhoneSettings() {
         onPick={(v) => flip("files", v)}
         hint={
           ph?.files
-            ? "From your phone, Dune Bot may read files, look inside folders, search your past chats and find where your computer is, and each one asks first, every time. What it reads goes to your phone through Telegram."
-            : "Off: from your phone, Dune Bot never reads files, looks inside folders, searches past chats or finds where your computer is."
+            ? "From your phone, Hope may read files, look inside folders, search your past chats and find where your computer is, and each one asks first, every time. What it reads goes to your phone through Telegram."
+            : "Off: from your phone, Hope never reads files, looks inside folders, searches past chats or finds where your computer is."
         }
       />
       <SwitchRow
@@ -92,8 +92,8 @@ export function PhoneSettings() {
         onPick={(v) => flip("actions", v)}
         hint={
           ph?.actions
-            ? "From your phone, Dune Bot may look at the screen, click, type, run commands, change files and send or change things in your accounts, and each one asks first, every time. Answer Yes or No on your phone or here."
-            : "Off: from your phone, Dune Bot never looks at the screen, clicks, types, runs commands, changes files or sends anything from your accounts."
+            ? "From your phone, Hope may look at the screen, click, type, run commands, change files and send or change things in your accounts, and each one asks first, every time. Answer Yes or No on your phone or here."
+            : "Off: from your phone, Hope never looks at the screen, clicks, types, runs commands, changes files or sends anything from your accounts."
         }
       />
       {problem && <p className="px-4 py-2.5 text-[13px] font-medium text-ink">{problem}</p>}
@@ -129,7 +129,7 @@ function TokenRow({ st, phone, onKey }: { st: SarvamStatus | null; phone: PhoneS
       <div className="flex items-center gap-4">
         <span className="min-w-0 flex-1 text-[15px] font-medium">
           Telegram bot
-          <span className="ml-2 text-[13px] font-normal text-muted">Dune Bot from your phone</span>
+          <span className="ml-2 text-[13px] font-normal text-muted">Hope from your phone</span>
         </span>
         {st?.saved && (
           <>
@@ -144,7 +144,7 @@ function TokenRow({ st, phone, onKey }: { st: SarvamStatus | null; phone: PhoneS
       {st && !st.saved && st.canSave && (
         <>
           <p className="mt-1.5 text-[13px] text-muted">
-            In Telegram, ask @BotFather for a new bot (/newbot) and paste the token it gives you. Dune Bot then shows a code to pair your own chat with it. Removing the token unpairs it.
+            In Telegram, ask @BotFather for a new bot (/newbot) and paste the token it gives you. Hope then shows a code to pair your own chat with it. Removing the token unpairs it.
           </p>
           <form
             className="mt-2.5 flex items-center gap-2"
@@ -168,7 +168,7 @@ function TokenRow({ st, phone, onKey }: { st: SarvamStatus | null; phone: PhoneS
           </form>
         </>
       )}
-      {st && !st.saved && !st.canSave && <p className="mt-1.5 text-[13px] text-ink">This computer has no {lockNoun()} to lock a token with, so Dune Bot won't keep one.</p>}
+      {st && !st.saved && !st.canSave && <p className="mt-1.5 text-[13px] text-ink">This computer has no {lockNoun()} to lock a token with, so Hope won't keep one.</p>}
       {problem && <p className="mt-1.5 text-[13px] font-medium text-ink">{problem}</p>}
     </div>
   );
