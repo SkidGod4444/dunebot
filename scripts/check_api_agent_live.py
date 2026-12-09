@@ -3,7 +3,9 @@ runs it: this script plays the app, starts the bundled agent with plain Node whe
 hands it the key over stdin (never an environment variable or a command line). Billed to your account:
 a few small requests per provider. Made-up prompts only; the screen it "sees" is a made-up 1x1 picture.
 Checks, per provider with a key: a plain answer; a tool call (look_at_screen) whose picture the model
-reads; the key never in the core's log or answers, the agent's log, or the data folder.
+reads; the key never in the core's log or answers, the agent's log, or the data folder. With an
+Anthropic key, the same two for a bot on each working model (Sonnet 5.5, Haiku 5.5), and that the
+main chat and each bot were started on their own model (the agent's log).
 Usage: python3 -I scripts/check_api_agent_live.py <core> <dist/agent-host/host.mjs> <key-file> [<key-file> …] <out-dir>
 <key-file>: .env files holding ANTHROPIC_API_KEY=… and/or OPENAI_API_KEY=…; read here, never printed.
 Models: the defaults (claude-opus-5-5, gpt-6.2-astra), or HOPE_LIVE_ANTHROPIC_MODEL / HOPE_LIVE_OPENAI_MODEL."""
@@ -73,11 +75,17 @@ def check(name, ok, detail=""):
 
 wait(lambda m: m.get("event") == "ready", 10)
 call("apiAgents.status", anthropic="anthropic" in KEYS, openai="openai" in KEYS)
-for provider in KEYS:
-    model = os.environ.get(f"HOPE_LIVE_{provider.upper()}_MODEL")
-    if model: call("prefs.set", key=f"agent.{provider}Model", value=model)
-    name = "Claude" if provider == "anthropic" else "OpenAI"
-    t = call("threads.create", agent=f"{provider}-api", cwd=cwd)["id"]
+def chats():
+    for provider in KEYS:
+        model = os.environ.get(f"HOPE_LIVE_{provider.upper()}_MODEL")
+        if model: call("prefs.set", key=f"agent.{provider}Model", value=model)
+        yield ("Claude" if provider == "anthropic" else "OpenAI"), call("threads.create", agent=f"{provider}-api", cwd=cwd)["id"]
+    # Working agents: a bot on each model they may run on (core/src/api_agent.rs, BOT_MODELS).
+    if "anthropic" in KEYS:
+        for model, shown in (("claude-sonnet-5-5", "Sonnet 5.5"), ("claude-haiku-5-5", "Haiku 5.5")):
+            bot = call("bots.save", name=f"Live {shown}", role="Answers in as few words as it can.", engine="anthropic-api", model=model)
+            yield f"Bot on {shown}", call("threads.create", agent=bot["id"], cwd=cwd)["id"]
+for name, t in chats():
     end, answer, secs = turn(t, "Reply with exactly the word Kiwi-4417 and nothing else.")
     check(f"{name}: a plain answer", end.get("status") == "done" and "Kiwi-4417" in answer, f"{secs:.1f} s, {end.get('error') or answer[:80]!r}")
     before = len(captures)
@@ -88,6 +96,11 @@ p.stdin.close(); p.wait(timeout=20)
 for h in hosts:
     try: h.wait(timeout=10)
     except subprocess.TimeoutExpired: h.kill()
+if "anthropic" in KEYS:
+    agent_log = open(os.path.join(out, "agent-stderr.log"), encoding="utf-8", errors="replace").read()
+    main_model = os.environ.get("HOPE_LIVE_ANTHROPIC_MODEL") or "claude-opus-5-5"
+    started = [m for m in (main_model, "claude-sonnet-5-5", "claude-haiku-5-5") if f"api-agent: anthropic {m}:" in agent_log]
+    check("models: the chat on Settings' model, each bot on its own", len(started) == 3, ", ".join(started))
 leaks = [f for f in ("core-stderr.log", "agent-stderr.log") if any(k in open(os.path.join(out, f), encoding="utf-8", errors="replace").read() for k in KEYS.values())]
 for root, _, files in os.walk(data):
     leaks += [f for f in files if any(k.encode() in open(os.path.join(root, f), "rb").read() for k in KEYS.values())]
