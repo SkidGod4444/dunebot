@@ -68,6 +68,7 @@ const SUITES = [
   ["types", "standin", ["bunx", "tsc", "--noEmit", "-p", "."], 300],
   ["pages-build", "standin", ["bunx", "vite", "build"], 300],
   ["updates", "standin", ["node", "scripts/check_updates.mjs"], 120],
+  ["old-app", "standin", ["node", "scripts/check_old_app.mjs"], 60],
   ["dock", "standin", ["node", "scripts/check_dock.mjs"], 120],
   ["bar-window", "standin", ["node", "scripts/check_bar_window.mjs"], 60],
   ["setup-needed", "standin", ["node", "scripts/check_setup_needed.mjs"], 60],

@@ -10,7 +10,7 @@ const check = (name, ok, got) => {
   if (!ok) failed++;
 };
 const answer = (body, status = 200) => async (url, opts) => {
-  check(`asks only GitHub's latest-release address (${url})`, url === "https://api.github.com/repos/SkidGod4444/dunebot/releases/latest", url);
+  check(`asks only GitHub's latest-release address (${url})`, url === "https://api.github.com/repos/SkidGod4444/hope/releases/latest", url);
   const h = opts?.headers ?? {};
   check("the same request from everyone: no cookies, fixed language and agent", opts?.credentials === "omit" && Object.keys(h).sort().join() === "accept,accept-language,user-agent" && h["accept-language"] === "en" && h["user-agent"] === "Hope-update-check", opts);
   return { ok: status < 400, status, json: async () => body };

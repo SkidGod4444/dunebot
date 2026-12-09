@@ -55,7 +55,7 @@ function CrewSettings() {
 }
 
 /** The releases page, where a new version is downloaded (the app never installs one itself). */
-const RELEASES = "https://github.com/SkidGod4444/dunebot/releases/latest";
+const RELEASES = "https://github.com/SkidGod4444/hope/releases/latest";
 
 /** Whether Hope asks GitHub once a day for a newer version (electron/updates.mjs). Off sends nothing. */
 function UpdateSettings() {

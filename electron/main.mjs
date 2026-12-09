@@ -28,6 +28,7 @@ import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
 import { createCrew } from "./crew.mjs";
 import { forCore as clipboardForCoreAnswer, waylandKind } from "./clipboard.mjs";
+import { OLD_APP_MESSAGE, oldAppRunning } from "./old-app.mjs";
 import { barWindowOptions, keepOpen, reopen } from "./bar-window.mjs";
 import { watchCore } from "./core-process.mjs";
 import { answersNow, needsSetup as needsSetupFor } from "./setup-needed.mjs";
@@ -2759,6 +2760,14 @@ app.whenReady().then(async () => {
     return;
   }
   telegramKey.ready(); // the phone's bot answers from the start (Permissions › Phone)
+  // Dune Bot (Hope's old name) still running would answer the same keys and the same Telegram bot:
+  // asked once to quit it (electron/old-app.mjs looks at the list of programs, not its folder).
+  oldAppRunning().then((running) => {
+    if (!running) return;
+    log("Dune Bot is running too: the user is asked to quit it");
+    if (isMac) app.focus({ steal: true });
+    dialog.showMessageBox({ type: "warning", message: OLD_APP_MESSAGE.title, detail: OLD_APP_MESSAGE.detail, buttons: ["OK"] }).catch(() => {});
+  });
   if (isMac) {
     app.dock?.hide();
     Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate({ openSettings: () => openMain("settings"), dev: !app.isPackaged })));

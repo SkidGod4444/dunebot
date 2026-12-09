@@ -438,7 +438,7 @@ for (const theme of ["light", "dark"])
         res.off === "off" &&
         res.on === "on" &&
         /^Hope 9\.9\.9 is out\./.test(res.line ?? "") &&
-        res.link === "https://github.com/SkidGod4444/dunebot/releases/latest" &&
+        res.link === "https://github.com/SkidGod4444/hope/releases/latest" &&
         !/updates: /.test(log);
       if (!ok) problems.push(`${name} ${theme}: the updates switch or its line (${JSON.stringify(res)}; log ${log.includes("updates: ") ? "asked GitHub" : "asked nothing"})`);
       else note += " updates: off and on saved; 9.9.9 shown with the releases link; GitHub never asked";

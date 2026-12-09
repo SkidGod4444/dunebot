@@ -4,8 +4,8 @@
 // ("Hope 0.2.0 is out…", opening the releases page) and once as a notification. Nothing is
 // downloaded or installed: the user gets it from the page (user's choice, 2026-11-30: "notify only,
 // all systems"). Settings › Updates off (pref `updates.check` = "off") sends no request at all.
-export const RELEASES = "https://github.com/SkidGod4444/dunebot/releases";
-const LATEST = "https://api.github.com/repos/SkidGod4444/dunebot/releases/latest";
+export const RELEASES = "https://github.com/SkidGod4444/hope/releases";
+const LATEST = "https://api.github.com/repos/SkidGod4444/hope/releases/latest";
 
 /** "v0.2.0" or "0.2.0" → [0, 2, 0]; anything else (a pre-release's "0.2.0-beta" too) → null. */
 export function parseVersion(text) {

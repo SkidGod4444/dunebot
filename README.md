@@ -7,11 +7,11 @@ already use (Claude Code, Codex, Cursor, OpenCode, Grok or Antigravity) does the
 computer, not in a cloud box. The answer appears in a small card by your pointer and is read aloud,
 and every action goes through one gate that asks you first when it's risky.
 
-[![CI](https://github.com/SkidGod4444/dunebot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SkidGod4444/dunebot/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/SkidGod4444/dunebot?include_prereleases&label=release)](https://github.com/SkidGod4444/dunebot/releases)
+[![CI](https://github.com/SkidGod4444/hope/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SkidGod4444/hope/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/SkidGod4444/hope?include_prereleases&label=release)](https://github.com/SkidGod4444/hope/releases)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 
-**[Download](https://github.com/SkidGod4444/dunebot/releases)** · [Guide](docs/guide.md) ·
+**[Download](https://github.com/SkidGod4444/hope/releases)** · [Guide](docs/guide.md) ·
 [Safety](docs/safety.md) · [Develop](docs/development.md) · [Tests](docs/testing.md)
 
 > **Status: beta.** 0.2.0 is a macOS beta (Apple Silicon and Intel). 0.1.0 is the latest full
@@ -214,7 +214,7 @@ macOS, the permissions you gave can be removed in System Settings › Privacy & 
 | An agent shows "Not installed" | Install that agent's command-line tool and sign in to it once, then restart Hope. |
 | No reminder banners | Turn notifications on for Hope in System Settings › Notifications. Reminders are still kept. |
 | Linux: no tray icon on GNOME | Install the AppIndicator extension. On Wayland, the bar opens where the desktop puts it. |
-| Something else | Look in `main.log` ([where](#where-it-lives)), then [open an issue](https://github.com/SkidGod4444/dunebot/issues). Hope keeps what you said or read out of it, but an agent's own messages land there too: read it before attaching it. |
+| Something else | Look in `main.log` ([where](#where-it-lives)), then [open an issue](https://github.com/SkidGod4444/hope/issues). Hope keeps what you said or read out of it, but an agent's own messages land there too: read it before attaching it. |
 
 ## Develop
 
