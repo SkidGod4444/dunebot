@@ -238,7 +238,8 @@ app.call("prefs.set", key="agent.anthropicModel", value="claude-sonnet-5-5")
 fake.plan("anthropic", ("text", "Hi."))
 t2 = app.call("threads.create", agent="anthropic-api", cwd=cwd)["id"]
 app.turn(t2, "hello")
-check("settings: a new chat uses the model set", fake.last("anthropic")["body"].get("model") == "claude-sonnet-5-5")
+check("settings: a new chat uses the model set, at the model's own effort", fake.last("anthropic")["body"].get("model") == "claude-sonnet-5-5"
+      and "effort" not in (fake.last("anthropic")["body"].get("output_config") or {}))
 app.call("prefs.set", key="agent.anthropicModel", value="")
 
 # OpenAI through the Responses API.
@@ -293,6 +294,8 @@ check("bot: runs on the API agent, its role in the instructions", end.get("statu
 # Working agents (bots) run on Sonnet 5.5 or Haiku 5.5; the main agent and the user's chats on Settings'.
 check("bot: Sonnet 5.5 unless picked otherwise", bot.get("model") == "claude-sonnet-5-5" and fake.last("anthropic")["body"].get("model") == "claude-sonnet-5-5",
       f"{bot.get('model')} {fake.last('anthropic')['body'].get('model')}")
+effort = lambda: (fake.last("anthropic")["body"].get("output_config") or {}).get("effort")
+check("bot: asks for medium effort (Sonnet 5.5 would think at high)", effort() == "medium", json.dumps(fake.last("anthropic")["body"].get("output_config")))
 quick = app.call("bots.save", name="Quick", role="Checks one thing.", engine="anthropic-api", model="claude-haiku-5-5")
 qchat = app.call("threads.create", agent=quick["id"], cwd=cwd)["id"]
 fake.plan("anthropic", ("text", "Quick answer."))
@@ -310,13 +313,13 @@ app.call("threads.main", id=qchat)
 fake.plan("anthropic", ("text", "Main answer."))
 app.turn(qchat, "now as the main agent")
 body = fake.last("anthropic")["body"]
-check("main agent: Settings' model (Opus 5.5) even on a Haiku bot, from its next message, the chat so far kept",
-      body.get("model") == "claude-opus-5-5" and len(app.hosts) == hosts + 1 and texts(body["messages"])[:2] == [("user", "hello quick"), ("assistant", "Quick answer.")],
+check("main agent: Settings' model (Opus 5.5) even on a Haiku bot, from its next message, the chat so far kept, the model's own effort",
+      body.get("model") == "claude-opus-5-5" and "effort" not in (body.get("output_config") or {}) and len(app.hosts) == hosts + 1 and texts(body["messages"])[:2] == [("user", "hello quick"), ("assistant", "Quick answer.")],
       f"{body.get('model')} hosts +{len(app.hosts) - hosts} {json.dumps(texts(body['messages']))[:200]}")
 app.call("threads.main", id=app.call("threads.create", agent="anthropic-api", cwd=cwd)["id"])
 fake.plan("anthropic", ("text", "Back."))
 app.turn(qchat, "and now?")
-check("main agent moved away: the bot's chat is back on Haiku 5.5", fake.last("anthropic")["body"].get("model") == "claude-haiku-5-5", fake.last("anthropic")["body"].get("model"))
+check("main agent moved away: the bot's chat is back on Haiku 5.5, at medium effort", fake.last("anthropic")["body"].get("model") == "claude-haiku-5-5" and effort() == "medium", fake.last("anthropic")["body"].get("model"))
 app.call("bots.save", id=quick["id"], name="Quick", role="Checks one thing.", engine="anthropic-api", model="claude-sonnet-5-5")
 hosts = len(app.hosts)
 fake.plan("anthropic", ("text", "On Sonnet."))

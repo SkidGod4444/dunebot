@@ -113,8 +113,9 @@ may be done: each action, your connected accounts, your phone, your bots, and wh
 
 With your own Anthropic key, **Settings › AI › Claude model** is what your main agent and your own
 chats run on (Opus 5.5 unless you change it). A bot on Claude runs on its own, cheaper model,
-picked in **Permissions › Bots**: Sonnet 5.5 (the default) or Haiku 5.5 for small, quick jobs. The
-tasks your agents hand to that bot run on it too.
+picked in **Permissions › Bots**: Sonnet 5.5 (the default) or Haiku 5.5 for small, quick jobs. Bots
+think at medium effort, which keeps them quick and cheap. The tasks your agents hand to that bot run
+on it too.
 
 ## What agents may do
 

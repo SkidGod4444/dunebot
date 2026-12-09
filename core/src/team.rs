@@ -764,12 +764,17 @@ mod tests {
         assert_eq!(model_for(&r.app, &quick, "anthropic"), "claude-haiku-5-5");
         assert_eq!(model_for(&r.app, &plain, "anthropic"), "claude-opus-5-5");
         assert_eq!(model_for(&r.app, &other, "openai"), "gpt-6.2-astra");
+        // Working agents think at medium; other chats at the model's own.
+        let effort = |t: &Thread| crate::api_agent::effort_for(&r.app, t, "anthropic");
+        assert_eq!((effort(&writer), effort(&quick), effort(&plain)), (Some("medium"), Some("medium"), None));
+        assert_eq!(crate::api_agent::effort_for(&r.app, &other, "openai"), None);
         r.app.set_pref("agent.anthropicModel", "claude-fable-5-2").unwrap();
         assert_eq!(model_for(&r.app, &plain, "anthropic"), "claude-fable-5-2");
         assert_eq!(model_for(&r.app, &quick, "anthropic"), "claude-haiku-5-5", "Settings doesn't move a bot");
         // The main agent keeps Settings' model even when it runs on a bot.
         r.app.main_agent(Some(&quick.id)).unwrap();
         assert_eq!(model_for(&r.app, &quick, "anthropic"), "claude-fable-5-2");
+        assert_eq!(effort(&quick), None, "the main agent thinks as its model does");
         assert_eq!(model_for(&r.app, &chat(&id(&q)), "anthropic"), "claude-haiku-5-5", "the bot's other chats keep its own");
         // A bot from before has none stored: Sonnet 5.5.
         let old = Bot { model: String::new(), ..all(&r.app).into_iter().find(|b| b.name == "Writer").unwrap() };

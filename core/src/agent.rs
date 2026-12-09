@@ -75,8 +75,8 @@ pub struct Codemax {
     name: String,
     /// Run once on close: the app is told to stop the API agent it runs.
     on_close: Mutex<Option<Box<dyn FnOnce() + Send>>>,
-    /// The model an API agent was configured with (api_agent::model_for). A chat whose model has
-    /// changed since gets a new agent at its next message.
+    /// The model and effort an API agent was configured with (api_agent::run_key). A chat whose
+    /// model or effort has changed since gets a new agent at its next message.
     model: std::sync::OnceLock<String>,
 }
 
@@ -244,11 +244,11 @@ pub async fn close_session(app: &Arc<App>, thread_id: &str) {
     }
 }
 
-/// Whether a running API agent's model is no longer the one its chat runs on now.
+/// Whether a running API agent's model or effort is no longer what its chat runs on now.
 fn model_changed(app: &App, thread: &Thread, s: &Codemax) -> bool {
     let Some(was) = s.model.get() else { return false };
     let Ok(engine) = crate::team::engine(app, &thread.agent) else { return false };
-    crate::api_agent::provider(&engine).is_some_and(|p| crate::api_agent::model_for(app, thread, p) != *was)
+    crate::api_agent::provider(&engine).is_some_and(|p| crate::api_agent::run_key(app, thread, p) != *was)
 }
 
 fn instructions(app: &App, thread: &Thread) -> String {
@@ -305,8 +305,8 @@ async fn session(app: &Arc<App>, thread: &Thread) -> anyhow::Result<Arc<Codemax>
         if !model_changed(app, thread, &s) {
             return Ok(s);
         }
-        // Its model changed (it became the main agent or stopped being it, or its bot's or
-        // Settings' model changed): a new agent, handed the chat so far, as after an idle close.
+        // Its model or effort changed (it became the main agent or stopped being it, or its bot's
+        // or Settings' model changed): a new agent, handed the chat so far, as after an idle close.
         sessions.remove(&thread.id);
         s.close().await;
     }
@@ -347,9 +347,7 @@ async fn session(app: &Arc<App>, thread: &Thread) -> anyhow::Result<Arc<Codemax>
         if let (Some(p), Value::Object(extra)) = (params.as_object_mut(), crate::api_agent::configure_fields(app, thread, provider)) {
             p.extend(extra);
         }
-        if let Some(m) = params["model"].as_str() {
-            let _ = cm.model.set(m.to_string());
-        }
+        let _ = cm.model.set(crate::api_agent::run_key(app, thread, provider));
     }
     let Ok(mut r) = tokio::time::timeout(Duration::from_secs(120), cm.request("configure", params.clone())).await else {
         cm.close().await;

@@ -195,15 +195,39 @@ pub fn history(app: &App, thread: &Thread) -> Value {
     Value::Array(kept)
 }
 
+/// How hard a working agent thinks (Claude's `effort`). Sonnet 5.5 thinks at "high" unless told,
+/// Opus 5.5 and Haiku 5.5 at "medium"; thinking is billed as output, so bots ask for "medium", where
+/// Anthropic suggests starting for multi-step tool use. The main agent and the user's chats keep
+/// the model's own.
+pub const BOT_EFFORT: &str = "medium";
+
+/// A bot's model, if this chat runs as a working agent on Claude: a bot's chat, not the main agent's.
+fn working_model(app: &App, thread: &Thread, provider: &str) -> Option<String> {
+    let main = app.main_thread().is_some_and(|m| m.id == thread.id);
+    (provider == "anthropic" && !main).then(|| crate::team::bot_model(app, &thread.agent)).flatten()
+}
+
 /// The model this chat runs on: a bot's own on Claude, except in the main agent's chat, which keeps
 /// Settings › AI's model whatever it runs on; every other chat, Settings › AI's.
 pub fn model_for(app: &App, thread: &Thread, provider: &str) -> String {
-    let main = app.main_thread().is_some_and(|m| m.id == thread.id);
-    let bot = (provider == "anthropic" && !main).then(|| crate::team::bot_model(app, &thread.agent)).flatten();
-    bot.unwrap_or_else(|| model(app, provider))
+    working_model(app, thread, provider).unwrap_or_else(|| model(app, provider))
+}
+
+/// The effort this chat asks for: `BOT_EFFORT` as a working agent, else none (the model's own).
+pub fn effort_for(app: &App, thread: &Thread, provider: &str) -> Option<&'static str> {
+    working_model(app, thread, provider).map(|_| BOT_EFFORT)
+}
+
+/// What a running agent was started with that a chat may change: a different one needs a new agent.
+pub fn run_key(app: &App, thread: &Thread, provider: &str) -> String {
+    format!("{} {}", model_for(app, thread, provider), effort_for(app, thread, provider).unwrap_or(""))
 }
 
 /// `configure`'s extra fields for this engine.
 pub fn configure_fields(app: &App, thread: &Thread, provider: &str) -> Value {
-    json!({ "provider": provider, "model": model_for(app, thread, provider), "history": history(app, thread) })
+    let mut f = json!({ "provider": provider, "model": model_for(app, thread, provider), "history": history(app, thread) });
+    if let Some(e) = effort_for(app, thread, provider) {
+        f["effort"] = json!(e);
+    }
+    f
 }

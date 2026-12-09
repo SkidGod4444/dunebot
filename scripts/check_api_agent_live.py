@@ -5,7 +5,7 @@ a few small requests per provider. Made-up prompts only; the screen it "sees" is
 Checks, per provider with a key: a plain answer; a tool call (look_at_screen) whose picture the model
 reads; the key never in the core's log or answers, the agent's log, or the data folder. With an
 Anthropic key, the same two for a bot on each working model (Sonnet 5.5, Haiku 5.5), and that the
-main chat and each bot were started on their own model (the agent's log).
+main chat and each bot were started on their own model, the bots at medium effort (the agent's log).
 Usage: python3 -I scripts/check_api_agent_live.py <core> <dist/agent-host/host.mjs> <key-file> [<key-file> …] <out-dir>
 <key-file>: .env files holding ANTHROPIC_API_KEY=… and/or OPENAI_API_KEY=…; read here, never printed.
 Models: the defaults (claude-opus-5-5, gpt-6.2-astra), or HOPE_LIVE_ANTHROPIC_MODEL / HOPE_LIVE_OPENAI_MODEL."""
@@ -99,8 +99,9 @@ for h in hosts:
 if "anthropic" in KEYS:
     agent_log = open(os.path.join(out, "agent-stderr.log"), encoding="utf-8", errors="replace").read()
     main_model = os.environ.get("HOPE_LIVE_ANTHROPIC_MODEL") or "claude-opus-5-5"
-    started = [m for m in (main_model, "claude-sonnet-5-5", "claude-haiku-5-5") if f"api-agent: anthropic {m}:" in agent_log]
-    check("models: the chat on Settings' model, each bot on its own", len(started) == 3, ", ".join(started))
+    started = [f"anthropic {m}{e}:" for m, e in ((main_model, ""), ("claude-sonnet-5-5", " (medium effort)"), ("claude-haiku-5-5", " (medium effort)"))]
+    found = [s for s in started if f"api-agent: {s}" in agent_log]
+    check("models: the chat on Settings' model, each bot on its own at medium effort", found == started, ", ".join(found))
 leaks = [f for f in ("core-stderr.log", "agent-stderr.log") if any(k in open(os.path.join(out, f), encoding="utf-8", errors="replace").read() for k in KEYS.values())]
 for root, _, files in os.walk(data):
     leaks += [f for f in files if any(k.encode() in open(os.path.join(root, f), "rb").read() for k in KEYS.values())]
