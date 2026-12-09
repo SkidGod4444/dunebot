@@ -35,6 +35,14 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // A setting under the old name (DUNEBOT_DATA_DIR and the like) would be skipped without a word,
+    // and a test meant for a scratch folder would use the real one: stop instead.
+    let old = old_settings(std::env::vars_os().filter_map(|(k, _)| k.into_string().ok()));
+    if !old.is_empty() {
+        let now: Vec<String> = old.iter().map(|k| k.replacen("DUNEBOT_", "HOPE_", 1)).collect();
+        eprintln!("hope-core: stopped: {} from before the rename to Hope, read by nothing now. Use {}.", old.join(", "), now.join(", "));
+        std::process::exit(2);
+    }
     let data_dir = std::env::var_os("HOPE_DATA_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
@@ -112,4 +120,21 @@ fn on_chord(app: &std::sync::Arc<app::App>, fire: keys::Fire) {
         Fire::HoldCancel => "hold-cancel",
     };
     app.out.event("chord", serde_json::json!({ "kind": kind }));
+}
+
+/// The settings still under the app's old name (DUNEBOT_…), sorted.
+fn old_settings(keys: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut old: Vec<String> = keys.into_iter().filter(|k| k.starts_with("DUNEBOT_")).collect();
+    old.sort();
+    old
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn settings_under_the_old_name_are_found() {
+        let keys = ["HOPE_DATA_DIR", "DUNEBOT_DATA_DIR", "PATH", "DUNEBOT_CODEMAX", "MY_DUNEBOT_X"].map(String::from);
+        assert_eq!(super::old_settings(keys), ["DUNEBOT_CODEMAX", "DUNEBOT_DATA_DIR"]);
+        assert!(super::old_settings(["HOPE_DATA_DIR".to_string()]).is_empty());
+    }
 }

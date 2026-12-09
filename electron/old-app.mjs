@@ -32,3 +32,28 @@ export const OLD_APP_MESSAGE = {
   detail:
     "Hope is Dune Bot's new name. With both running, each would answer your keys and your Telegram bot. Quit Dune Bot (its icon in the menu bar or tray › Quit), then delete it.",
 };
+
+/** Settings still under the old name (DUNEBOT_…). Since the rename nothing reads them, so a copied
+ * command would quietly do something else: a build not notarized or zipped, the local codemax
+ * bundled, a self-check opening the app. Whatever reads HOPE_… refuses to start while one is set. */
+export function oldSettings(env = process.env) {
+  return Object.keys(env)
+    .filter((k) => k.startsWith("DUNEBOT_"))
+    .sort();
+}
+
+/** The words for that refusal, or null when there's nothing to refuse. */
+export function oldSettingsProblem(env = process.env) {
+  const old = oldSettings(env);
+  if (!old.length) return null;
+  const now = old.map((k) => k.replace(/^DUNEBOT_/, "HOPE_"));
+  return `Stopped: ${old.join(", ")} ${old.length === 1 ? "is a setting" : "are settings"} from before the rename to Hope, and nothing reads ${old.length === 1 ? "it" : "them"} now. Use ${now.join(", ")}.`;
+}
+
+/** Stops this process (exit 2) when an old setting is set. */
+export function refuseOldSettings(env = process.env) {
+  const problem = oldSettingsProblem(env);
+  if (!problem) return;
+  console.error(problem);
+  process.exit(2);
+}

@@ -28,7 +28,7 @@ import { passClicks, watchScales } from "./click-through.mjs";
 import { createPointer } from "./pointer.mjs";
 import { createCrew } from "./crew.mjs";
 import { forCore as clipboardForCoreAnswer, waylandKind } from "./clipboard.mjs";
-import { OLD_APP_MESSAGE, oldAppRunning } from "./old-app.mjs";
+import { OLD_APP_MESSAGE, oldAppRunning, refuseOldSettings } from "./old-app.mjs";
 import { barWindowOptions, keepOpen, reopen } from "./bar-window.mjs";
 import { watchCore } from "./core-process.mjs";
 import { answersNow, needsSetup as needsSetupFor } from "./setup-needed.mjs";
@@ -36,6 +36,9 @@ import { checkApiAgent, startApiAgent, stopAllApiAgents, stopApiAgent } from "./
 import { createVoiceStart } from "./voice-start.mjs";
 import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
 import { place as placeCaption, corner as captionCorner, covers, inside, heading, WIN_W as CAPTION_W, WIN_H as CAPTION_H } from "./caption-place.mjs";
+
+// A setting under the old name (DUNEBOT_…) would be skipped without a word: stop instead (old-app.mjs).
+refuseOldSettings();
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");

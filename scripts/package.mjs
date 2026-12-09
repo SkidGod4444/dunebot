@@ -25,6 +25,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { packager } from "@electron/packager";
 import { buildArch } from "./arch.mjs";
+import { refuseOldSettings } from "../electron/old-app.mjs";
+
+refuseOldSettings(); // DUNEBOT_… settings from before the rename would be skipped without a word
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));

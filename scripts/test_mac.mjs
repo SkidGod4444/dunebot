@@ -22,6 +22,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { refuseOldSettings } from "../electron/old-app.mjs";
+
+refuseOldSettings(); // DUNEBOT_… settings from before the rename would be skipped without a word
 
 if (process.platform !== "darwin") {
   console.error("test_mac: this runs the Mac's checks; on another system use CI's steps.");

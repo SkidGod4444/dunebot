@@ -14,6 +14,9 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pointerRun } from "./check_pointer.mjs";
+import { refuseOldSettings } from "../electron/old-app.mjs";
+
+refuseOldSettings(); // DUNEBOT_… settings from before the rename would be skipped without a word
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const out = path.resolve(process.argv[2] ?? "snapshots");
