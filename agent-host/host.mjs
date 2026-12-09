@@ -75,6 +75,8 @@ export function plainError(provider, e) {
   return `Hope couldn't reach ${name}: ${said}`;
 }
 
+const EFFORTS = ["low", "medium", "high"];
+
 export function createHost({ send, key, baseURL }) {
   let config = null;
   let provider = null;
@@ -110,7 +112,7 @@ export function createHost({ send, key, baseURL }) {
     messages = (Array.isArray(p.history) ? p.history : [])
       .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.text === "string" && m.text)
       .map((m) => ({ role: m.role, content: m.text }));
-    log(`${provider} ${p.model}: ${Object.keys(tools).length} tools, ${messages.length} earlier messages`);
+    log(`${provider} ${p.model}${EFFORTS.includes(p.effort) ? ` (${p.effort} effort)` : ""}: ${Object.keys(tools).length} tools, ${messages.length} earlier messages`);
     return { session: null };
   }
 
@@ -131,7 +133,11 @@ export function createHost({ send, key, baseURL }) {
       onError: () => {},
       // Claude: cache the long, unchanging start (instructions, tools, the chat so far). OpenAI: don't
       // keep the chat on OpenAI's side (`store`); each request carries what it needs.
-      providerOptions: provider === "anthropic" ? { anthropic: { cacheControl: { type: "ephemeral" } } } : { openai: { store: false } },
+      // A bot (a working agent) asks Claude for "medium" effort (core/src/api_agent.rs, BOT_EFFORT).
+      providerOptions:
+        provider === "anthropic"
+          ? { anthropic: { cacheControl: { type: "ephemeral" }, ...(EFFORTS.includes(config.effort) ? { effort: config.effort } : {}) } }
+          : { openai: { store: false } },
     });
     let text = "";
     let error = null;

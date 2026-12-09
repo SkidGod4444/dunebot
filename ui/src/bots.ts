@@ -1,7 +1,20 @@
 import { useSyncExternalStore } from "react";
 
 /** One of the user's own bots, as the core lists it (core/src/team.rs). */
-export type Bot = { id: string; name: string; role: string; engine: string; may: string[]; createdAt: number; updatedAt: number };
+export type Bot = { id: string; name: string; role: string; engine: string; may: string[]; createdAt: number; updatedAt: number; model: string };
+
+/** What a bot on the Claude API engine runs on, the first the default (core/src/api_agent.rs, BOT_MODELS).
+ * The main agent and the user's own chats keep Settings › AI's model. */
+export const CLAUDE_ENGINE = "anthropic-api";
+export const BOT_MODELS: [string, string][] = [
+  ["claude-sonnet-5-5", "Sonnet 5.5"],
+  ["claude-haiku-5-5", "Haiku 5.5"],
+];
+/** " · Sonnet 5.5" for a bot on the Claude API engine; nothing on others (their own app picks). */
+export function modelText(engine: string, model: string) {
+  if (engine !== CLAUDE_ENGINE) return "";
+  return ` · ${(BOT_MODELS.find(([m]) => m === model) ?? BOT_MODELS[0])[1]}`;
+}
 
 let bots: Bot[] = [];
 const subs = new Set<() => void>();

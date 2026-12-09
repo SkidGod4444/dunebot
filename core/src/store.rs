@@ -209,6 +209,15 @@ impl Store {
                  ALTER TABLE threads ADD COLUMN seen_at INTEGER NOT NULL DEFAULT 0;",
             )?;
         }
+        // A bot's model (working agents on the Claude API engine, 0.3): a bot there from before moves
+        // to the first of api_agent::BOT_MODELS, off the main agent's.
+        if !conn.prepare("SELECT 1 FROM pragma_table_info('bots') WHERE name = 'model'")?.exists([])? {
+            conn.execute_batch("ALTER TABLE bots ADD COLUMN model TEXT NOT NULL DEFAULT ''")?;
+            conn.execute(
+                "UPDATE bots SET model = ?1 WHERE engine = ?2",
+                params![crate::api_agent::BOT_MODELS[0].0, crate::api_agent::CLAUDE_ENGINE],
+            )?;
+        }
         conn.execute_batch(RECOVER)?;
         conn.execute_batch(REMINDERS)?;
         Ok(Self { conn })
@@ -515,7 +524,7 @@ impl Store {
     pub fn bots(&self) -> rusqlite::Result<Vec<crate::team::Bot>> {
         let mut st = self
             .conn
-            .prepare("SELECT id, name, role, engine, may, created_at, updated_at FROM bots ORDER BY created_at, rowid")?;
+            .prepare("SELECT id, name, role, engine, may, created_at, updated_at, model FROM bots ORDER BY created_at, rowid")?;
         let rows = st.query_map([], |r| {
             let may: String = r.get(4)?;
             Ok(crate::team::Bot {
@@ -526,6 +535,7 @@ impl Store {
                 may: may.split(',').filter(|k| !k.is_empty()).map(String::from).collect(),
                 created_at: r.get(5)?,
                 updated_at: r.get(6)?,
+                model: r.get(7)?,
             })
         })?;
         rows.collect()
@@ -533,10 +543,10 @@ impl Store {
 
     pub fn bot_put(&self, b: &crate::team::Bot) -> rusqlite::Result<()> {
         self.conn.execute(
-            "INSERT INTO bots(id, name, role, engine, may, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+            "INSERT INTO bots(id, name, role, engine, may, created_at, updated_at, model) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT(id) DO UPDATE SET name = excluded.name, role = excluded.role, engine = excluded.engine,
-               may = excluded.may, updated_at = excluded.updated_at",
-            params![b.id, b.name, b.role, b.engine, b.may.join(","), b.created_at, b.updated_at],
+               may = excluded.may, updated_at = excluded.updated_at, model = excluded.model",
+            params![b.id, b.name, b.role, b.engine, b.may.join(","), b.created_at, b.updated_at, b.model],
         )?;
         Ok(())
     }
@@ -654,6 +664,33 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bot_on_claudes_api_from_before_moves_to_a_working_model() {
+        // 0.2.0's bots table: no model.
+        let dir = std::env::temp_dir().join(format!("hope-store-bots-{}-{}", std::process::id(), now_ms()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("old.db");
+        let _ = std::fs::remove_file(&path);
+        {
+            let c = Connection::open(&path).unwrap();
+            c.execute_batch(
+                "CREATE TABLE bots(id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, engine TEXT NOT NULL, may TEXT NOT NULL,
+                   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+                 INSERT INTO bots VALUES ('bot-a', 'Writer', 'Writes', 'anthropic-api', 'read-file', 1, 1);
+                 INSERT INTO bots VALUES ('bot-b', 'Coder', 'Codes', 'claude', 'read-file', 2, 2);",
+            )
+            .unwrap();
+        }
+        let models = |s: &Store| s.bots().unwrap().into_iter().map(|b| (b.name, b.model)).collect::<Vec<_>>();
+        let s = Store::open(&path).unwrap();
+        let want = vec![("Writer".to_string(), "claude-sonnet-5-5".to_string()), ("Coder".to_string(), String::new())];
+        assert_eq!(models(&s), want);
+        // Opening it again changes nothing, a later choice included.
+        s.bot_put(&crate::team::Bot { model: "claude-haiku-5-5".into(), ..s.bots().unwrap().remove(0) }).unwrap();
+        drop(s);
+        assert_eq!(models(&Store::open(&path).unwrap())[0].1, "claude-haiku-5-5");
+    }
 
     #[test]
     fn a_database_from_before_agents_opens_with_every_chat() {

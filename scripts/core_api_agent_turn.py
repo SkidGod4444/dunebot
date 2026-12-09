@@ -7,7 +7,8 @@ points it at stand-ins for Anthropic's and OpenAI's APIs (made-up keys, made-up 
  - Claude: streamed text; tools through the chat's MCP endpoint, the gate and its Allow card; the
    screen reaches the model as an image; the next message carries the chat so far; caching asked;
  - OpenAI: the same through the Responses API, the screen as an input image, not kept by OpenAI;
- - a bot can run on it;
+ - a bot can run on it, on Sonnet 5.5 or Haiku 5.5; the main agent stays on Settings' model, Opus 5.5
+   by default, even on a bot; nothing goes that those models refuse;
  - the model comes from Settings (agent.anthropicModel), checked; Stop ends the turn and the chat
    goes on; the step cap stops a runaway and says so;
  - plain errors: no key saved, a refused key (401), an unknown model (404), a refusal;
@@ -237,7 +238,8 @@ app.call("prefs.set", key="agent.anthropicModel", value="claude-sonnet-5-5")
 fake.plan("anthropic", ("text", "Hi."))
 t2 = app.call("threads.create", agent="anthropic-api", cwd=cwd)["id"]
 app.turn(t2, "hello")
-check("settings: a new chat uses the model set", fake.last("anthropic")["body"].get("model") == "claude-sonnet-5-5")
+check("settings: a new chat uses the model set, at the model's own effort", fake.last("anthropic")["body"].get("model") == "claude-sonnet-5-5"
+      and "effort" not in (fake.last("anthropic")["body"].get("output_config") or {}))
 app.call("prefs.set", key="agent.anthropicModel", value="")
 
 # OpenAI through the Responses API.
@@ -288,6 +290,54 @@ bot = app.call("bots.save", name="Helper", role="Answers in one short line, Lime
 fake.plan("anthropic", ("text", "Bot answer."))
 end = app.turn(app.call("threads.create", agent=bot["id"], cwd=cwd)["id"], "hello bot")
 check("bot: runs on the API agent, its role in the instructions", end.get("status") == "done" and "Lime-2290" in json.dumps(fake.last("anthropic")["body"].get("system", "")), json.dumps(end))
+
+# Working agents (bots) run on Sonnet 5.5 or Haiku 5.5; the main agent and the user's chats on Settings'.
+check("bot: Sonnet 5.5 unless picked otherwise", bot.get("model") == "claude-sonnet-5-5" and fake.last("anthropic")["body"].get("model") == "claude-sonnet-5-5",
+      f"{bot.get('model')} {fake.last('anthropic')['body'].get('model')}")
+effort = lambda: (fake.last("anthropic")["body"].get("output_config") or {}).get("effort")
+check("bot: asks for medium effort (Sonnet 5.5 would think at high)", effort() == "medium", json.dumps(fake.last("anthropic")["body"].get("output_config")))
+quick = app.call("bots.save", name="Quick", role="Checks one thing.", engine="anthropic-api", model="claude-haiku-5-5")
+qchat = app.call("threads.create", agent=quick["id"], cwd=cwd)["id"]
+fake.plan("anthropic", ("text", "Quick answer."))
+app.turn(qchat, "hello quick")
+check("bot: Haiku 5.5 when picked", fake.last("anthropic")["body"].get("model") == "claude-haiku-5-5", fake.last("anthropic")["body"].get("model"))
+try:
+    app.call("bots.save", name="Big", role="x", engine="anthropic-api", model="claude-opus-5-5")
+    check("bot: a model other than Sonnet 5.5 or Haiku 5.5 is refused", False)
+except RuntimeError:
+    check("bot: a model other than Sonnet 5.5 or Haiku 5.5 is refused", True)
+# Made the main agent mid-conversation: its next message is on Settings' model, from a new agent
+# handed the chat so far (the running one was started on Haiku).
+hosts = len(app.hosts)
+app.call("threads.main", id=qchat)
+fake.plan("anthropic", ("text", "Main answer."))
+app.turn(qchat, "now as the main agent")
+body = fake.last("anthropic")["body"]
+check("main agent: Settings' model (Opus 5.5) even on a Haiku bot, from its next message, the chat so far kept, the model's own effort",
+      body.get("model") == "claude-opus-5-5" and "effort" not in (body.get("output_config") or {}) and len(app.hosts) == hosts + 1 and texts(body["messages"])[:2] == [("user", "hello quick"), ("assistant", "Quick answer.")],
+      f"{body.get('model')} hosts +{len(app.hosts) - hosts} {json.dumps(texts(body['messages']))[:200]}")
+app.call("threads.main", id=app.call("threads.create", agent="anthropic-api", cwd=cwd)["id"])
+fake.plan("anthropic", ("text", "Back."))
+app.turn(qchat, "and now?")
+check("main agent moved away: the bot's chat is back on Haiku 5.5, at medium effort", fake.last("anthropic")["body"].get("model") == "claude-haiku-5-5" and effort() == "medium", fake.last("anthropic")["body"].get("model"))
+app.call("bots.save", id=quick["id"], name="Quick", role="Checks one thing.", engine="anthropic-api", model="claude-sonnet-5-5")
+hosts = len(app.hosts)
+fake.plan("anthropic", ("text", "On Sonnet."))
+app.turn(qchat, "and after the edit?")
+check("bot: its model changed, its open chat follows at the next message", fake.last("anthropic")["body"].get("model") == "claude-sonnet-5-5" and len(app.hosts) == hosts + 1,
+      f"{fake.last('anthropic')['body'].get('model')} hosts +{len(app.hosts) - hosts}")
+cards = len(app.cards)
+fake.plan("anthropic", ("tool", "look_at_screen", {}), ("text", "Same agent."))
+app.turn(qchat, "look once more")
+blocks = json.dumps(fake.last("anthropic")["body"]["messages"][-1])
+check("bot: no change, the same agent; it looks at the screen without a card (the live check asks this)",
+      len(app.hosts) == hosts + 1 and len(app.cards) == cards and PNG in blocks, f"hosts +{len(app.hosts) - hosts} cards +{len(app.cards) - cards} image {PNG in blocks}")
+# What Sonnet 5.5 and Haiku 5.5 refuse (a 400) is never sent: sampling settings, forced tools, thinking off.
+sent = [r["body"] for r in fake.requests if r["provider"] == "anthropic"]
+bad = sorted({k for b in sent for k in ("temperature", "top_p", "top_k") if k in b}
+             | {"tool_choice " + json.dumps(b["tool_choice"]) for b in sent if b.get("tool_choice", {}).get("type") in ("any", "tool")}
+             | {"thinking " + json.dumps(b["thinking"]) for b in sent if (b.get("thinking") or {}).get("type") in ("disabled", "enabled")})
+check("requests: nothing Sonnet 5.5 or Haiku 5.5 would refuse", not bad, ", ".join(bad))
 
 # The step cap: a model that never stops calling tools is stopped, and the chat says so.
 fake.plan("anthropic", ("loop", "list_folder", {"path": "."}))

@@ -307,7 +307,11 @@ for (const theme of ["light", "dark"])
             res.on?.[0]?.length === botCore(res).length &&
             res.on?.[1]?.length === 0 &&
             !res.coreDefault.some((k) => accounts.includes(k)) &&
-            res.summary?.some((s) => /No account changes(, Messages or running Shortcuts)?; the rest Permissions allows$/.test(s))
+            res.summary?.some((s) => /No account changes(, Messages or running Shortcuts)?; the rest Permissions allows$/.test(s)) &&
+            res.summary?.some((s) => /^Runs on Claude \(your API key\) · Haiku 5\.5 · /.test(s)) &&
+            res.model?.value === "claude-haiku-5-5" &&
+            res.model?.options?.join() === "On Sonnet 5.5,On Haiku 5.5" &&
+            res.newBotModel === false
           : name === "schedules-delete"
             ? res?.dialog === "Delete this schedule?" && /won't run again/.test(res.text ?? "") && res.focused === "Cancel" && res.faded === 0 && res.rows === 5 && res.left === 5 && res.inView === true
             : res?.started === true &&
@@ -322,7 +326,7 @@ for (const theme of ["light", "dark"])
       else
         note +=
           name === "bots-new"
-            ? ` ${res.pills[0] + res.pills[1]} actions in two groups, a new bot starts without account changes (here and in the core)`
+            ? ` ${res.pills[0] + res.pills[1]} actions in two groups, a new bot starts without account changes (here and in the core); a Claude API bot shows Haiku 5.5 and offers Sonnet 5.5 or Haiku 5.5`
             : name === "schedules-delete"
               ? " asks first, comes into view from the window's bottom, Cancel has the keyboard, not dimmed with the off row"
               : " the draft stays with its chat";

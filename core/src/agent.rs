@@ -75,6 +75,9 @@ pub struct Codemax {
     name: String,
     /// Run once on close: the app is told to stop the API agent it runs.
     on_close: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    /// The model and effort an API agent was configured with (api_agent::run_key). A chat whose
+    /// model or effort has changed since gets a new agent at its next message.
+    model: std::sync::OnceLock<String>,
 }
 
 impl Codemax {
@@ -158,6 +161,7 @@ impl Codemax {
             child: tokio::sync::Mutex::new(child),
             name: name.to_string(),
             on_close: Mutex::new(on_close),
+            model: std::sync::OnceLock::new(),
         };
         match tokio::time::timeout(Duration::from_secs(30), ready_rx).await {
             Ok(Ok(())) => Ok(me),
@@ -240,6 +244,13 @@ pub async fn close_session(app: &Arc<App>, thread_id: &str) {
     }
 }
 
+/// Whether a running API agent's model or effort is no longer what its chat runs on now.
+fn model_changed(app: &App, thread: &Thread, s: &Codemax) -> bool {
+    let Some(was) = s.model.get() else { return false };
+    let Ok(engine) = crate::team::engine(app, &thread.agent) else { return false };
+    crate::api_agent::provider(&engine).is_some_and(|p| crate::api_agent::run_key(app, thread, p) != *was)
+}
+
 fn instructions(app: &App, thread: &Thread) -> String {
     format!(
         "You are Hope, an assistant that works on the user's own computer ({os}). \
@@ -288,10 +299,16 @@ fn instructions(app: &App, thread: &Thread) -> String {
 
 async fn session(app: &Arc<App>, thread: &Thread) -> anyhow::Result<Arc<Codemax>> {
     let mut sessions = app.sessions.lock().await;
-    if let Some(s) = sessions.get(&thread.id) {
-        if s.alive() {
-            return Ok(s.clone());
+    if let Some(s) = sessions.get(&thread.id).cloned()
+        && s.alive()
+    {
+        if !model_changed(app, thread, &s) {
+            return Ok(s);
         }
+        // Its model or effort changed (it became the main agent or stopped being it, or its bot's
+        // or Settings' model changed): a new agent, handed the chat so far, as after an idle close.
+        sessions.remove(&thread.id);
+        s.close().await;
     }
     // A bot runs on its engine (team.rs).
     let engine = crate::team::engine(app, &thread.agent).map_err(|e| anyhow!(e))?;
@@ -330,6 +347,7 @@ async fn session(app: &Arc<App>, thread: &Thread) -> anyhow::Result<Arc<Codemax>
         if let (Some(p), Value::Object(extra)) = (params.as_object_mut(), crate::api_agent::configure_fields(app, thread, provider)) {
             p.extend(extra);
         }
+        let _ = cm.model.set(crate::api_agent::run_key(app, thread, provider));
     }
     let Ok(mut r) = tokio::time::timeout(Duration::from_secs(120), cm.request("configure", params.clone())).await else {
         cm.close().await;

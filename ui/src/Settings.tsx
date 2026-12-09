@@ -192,18 +192,18 @@ function AiSettings() {
         <p className="mt-1.5 text-[13px] text-muted">
           Pick "Claude (your API key)" or "OpenAI (your API key)" as a chat's agent: no other app needed. {any ? "In those chats, " : "Once a key is saved, in those chats "}
           what you ask, Hope's instructions and what its tools find (pictures of your screen too) go to Anthropic or OpenAI, and they bill your account. Every
-          tool still asks first where Permissions says Ask.
+          tool still asks first where Permissions says Ask. Bots on Claude run on Sonnet 5.5 or Haiku 5.5, picked for each in Permissions › Bots.
         </p>
       </div>
       <KeyRow title="Anthropic key" api={window.hope.anthropic} placeholder="Paste your key from platform.claude.com (sk-ant-…)" onStatus={saved(setClaude)} />
-      <ModelRow pref="agent.anthropicModel" title="Claude model" fallback="claude-opus-5-5" />
+      <ModelRow pref="agent.anthropicModel" title="Claude model: main agent and your chats" fallback="claude-opus-5-5" />
       <KeyRow title="OpenAI key" api={window.hope.openai} placeholder="Paste your key from platform.openai.com (sk-…)" onStatus={saved(setOpenai)} />
       <ModelRow pref="agent.openaiModel" title="OpenAI model" fallback="gpt-6.2-astra" />
     </div>
   );
 }
 
-/** A provider's model name, as it writes it. Empty: the default. A new chat uses it. */
+/** A provider's model name, as it writes it. Empty: the default. Each chat (bots' aside) uses it from its next message. */
 function ModelRow({ pref, title, fallback }: { pref: string; title: string; fallback: string }) {
   const saved = useStore((s) => s.prefs[pref]) ?? "";
   const [value, setValue] = useState(saved);
