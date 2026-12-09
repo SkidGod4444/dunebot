@@ -1,4 +1,4 @@
-//! dunebot-wayland: Dune Bot's hand and eyes on a Wayland desktop. One JSON request per line on
+//! hope-wayland: Hope's hand and eyes on a Wayland desktop. One JSON request per line on
 //! stdin, one JSON answer per line on stdout ({"id", "ok": true, ...} or {"id", "error"}). The app
 //! (electron/wayland.mjs) starts it only on a Wayland desktop and only while an agent works.
 //!
@@ -23,7 +23,7 @@
 //! connection; closing the session alone leaves it up on GNOME 46): start a new one after. Its answer also says `hand`/`eyes` (connected or not),
 //! with `hand_error`/`eyes_error` saying why not, and the pointer's `regions`.
 //! Events: {"event": "asking"} as the session starts (GNOME may show its box now); {"event":
-//! "closed"} when the session ends outside Dune Bot (the user stopped it from GNOME's top bar).
+//! "closed"} when the session ends outside Hope (the user stopped it from GNOME's top bar).
 
 #[cfg(target_os = "linux")]
 mod eyes;
@@ -34,7 +34,7 @@ mod session;
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
-    eprintln!("dunebot-wayland runs on Linux only");
+    eprintln!("hope-wayland runs on Linux only");
     std::process::exit(2);
 }
 

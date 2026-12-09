@@ -5,7 +5,7 @@ landed in the picture and whether it hit. With a picture size, the same screen i
 size instead (to see whether the model gets the picture shrunk). "dense" is the hard one: a busy
 browser and editor laid out at a MacBook's 1512x982 points with 16 px icons, drawn at Retina 2x and
 shrunk to the 1568x1018 picture the app sends, as on the real Mac.
-Usage: python3 -I core_click_aim.py <core> <data-dir> [agent] [WxH|dense]   (DUNEBOT_CODEMAX: a codemax with `serve`)"""
+Usage: python3 -I core_click_aim.py <core> <data-dir> [agent] [WxH|dense]   (HOPE_CODEMAX: a codemax with `serve`)"""
 import base64, json, os, queue, subprocess, sys, tempfile, threading, time
 core, data = sys.argv[1], sys.argv[2]
 agent = sys.argv[3] if len(sys.argv) > 3 else "claude"
@@ -24,7 +24,7 @@ TARGETS = [
     ("file", "click Q3-report.pdf in the file list", (1100, 760, 1300, 782)),
 ]
 
-work = tempfile.mkdtemp(prefix="dunebot-aim-")
+work = tempfile.mkdtemp(prefix="hope-aim-")
 page = os.path.join(work, "screen.html")
 open(page, "w").write("""<!doctype html><meta charset=utf-8><style>
 body{margin:0;width:1568px;height:1018px;background:#e9eaee;font:14px -apple-system,Helvetica,sans-serif;position:relative;overflow:hidden}
@@ -109,7 +109,7 @@ scale = DISPLAY["width"] / W  # points per picture pixel, as the core works it o
 class Core:
     def __init__(self):
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
-                                  env=dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0"), text=True, encoding="utf-8", bufsize=1)
+                                  env=dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0"), text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.clicks = []
         threading.Thread(target=lambda: [self.q.put(json.loads(l)) for l in self.p.stdout], daemon=True).start()
         self.wait(lambda m: m.get("event") == "ready", 10)

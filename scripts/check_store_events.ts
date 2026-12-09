@@ -6,7 +6,7 @@
 let emit: (m: any) => void = () => {};
 const fetches = new Map<string, (r: any) => void>();
 (globalThis as any).window = {
-  dunebot: {
+  hope: {
     platform: "darwin",
     onEvent: (f: (m: any) => void) => (emit = f),
     onNav() {},

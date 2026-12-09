@@ -70,8 +70,8 @@ export function Segmented<T extends string | boolean>({
 /** What locks a saved key on this system (Electron safeStorage): the Mac's keychain, the Windows
  * account (DPAPI), the Linux desktop's keyring. "locked by …" / "no … to lock a key with". */
 export const lockedBy = () =>
-  window.dunebot.platform === "darwin" ? "your keychain" : window.dunebot.platform === "win32" ? "your Windows account" : "your keyring";
-export const lockNoun = () => (window.dunebot.platform === "darwin" ? "keychain" : "keyring");
+  window.hope.platform === "darwin" ? "your keychain" : window.hope.platform === "win32" ? "your Windows account" : "your keyring";
+export const lockNoun = () => (window.hope.platform === "darwin" ? "keychain" : "keyring");
 
 /** A page of the chats window (Permissions, Settings, Schedules, Fixes, Activity): the strip you drag
  * the window by, then the page scrolling under it, its title in the pixel font and one line on what

@@ -3,8 +3,8 @@
 //! names the browser in the chat (asked.rs; the user's choice, 2026-12-02).
 //!
 //! Through each browser's own scripting (osascript, JavaScript for Automation), so macOS asks once
-//! per browser ("Dunebot wants to control Safari"). Page text would need "Allow JavaScript from
-//! Apple Events" in Chrome and Brave, which Dune Bot never turns on, and Safari's text wasn't tried
+//! per browser ("Hope wants to control Safari"). Page text would need "Allow JavaScript from
+//! Apple Events" in Chrome and Brave, which Hope never turns on, and Safari's text wasn't tried
 //! (the user skipped that check), so none of them gives text.
 //!
 //! Which browser: the one named, else the one in front (asking from the bar gives the keyboard
@@ -49,7 +49,7 @@ pub fn tools() -> Vec<Value> {
 pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Result<String, String> {
     match name {
         TAB => tab(app, thread, args).await,
-        _ => Err(format!("Dune Bot has no tool named \"{name}\".")),
+        _ => Err(format!("Hope has no tool named \"{name}\".")),
     }
 }
 
@@ -64,7 +64,7 @@ fn key_of(named: &str) -> Result<Option<&'static str>, String> {
         return Ok(None);
     }
     let n = n.trim_start_matches("google ").trim_end_matches(" browser");
-    BROWSERS.iter().find(|b| b.0 == n).map(|b| Some(b.0)).ok_or_else(|| "Dune Bot reads only Safari, Chrome and Brave: give one of those, or leave browser out.".into())
+    BROWSERS.iter().find(|b| b.0 == n).map(|b| Some(b.0)).ok_or_else(|| "Hope reads only Safari, Chrome and Brave: give one of those, or leave browser out.".into())
 }
 
 /// Which browser to read: the one named (it must be open), else the one in front, else the only
@@ -72,17 +72,17 @@ fn key_of(named: &str) -> Result<Option<&'static str>, String> {
 fn pick(named: Option<&'static str>, running: &[String], front: Option<&str>) -> Result<&'static str, String> {
     let open = |k: &str| running.iter().any(|r| r == k);
     if let Some(k) = named {
-        return if open(k) { Ok(k) } else { Err(format!("{} isn't open, and Dune Bot doesn't open it. Ask the user to.", name_of(k))) };
+        return if open(k) { Ok(k) } else { Err(format!("{} isn't open, and Hope doesn't open it. Ask the user to.", name_of(k))) };
     }
     if let Some(f) = front.and_then(|f| BROWSERS.iter().find(|b| b.0 == f)).filter(|b| open(b.0)) {
         return Ok(f.0);
     }
     let all: Vec<&'static str> = BROWSERS.iter().filter(|b| open(b.0)).map(|b| b.0).collect();
     match all.as_slice() {
-        [] => Err("No browser Dune Bot can read is open (Safari, Chrome or Brave). Ask the user to open the page there.".into()),
+        [] => Err("No browser Hope can read is open (Safari, Chrome or Brave). Ask the user to open the page there.".into()),
         [one] => Ok(one),
         many => Err(format!(
-            "{} are open and neither is in front, so Dune Bot can't tell which the user means. Ask them, then pass browser.",
+            "{} are open and neither is in front, so Hope can't tell which the user means. Ask them, then pass browser.",
             many.iter().map(|k| name_of(k)).collect::<Vec<_>>().join(" and ")
         )),
     }
@@ -103,7 +103,7 @@ async fn tab(app: &App, thread: &Thread, args: &Value) -> Result<String, String>
     let name = name_of(key);
     let got = jxa_as(name, SCRIPT, &json!({ "op": "browser-page", "browser": key })).await?;
     if got.get("private").and_then(Value::as_bool) == Some(true) {
-        return Err(format!("The front {name} window is incognito: Dune Bot never reads those."));
+        return Err(format!("The front {name} window is incognito: Hope never reads those."));
     }
     if got.get("none").and_then(Value::as_bool) == Some(true) {
         return Err(format!("{name} has no window open."));
@@ -111,12 +111,12 @@ async fn tab(app: &App, thread: &Thread, args: &Value) -> Result<String, String>
     let s = |k: &str| got.get(k).and_then(Value::as_str).unwrap_or("").to_string();
     let (title, url) = (one_line(&s("title"), MAX_TITLE), s("url").chars().filter(|c| !c.is_control()).take(MAX_URL).collect::<String>());
     let body = format!("{name}, the front tab:\nTitle: {}\nAddress: {}", if title.is_empty() { "(none)" } else { &title }, if url.is_empty() { "(none)" } else { &url });
-    Ok(format!("{}\nDune Bot reads only a tab's address and title, never the page.", fenced(MacApp::Browser, &body)))
+    Ok(format!("{}\nHope reads only a tab's address and title, never the page.", fenced(MacApp::Browser, &body)))
 }
 
 /// The script osascript runs. Which browsers are open, and which app is in front, come from
 /// AppKit (no Apple events, so nothing is started and nothing is asked); then only the browser
-/// picked is asked for its front tab. Errors start "DUNEBOT: " (mod.rs `why_as`).
+/// picked is asked for its front tab. Errors start "HOPE: " (mod.rs `why_as`).
 const SCRIPT: &str = r#"
 function run(argv) {
   const input = JSON.parse(argv[0]);
@@ -130,8 +130,8 @@ function run(argv) {
   }
   if (input.op === "browser-page") {
     const k = input.browser;
-    if (!IDS[k]) throw new Error("DUNEBOT: Dune Bot reads only Safari, Chrome and Brave.");
-    if (!isOpen(k)) throw new Error("DUNEBOT: That browser isn't open, and Dune Bot doesn't open it.");
+    if (!IDS[k]) throw new Error("HOPE: Hope reads only Safari, Chrome and Brave.");
+    if (!isOpen(k)) throw new Error("HOPE: That browser isn't open, and Hope doesn't open it.");
     const b = Application(IDS[k]);
     const wins = b.windows;
     if (k === "safari") {
@@ -148,7 +148,7 @@ function run(argv) {
     const t = w.activeTab();
     return JSON.stringify({ title: t.title() || "", url: t.url() || "" });
   }
-  throw new Error("DUNEBOT: unknown request");
+  throw new Error("HOPE: unknown request");
 }
 "#;
 

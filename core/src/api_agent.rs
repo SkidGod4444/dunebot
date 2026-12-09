@@ -1,4 +1,4 @@
-//! Dune Bot's API agent: Claude or OpenAI with the user's own API key, without codemax.
+//! Hope's API agent: Claude or OpenAI with the user's own API key, without codemax.
 //!
 //! The agent runs in the app (an Electron utility process, agent-host/host.mjs), because the app
 //! keeps the keys locked with the system's keychain and hands a key only to that process: the core
@@ -129,10 +129,10 @@ pub async fn start(app: &App, provider: &str) -> anyhow::Result<Codemax> {
     .await;
     let reader = match accepted {
         Ok(Ok(r)) => r,
-        Ok(Err(e)) => return Err(anyhow!("Dune Bot's agent couldn't connect: {e}")),
+        Ok(Err(e)) => return Err(anyhow!("Hope's agent couldn't connect: {e}")),
         Err(_) => {
             app.out.event("apiAgent.stop", json!({ "requestId": request }));
-            return Err(anyhow!("Dune Bot's agent didn't start within 30 s."));
+            return Err(anyhow!("Hope's agent didn't start within 30 s."));
         }
     };
     // The reader may hold bytes past the token line (the agent's "ready"): keep them.
@@ -141,7 +141,7 @@ pub async fn start(app: &App, provider: &str) -> anyhow::Result<Codemax> {
     let read = std::io::Cursor::new(buffered).chain(read);
     let out = app.out.clone();
     Codemax::start(
-        "Dune Bot's agent",
+        "Hope's agent",
         Box::new(read),
         Box::new(write),
         None,

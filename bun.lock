@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "dunebot",
+      "name": "hope",
       "dependencies": {
         "@ai-sdk/anthropic": "4.0.115",
         "@ai-sdk/mcp": "2.0.110",

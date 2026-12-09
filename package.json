@@ -1,5 +1,5 @@
 {
-  "name": "dunebot",
+  "name": "hope",
   "version": "0.2.0",
   "license": "AGPL-3.0-only",
   "private": true,
@@ -10,7 +10,7 @@
     "build": "bun run core && bun run native && bun run agent-host && vite build",
     "start": "node scripts/start.mjs",
     "dev": "bun run core && bun run native && bun run agent-host && node scripts/dev.mjs",
-    "test:core": "cargo test --manifest-path core/Cargo.toml && bun run core && python3 -I scripts/core_smoke.py core/target/debug/dunebot-core \"$(mktemp -d)\"",
+    "test:core": "cargo test --manifest-path core/Cargo.toml && bun run core && python3 -I scripts/core_smoke.py core/target/debug/hope-core \"$(mktemp -d)\"",
     "native": "node scripts/native.mjs",
     "icon": "electron scripts/icon.mjs",
     "package": "node scripts/package.mjs",

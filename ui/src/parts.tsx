@@ -158,7 +158,7 @@ export function TeachFix({ failure, detail, threadId }: { failure: string; detai
 
 const firstLine = (s?: string) => (s ?? "").split("\n").map((l) => l.trim()).find(Boolean)?.slice(0, 200) ?? "";
 
-/** Dune Bot's own mark: the app's icon (the white kitten on its black tile), drawn by scripts/icon.mjs. */
+/** Hope's own mark: the app's icon (the white kitten on its black tile), drawn by scripts/icon.mjs. */
 export function Mascot({ size = 40 }: { size?: number }) {
   return <img src={mascot} width={size} height={size} alt="" draggable={false} className="shrink-0 select-none" />;
 }
@@ -212,7 +212,7 @@ export function AssistantBubble({ m }: { m: Message }) {
 
 /** One line per streamed reply in the app's log (numbers only, never the text). */
 export function noteStream(s: StreamStats) {
-  window.dunebot.note?.(`reply shown: ${s.chars} characters, ${s.updates} updates, ${s.frames} frames, longest pause ${s.longestGapMs} ms`);
+  window.hope.note?.(`reply shown: ${s.chars} characters, ${s.updates} updates, ${s.frames} frames, longest pause ${s.longestGapMs} ms`);
 }
 
 export { Typing };

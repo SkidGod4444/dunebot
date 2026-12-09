@@ -77,7 +77,7 @@ export function Schedules() {
       intro={
         <>
           Each run starts a new chat with your words. It asks before every command and file change, even where Permissions
-          says Always. If a card is still waiting when the next time comes, that run is skipped. Dune Bot must be open.
+          says Always. If a card is still waiting when the next time comes, that run is skipped. Hope must be open.
         </>
       }
     >
@@ -128,7 +128,7 @@ export function Schedules() {
           </select>
           <button
             title={cwd ?? "Runs in a new folder of its own each time"}
-            onClick={async () => setCwd((await window.dunebot.pickFolder()) ?? undefined)}
+            onClick={async () => setCwd((await window.hope.pickFolder()) ?? undefined)}
             className={`${field} flex w-40 items-center gap-1.5`}
           >
             <FolderOpen size={14} className="shrink-0 text-muted" />

@@ -1,4 +1,4 @@
-# Using Dune Bot
+# Using Hope
 
 The full guide. The [README](../README.md) has the short version.
 
@@ -12,7 +12,7 @@ Alt+Shift+Space or Ctrl+Shift+Space).
 
 macOS: **hold ⌥⌘**. "Listening…" appears beside the pointer, and what you said is sent
 when you let go. Everywhere: hold the bar's mic button. On macOS the keys are read from the
-modifier-key state only, so Dune Bot needs no Input Monitoring permission and never sees what you
+modifier-key state only, so Hope needs no Input Monitoring permission and never sees what you
 type; ⌥⌘ followed by another key or a click (⌥⌘Esc, ⌥⌘D, …) is ignored. If another app wants the
 same keys, pick ⌃⌥, ⌃⌘ or Right ⌘ alone instead (Settings › Keys, or Keys in the menu bar).
 
@@ -32,8 +32,8 @@ On macOS, Apple's own Dictation can be set to Control pressed twice too: when it
 so, and changing its shortcut (System Settings › Keyboard › Dictation) keeps them apart.
 Right Alt isn't used on Windows and Linux: let go on its own it opens apps' menu bars, and it is
 AltGr on many layouts. The words go in at once on macOS and Windows (up to 20 characters a key event) and about
-30 characters a second on Linux (a key each, held as IBus needs to keep them in order). Typing goes through the same checks as an agent's (never into Dune
-Bot itself; never into an app run as administrator on Windows; Accessibility asked the first time on
+30 characters a second on Linux (a key each, held as IBus needs to keep them in order). Typing goes through the same checks as an agent's (never into Hope
+itself; never into an app run as administrator on Windows; Accessibility asked the first time on
 macOS). Turn it off in Settings › Keys, or in the menu bar. Wayland doesn't let apps see which
 keys are held, so on GNOME dictation gets a shortcut of its own in GNOME's settings (Super+Alt+D
 unless taken, added in setup on its own yes): press it and talk, press it again, and the words are
@@ -54,7 +54,7 @@ failed, **Teach a fix** under that answer saves what the agent should do next ti
 
 ## The answer card
 
-sits beside the pointer and follows it while Dune Bot listens, works and reads
+sits beside the pointer and follows it while Hope listens, works and reads
 the answer, never under the pointer and always on the screen. It holds still while a card waits
 for your OK and as soon as you move toward it, so you can scroll or click it. Point at it to keep
 it, close it or open the chat. **Show last answer** (menu bar, or ↑ in the empty bar) brings the
@@ -113,7 +113,7 @@ may be done: each action, your connected accounts, your phone, your bots, and wh
 
 ## What agents may do
 
-Agents act only through Dune Bot's tools. Each has a setting in **Permissions**: Auto (commands
+Agents act only through Hope's tools. Each has a setting in **Permissions**: Auto (commands
 only), Ask, Always or Never.
 
 | Action | Default |
@@ -153,7 +153,7 @@ fetched whole; if Sarvam doesn't answer, the system voice reads instead.
 
 **What leaves your computer:** with a Sarvam key, your recording goes to Sarvam. With a Sarvam or
 Deepgram key, the words of each answer read aloud go to that service. Silence and a blocked mic are
-caught before anything is sent, and Dune Bot saves no audio. Each key is locked with Electron's
+caught before anything is sent, and Hope saves no audio. Each key is locked with Electron's
 `safeStorage` (the macOS Keychain, Windows DPAPI or the Linux secret store; Linux without one won't
 keep it). It's unlocked only when voice needs it and handed to the core over its stdin: never an
 environment variable, command line, page or log line. **Settings › Voice › This computer** keeps
@@ -179,8 +179,8 @@ on macOS, Windows and Linux. What each system forces:
 ## Linux
 
 **Linux, Wayland.** Wayland only gives an app global keys through the desktop's shortcut portal,
-which Dune Bot turns on (`GlobalShortcutsPortal`); not every desktop has one, and GNOME hides tray
-icons without the AppIndicator extension. Starting Dune Bot while it runs opens the bar, so a
-keyboard shortcut in the system's settings that starts Dune Bot always works. Wayland also doesn't
+which Hope turns on (`GlobalShortcutsPortal`); not every desktop has one, and GNOME hides tray
+icons without the AppIndicator extension. Starting Hope while it runs opens the bar, so a
+keyboard shortcut in the system's settings that starts Hope always works. Wayland also doesn't
 let apps place their windows, so the bar opens where the desktop puts it, not bottom centre. CI
 draws on X11 (Xvfb), so it can't check any of this: try it on a real Ubuntu or Fedora desktop.

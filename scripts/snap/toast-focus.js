@@ -9,7 +9,7 @@
   while (Date.now() < end && !(radio = document.querySelector("[role=radiogroup] [role=radio][aria-checked=true]"))) await sleep(100);
   if (!radio) return { found: false };
   radio.setAttribute("data-snapshot-focus", ""); // drawn as the keyboard shows it (electron/main.mjs)
-  dm.set({ toast: "Couldn't save that: Dune Bot's core stopped answering. Quit Dune Bot from the menu bar, open it again, then pick this choice once more." });
+  dm.set({ toast: "Couldn't save that: Hope's core stopped answering. Quit Hope from the menu bar, open it again, then pick this choice once more." });
   await sleep(400);
   const box = document.querySelector("[role=status] > div");
   const r = box?.getBoundingClientRect();

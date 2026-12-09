@@ -1,11 +1,11 @@
 // Real Electron on GNOME's Wayland session, run by app_side.mjs. Checks what only Electron can show:
-// Dune Bot's own-window guard (electron/pass-clicks.mjs with the real preload.cjs: a click never
-// presses anything in Dune Bot's windows, a plain one and a card like the answer card), a picture through nativeImage.createFromBitmap (the
+// Hope's own-window guard (electron/pass-clicks.mjs with the real preload.cjs: a click never
+// presses anything in Hope's windows, a plain one and a card like the answer card), a picture through nativeImage.createFromBitmap (the
 // helper's BGRA order), and a second launch's arguments (`--stop`) reaching the running app.
 // Commands come as JSON lines on stdin (the saved OK first, never in argv or env); events go out
 // on stdout. Test-only.
 //
-// usage: electron --ozone-platform=wayland electron_guard.mjs --helper=<dunebot-wayland>
+// usage: electron --ozone-platform=wayland electron_guard.mjs --helper=<hope-wayland>
 import { app, BrowserWindow, ipcMain, nativeImage } from "electron";
 import { createInterface } from "node:readline";
 import path from "node:path";
@@ -19,7 +19,7 @@ import { passClicks, watchScales } from "../../electron/click-through.mjs";
 const PRELOAD = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../electron/preload.cjs");
 
 const say = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
-// A second launch hands its arguments to this one and ends, as Dune Bot's does.
+// A second launch hands its arguments to this one and ends, as Hope's does.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
   process.exit(0);
@@ -57,8 +57,8 @@ const guard = createGuard({ ipcMain, windows: () => [win, card].filter(Boolean),
 
 app.whenReady().then(async () => {
   // A plain window (the bar, the chats window) and one like the answer card (never focused).
-  win = makeWindow("dunebot-guard", "#ff0000", { width: 480, height: 320 });
-  card = makeWindow("dunebot-card", "#00ff00", { width: 300, height: 200, focusable: false, alwaysOnTop: true });
+  win = makeWindow("hope-guard", "#ff0000", { width: 480, height: 320 });
+  card = makeWindow("hope-card", "#00ff00", { width: 300, height: 200, focusable: false, alwaysOnTop: true });
   // Shown as main.mjs shows its windows: once painted, or after 3 s if GNOME never lets them paint.
   const late = [];
   await Promise.all(
@@ -135,7 +135,7 @@ app.whenReady().then(async () => {
         await sleep(600);
         say({ keyed: m.key, focused, error });
       } else if (m.scroll) {
-        // A scroll over Dune Bot's window while guarded: swallowed (wheel listened for only now).
+        // A scroll over Hope's window while guarded: swallowed (wheel listened for only now).
         await guard.raise();
         const since = Date.now();
         let error = null;

@@ -5,7 +5,7 @@ import { harden } from "rehype-harden";
 
 /**
  * Agent replies: plain Markdown, drawn by AI Elements' `MessageResponse` (Streamdown with its code
- * highlighting; github.com/vercel/ai-elements, Apache-2.0). Dune Bot adds no tags of its own.
+ * highlighting; github.com/vercel/ai-elements, Apache-2.0). Hope adds no tags of its own.
  *
  * Kept from AI Elements: Streamdown's defaults (GitHub Markdown, finishing half-arrived Markdown
  * while a reply streams) and its code plugin.
@@ -48,7 +48,7 @@ if (typeof window !== "undefined") {
   });
 }
 
-/** AI Elements' MessageResponse, without its shadcn helpers (`cn`), with Dune Bot's settings. */
+/** AI Elements' MessageResponse, without its shadcn helpers (`cn`), with Hope's settings. */
 export const MessageResponse = memo(
   ({ className, ...props }: ComponentProps<typeof Streamdown>) => (
     <Streamdown

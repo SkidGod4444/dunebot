@@ -1,6 +1,6 @@
 // The crew's window (electron/crew.mjs), with a stand-in Electron: shown only while it's on and has
 // someone to show, hidden for every picture an agent takes, click-through but for the characters
-// (and everywhere while Dune Bot uses the mouse for an agent), never on Wayland, and only its own page
+// (and everywhere while Hope uses the mouse for an agent), never on Wayland, and only its own page
 // may move it. `node scripts/check_crew_window.mjs`
 import { createCrew } from "../electron/crew.mjs";
 import { placeCrew } from "../electron/crew-place.mjs";
@@ -63,7 +63,7 @@ function rig({ wayland = false, platform = "darwin", fullScreen } = {}) {
   r.fromPage("crew:mouse", true);
   check("the pointer on a character: takes clicks", r.passes.at(-1), false);
   r.crew.pointerBusy(true);
-  check("Dune Bot clicking for an agent: click-through", r.passes.at(-1), true);
+  check("Hope clicking for an agent: click-through", r.passes.at(-1), true);
   r.crew.pointerBusy(false);
   check("and back after", r.passes.at(-1), false);
   r.fromPage("crew:mouse", false);

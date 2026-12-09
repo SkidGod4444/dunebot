@@ -38,7 +38,7 @@ struct Pending {
 /// An "allow" that arrives sooner than this after the card appeared is refused (the card stays
 /// open): a keystroke or click meant for another app must not approve a command nobody read.
 fn min_read_time() -> Duration {
-    let ms = std::env::var("DUNEBOT_APPROVAL_MIN_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(500);
+    let ms = std::env::var("HOPE_APPROVAL_MIN_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(500);
     Duration::from_millis(ms)
 }
 
@@ -51,7 +51,7 @@ fn min_read_time() -> Duration {
 /// `voice.engine`: "local" listens and reads aloud on this computer even when a Sarvam key is saved.
 /// `keys.chord`: the keys that tap/hold on macOS ("opt-cmd" ⌥⌘ by default, "ctrl-opt", "ctrl-cmd", "right-cmd").
 /// `dictation`: "off" stops Right ⌥ held alone from typing what you say (macOS; unset is on).
-/// `look.theme`: Dune Bot's colours: unset is dark; "light", or "system" to follow the computer.
+/// `look.theme`: Hope's colours: unset is dark; "light", or "system" to follow the computer.
 /// `dictation.key`: the key dictation listens for (dictation::CHOICES; unset is Right ⌥ / Right Ctrl).
 /// `updates.check`: "off" stops the app asking GitHub once a day for a newer version (unset is on).
 /// `updates.latest`: the newer version GitHub last named ("0.2.0"), "" when there's none.
@@ -178,7 +178,7 @@ impl App {
         self.captures.lock().unwrap().remove(&id);
         match answer {
             Ok(Ok(r)) => r,
-            _ => Err("Dune Bot couldn't take a picture of the screen: the app didn't answer.".into()),
+            _ => Err("Hope couldn't take a picture of the screen: the app didn't answer.".into()),
         }
     }
 
@@ -231,7 +231,7 @@ impl App {
 
     /// Asks the app to read or write the clipboard (tools/clipboard.rs; Electron's clipboard, on every
     /// system). `req` has `op`: "read" or "write" (with `text`). macOS may first ask the user whether
-    /// Dunebot may paste from other apps, so this waits a while.
+    /// Hope may paste from other apps, so this waits a while.
     pub async fn clipboard(&self, req: Value) -> Result<Value, String> {
         self.clipboard_within(req, std::time::Duration::from_secs(60)).await
     }
@@ -247,7 +247,7 @@ impl App {
         self.clipboards.lock().unwrap().remove(&id);
         match answer {
             Ok(Ok(v)) => Ok(v),
-            _ => Err(format!("The app didn't answer for the clipboard in {} s. If the system is asking the user whether Dune Bot may use the clipboard, ask them to allow it, then try again.", wait.as_secs())),
+            _ => Err(format!("The app didn't answer for the clipboard in {} s. If the system is asking the user whether Hope may use the clipboard, ask them to allow it, then try again.", wait.as_secs())),
         }
     }
 
@@ -271,7 +271,7 @@ impl App {
         self.selections.lock().unwrap().remove(&id);
         match answer {
             Ok(Ok(v)) => Ok(v),
-            _ => Err("Dune Bot couldn't read the selection: the app didn't answer.".into()),
+            _ => Err("Hope couldn't read the selection: the app didn't answer.".into()),
         }
     }
 
@@ -316,7 +316,7 @@ impl App {
                 pending.answered = true;
                 r
             }
-            _ => Err("Dune Bot couldn't do it: the app didn't answer, so it was told to stop.".into()),
+            _ => Err("Hope couldn't do it: the app didn't answer, so it was told to stop.".into()),
         }
     }
 
@@ -462,7 +462,7 @@ impl App {
         if let Some(id) = set {
             let t = self.view(self.db(|d| d.get_thread(id))?);
             if t.parent.is_some() || t.schedule.is_some() {
-                bail!("a chat Dune Bot started on its own can't be the main agent");
+                bail!("a chat Hope started on its own can't be the main agent");
             }
             let was = self.db(|d| d.get_setting(MAIN_AGENT))?;
             self.db(|d| d.set_setting(MAIN_AGENT, id))?;
@@ -519,7 +519,7 @@ impl App {
                 }
                 if !app.busy.lock().unwrap().contains(&id) {
                     if let Err(e) = app.move_engine(&id, &engine).await {
-                        eprintln!("dunebot-core: the main agent stays on the deleted bot: {e}");
+                        eprintln!("hope-core: the main agent stays on the deleted bot: {e}");
                     }
                     return;
                 }
@@ -537,7 +537,7 @@ impl App {
             return;
         }
         if let Err(e) = self.move_engine(&t.id, engine).await {
-            eprintln!("dunebot-core: the main agent stays on its engine: {e}");
+            eprintln!("hope-core: the main agent stays on its engine: {e}");
         }
     }
 
@@ -806,12 +806,12 @@ impl App {
             }
             Mode::Auto => match look {
                 Some(Ok(())) => {
-                    eprintln!("dunebot-core: auto: ran a command with nothing risky in it");
+                    eprintln!("hope-core: auto: ran a command with nothing risky in it");
                     self.ledger(thread_id, action, target, "allowed (auto: nothing risky)", detail);
                     return Ok(());
                 }
                 Some(Err(a)) => {
-                    eprintln!("dunebot-core: auto: asked ({})", a.category);
+                    eprintln!("hope-core: auto: asked ({})", a.category);
                     why = Some(a.reason);
                     Mode::Ask
                 }
@@ -827,7 +827,7 @@ impl App {
         let decision = match mode {
             Mode::Never => {
                 self.ledger(thread_id, action, target, "blocked by settings", detail);
-                return Err(format!("\"{}\" is turned off in Dune Bot's settings, so this was not done.", action.label()));
+                return Err(format!("\"{}\" is turned off in Hope's settings, so this was not done.", action.label()));
             }
             Mode::Always => "allowed (always)",
             // (Auto has been decided above: it never gets here as Auto.)

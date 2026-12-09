@@ -199,13 +199,13 @@ for (const [platform, enter] of [["darwin", "24"], ["win32", "d"], ["linux", "ff
   const fine = rig("darwin");
   await fine.input.dragFrom({ x1: 10, y1: 10, x2: 250, y2: 40 });
   ok(lastUp(fine.calls) === "250,40", `darwin: a drag drops at its end (${lastUp(fine.calls)})`);
-  // A Dune Bot window came up at the drop point while the pointer was on its way.
+  // A Hope window came up at the drop point while the pointer was on its way.
   let looks = 0;
   const own = rig("darwin", { cursor: { x: 250, y: 40 }, refuseOwn: (x, y, verb) => {
-    if (++looks === 4) throw new Error(`Dune Bot's own window is there: it never ${verb} it.`);
+    if (++looks === 4) throw new Error(`Hope's own window is there: it never ${verb} it.`);
   } });
   const ownErr = await own.input.dragFrom({ x1: 10, y1: 10, x2: 250, y2: 40 }).then(() => null, (e) => e.message);
-  ok(/own window/.test(ownErr ?? "") && lastUp(own.calls) === "10,10", `darwin: Dune Bot's window at the drop: let go where it began (${lastUp(own.calls)}; ${ownErr})`);
+  ok(/own window/.test(ownErr ?? "") && lastUp(own.calls) === "10,10", `darwin: Hope's window at the drop: let go where it began (${lastUp(own.calls)}; ${ownErr})`);
   // The user took the mouse mid-drag (the glide answers 2) and moved it to 600,500.
   const taken = rig("darwin", { cursor: { x: 600, y: 500 }, glide: (x, y, held) => (held && x === 250 ? 2 : 0) });
   const takenErr = await taken.input.dragFrom({ x1: 10, y1: 10, x2: 250, y2: 40 }).then(() => null, (e) => e.message);

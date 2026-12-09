@@ -14,7 +14,7 @@
   const card = row.closest(".rounded-2xl");
   const outLine = () => [...card.querySelectorAll("p")].find((p) => / is out\./.test(p.textContent));
   const before = { on: dm.get().prefs["updates.check"] !== "off", line: !!outLine() };
-  await window.dunebot.call("prefs.set", { key: "updates.latest", value: "9.9.9" });
+  await window.hope.call("prefs.set", { key: "updates.latest", value: "9.9.9" });
   const lineBy = Date.now() + 5000;
   while (Date.now() < lineBy && !outLine()) await sleep(50);
   const pick = async (label, want) => {

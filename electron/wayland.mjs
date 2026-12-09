@@ -1,4 +1,4 @@
-// Dune Bot's eyes and hand on a Wayland desktop (GNOME): the dunebot-wayland helper (wayland/), which
+// Hope's eyes and hand on a Wayland desktop (GNOME): the hope-wayland helper (wayland/), which
 // asks GNOME for the screen plus the keyboard and pointer in one box, remembered with a token. The
 // helper runs only while an agent uses the screen or the mouse and keyboard; the session closes again
 // when that has been idle a while (GNOME shows an orange dot while it's open).
@@ -11,20 +11,20 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-/** What Dune Bot says, for the desktop it runs on (GNOME names its box's switch; others differ). */
+/** What Hope says, for the desktop it runs on (GNOME names its box's switch; others differ). */
 function words(desktop) {
   const gnome = desktop === "GNOME";
-  // With more than one screen the box also asks which to share: all of them, so Dune Bot can see and click on each.
+  // With more than one screen the box also asks which to share: all of them, so Hope can see and click on each.
   const allow = gnome
     ? `turn on "Allow Remote Interaction" in it, pick every screen if it asks which, then press Share`
     : "allow control of the keyboard and pointer in it, pick every screen if it asks which, then share the screen";
   return {
-    ASKING: `${desktop} is asking the user to let Dune Bot see the screen and use the keyboard and pointer (a box on their screen). Tell them to ${allow}, and that you'll go on once they have. Then try again.`,
-    SCREEN_ONLY: `${desktop} gave Dune Bot the screen but not the keyboard and pointer. Tell the user ${desktop} will ask again: ${allow.replace(" in it", " in its box")}. Then try again.`,
-    STOPPED: `The user stopped Dune Bot's screen sharing from ${gnome ? "GNOME's top bar" : "the desktop"}, so Dune Bot stopped. Don't use the screen, mouse or keyboard again unless they ask (${desktop} will ask them again first).`,
-    CANCELLED: `The user closed ${desktop}'s box without sharing, so Dune Bot can't see the screen or use the mouse and keyboard. Tell them ${desktop} asks again next time: ${allow.replace(" in it", " in its box")}.`,
+    ASKING: `${desktop} is asking the user to let Hope see the screen and use the keyboard and pointer (a box on their screen). Tell them to ${allow}, and that you'll go on once they have. Then try again.`,
+    SCREEN_ONLY: `${desktop} gave Hope the screen but not the keyboard and pointer. Tell the user ${desktop} will ask again: ${allow.replace(" in it", " in its box")}. Then try again.`,
+    STOPPED: `The user stopped Hope's screen sharing from ${gnome ? "GNOME's top bar" : "the desktop"}, so Hope stopped. Don't use the screen, mouse or keyboard again unless they ask (${desktop} will ask them again first).`,
+    CANCELLED: `The user closed ${desktop}'s box without sharing, so Hope can't see the screen or use the mouse and keyboard. Tell them ${desktop} asks again next time: ${allow.replace(" in it", " in its box")}.`,
     CANCELLED_HERE: `${desktop}'s box was closed without sharing. Press Allow to see it again: ${allow.replace(" in it", " in its box")}.`,
-    NO_PORTAL: `This desktop doesn't let apps see the screen and use the keyboard and pointer together (it has no remote desktop portal), so Dune Bot can't do that here. Tell the user what to do instead.`,
+    NO_PORTAL: `This desktop doesn't let apps see the screen and use the keyboard and pointer together (it has no remote desktop portal), so Hope can't do that here. Tell the user what to do instead.`,
   };
 }
 /** The default words, for callers that check what the agent is told (GNOME's). */
@@ -48,22 +48,22 @@ export function createWayland({ binary, log, token, onStopped, idleMs = 45_000, 
   let session = null; // the open answer: devices, streams, regions, hand, eyes
   let opening = null; // the open under way (GNOME's box may be up)
   let idle = null;
-  let lastPoint = null; // where Dune Bot last put the pointer (the helper can't read it back)
+  let lastPoint = null; // where Hope last put the pointer (the helper can't read it back)
   let blockedUntil = 0;
   let halted = false; // stopped: steps under way end at their next move, until the next request begins
   let frameDir = null;
 
   function start() {
     if (child) return child;
-    if (!binary || !fs.existsSync(binary)) throw new Error("This build of Dune Bot has no Wayland helper, so it can't see the screen or use the mouse and keyboard here.");
+    if (!binary || !fs.existsSync(binary)) throw new Error("This build of Hope has no Wayland helper, so it can't see the screen or use the mouse and keyboard here.");
     const env = { ...process.env };
-    delete env.DUNEBOT_WL_DEBUG; // its debug lines are for the helper's own test
+    delete env.HOPE_WL_DEBUG; // its debug lines are for the helper's own test
     child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"], env });
     const me = child;
     // It couldn't start at all (a broken build): every request waiting fails with the reason.
     me.on("error", (e) => {
       log(`wayland helper couldn't start: ${e.message}`);
-      gone(me, `Dune Bot's Wayland helper couldn't start (${e.code ?? e.message}).`);
+      gone(me, `Hope's Wayland helper couldn't start (${e.code ?? e.message}).`);
     });
     me.stdout.setEncoding("utf8");
     me.stdout.on("data", (d) => {
@@ -91,7 +91,7 @@ export function createWayland({ binary, log, token, onStopped, idleMs = 45_000, 
     me.stderr.on("data", (d) => log(`wayland helper: ${String(d).trim().slice(0, 300)}`));
     me.on("exit", (code) => {
       if (code) log(`wayland helper exited (${code})`);
-      gone(me, "Dune Bot's Wayland helper stopped.");
+      gone(me, "Hope's Wayland helper stopped.");
     });
     me.stdin.on("error", () => {});
     return me;
@@ -113,7 +113,7 @@ export function createWayland({ binary, log, token, onStopped, idleMs = 45_000, 
     const c = start();
     const id = nextId++;
     return new Promise((resolve, reject) => {
-      const timer = ms ? setTimeout(() => (waiting.delete(id), reject(new Error(`Dune Bot's Wayland helper didn't answer (${op}).`))), ms) : null;
+      const timer = ms ? setTimeout(() => (waiting.delete(id), reject(new Error(`Hope's Wayland helper didn't answer (${op}).`))), ms) : null;
       waiting.set(id, { resolve, reject, timer });
       c.stdin.write(`${JSON.stringify({ id, op, ...args })}\n`);
     });
@@ -144,7 +144,7 @@ export function createWayland({ binary, log, token, onStopped, idleMs = 45_000, 
     await request("close", {}, 5000).catch(() => {});
   }
 
-  /** The answer from GNOME, made into a session Dune Bot can use (or a reason it can't). */
+  /** The answer from GNOME, made into a session Hope can use (or a reason it can't). */
   function accept(r) {
     if (r.devices !== 3) {
       // A "screen only" answer is remembered with its token: drop it, so GNOME asks again.
@@ -219,17 +219,17 @@ export function createWayland({ binary, log, token, onStopped, idleMs = 45_000, 
   async function frame() {
     if (halted) throw new Error("Stopped.");
     const s = await ensure();
-    if (!s.eyes) throw new Error(`Dune Bot couldn't see the screen through GNOME (${s.eyes_error ?? "no picture stream"}).`);
+    if (!s.eyes) throw new Error(`Hope couldn't see the screen through GNOME (${s.eyes_error ?? "no picture stream"}).`);
     const streams = s.streams ?? [];
     const on = (p, st) => p && p.x >= st.x && p.y >= st.y && p.x < st.x + st.w && p.y < st.y + st.h;
     const st = streams.find((x) => on(lastPoint, x)) ?? streams.find((x) => x.x === 0 && x.y === 0) ?? streams[0];
-    if (!st) throw new Error("GNOME shared no screen with Dune Bot.");
-    if (!frameDir) frameDir = fs.mkdtempSync(path.join(process.env.XDG_RUNTIME_DIR || os.tmpdir(), "dunebot-screen-"));
+    if (!st) throw new Error("GNOME shared no screen with Hope.");
+    if (!frameDir) frameDir = fs.mkdtempSync(path.join(process.env.XDG_RUNTIME_DIR || os.tmpdir(), "hope-screen-"));
     const file = path.join(frameDir, "frame.bgra");
     try {
       const r = await request("frame", { node: st.node, path: file }, 10_000);
       const data = fs.readFileSync(file);
-      if (data.length < r.w * r.h * 4) throw new Error("Dune Bot got an incomplete picture of the screen.");
+      if (data.length < r.w * r.h * 4) throw new Error("Hope got an incomplete picture of the screen.");
       return { data, width: r.w, height: r.h, display: { x: st.x, y: st.y, width: st.w, height: st.h } };
     } finally {
       fs.rmSync(file, { force: true });
@@ -242,7 +242,7 @@ export function createWayland({ binary, log, token, onStopped, idleMs = 45_000, 
   async function hand() {
     if (halted) throw new Error("Stopped.");
     const s = await ensure();
-    if (!s.hand) throw new Error(`Dune Bot couldn't get GNOME's keyboard and pointer (${s.hand_error ?? "not given"}).`);
+    if (!s.hand) throw new Error(`Hope couldn't get GNOME's keyboard and pointer (${s.hand_error ?? "not given"}).`);
     if (halted) throw new Error("Stopped.");
     return s;
   }
@@ -253,7 +253,7 @@ export function createWayland({ binary, log, token, onStopped, idleMs = 45_000, 
 
   // The same calls as the native addon (input.mjs drives both), in the desktop's logical points.
   // Answers: 0 done, 1 failed, 3 stopped. The user moving the mouse can't be seen on Wayland: the
-  // stop key (or GNOME's top bar) stops Dune Bot instead.
+  // stop key (or GNOME's top bar) stops Hope instead.
   const addon = {
     async pointerGlide(x, y, _dragging, cancelled) {
       await hand();

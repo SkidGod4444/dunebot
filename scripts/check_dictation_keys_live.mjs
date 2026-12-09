@@ -1,5 +1,5 @@
 // Dictation's key for real (Windows, Linux on X11): the core watches Right Ctrl the way the app runs it
-// (DUNEBOT_CHORD=1), and this script presses real keys on the runner's own screen through the native
+// (HOPE_CHORD=1), and this script presses real keys on the runner's own screen through the native
 // addon (SendInput / XTest), from outside the core, as a person's keyboard would. Checks that Right
 // Ctrl held alone starts and ends a dictation, that a tap, Left Ctrl or a Ctrl shortcut never types, and that
 // a shortcut after the start cancels it. Then the other key choice, "Ctrl twice" (for keyboards with no
@@ -21,9 +21,9 @@ if (!win && process.platform !== "linux") {
   console.log("Windows and Linux only (macOS reads Right ⌥, and pressing it needs Accessibility).");
   process.exit(0);
 }
-const bin = process.argv[2] ?? path.join(root, "core", "target", "debug", win ? "dunebot-core.exe" : "dunebot-core");
+const bin = process.argv[2] ?? path.join(root, "core", "target", "debug", win ? "hope-core.exe" : "hope-core");
 if (!fs.existsSync(bin)) throw new Error(`build the core first (bun run core): ${bin}`);
-const addon = createRequire(import.meta.url)(path.join(root, "native", "dunebot_native.node"));
+const addon = createRequire(import.meta.url)(path.join(root, "native", "hope_native.node"));
 
 let failed = 0;
 const ok = (cond, what) => {
@@ -51,8 +51,8 @@ const press = (k, on) => {
 const releaseAll = () => [...down].forEach((k) => press(k, false));
 process.on("exit", releaseAll);
 
-const data = fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-dictation-keys-"));
-const core = spawn(bin, [], { env: { ...process.env, DUNEBOT_DATA_DIR: data, DUNEBOT_CHORD: "1" }, stdio: ["pipe", "pipe", "pipe"] });
+const data = fs.mkdtempSync(path.join(os.tmpdir(), "hope-dictation-keys-"));
+const core = spawn(bin, [], { env: { ...process.env, HOPE_DATA_DIR: data, HOPE_CHORD: "1" }, stdio: ["pipe", "pipe", "pipe"] });
 let stderr = "";
 core.stderr.on("data", (d) => (stderr += d));
 const events = [];

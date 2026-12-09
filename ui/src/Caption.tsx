@@ -11,7 +11,7 @@ import { useDictation } from "./dictation";
 import { Level } from "./ui";
 
 /**
- * The answer beside the pointer (HeyClicky-style): no chat, just what Dune Bot is doing now and its
+ * The answer beside the pointer (HeyClicky-style): no chat, just what Hope is doing now and its
  * answer, read aloud. The window is see-through, click-through and a fixed size; the card sits in the
  * corner nearest the pointer and grows away from it, so the window itself never moves while a reply
  * arrives. It carries everything a turn can need from you: listening, working (thinking dots, and
@@ -22,7 +22,7 @@ import { Level } from "./ui";
 // n: main's number for this card (closing it says which card closed); none when a test opens it.
 export type CaptionShow = { threadId: string | null; side: "below" | "above"; align: "left" | "right"; speak: boolean; n?: number };
 
-const linux = window.dunebot.platform === "linux";
+const linux = window.hope.platform === "linux";
 
 /** From the last thing you asked onward. */
 function exchange(list: Message[]) {
@@ -107,8 +107,8 @@ export function Caption() {
       else if (s.threadId) openThread(s.threadId).catch(() => {});
     };
     showCaption.current = open;
-    const offShow = window.dunebot.caption.onShow(open);
-    const offHush = window.dunebot.caption.onHush(() => {
+    const offShow = window.hope.caption.onShow(open);
+    const offHush = window.hope.caption.onHush(() => {
       speaker.current?.stop();
       setSpeaking(false);
     });
@@ -116,14 +116,14 @@ export function Caption() {
       setNext(typeof t === "string" && t ? t : null);
       if (t) setAsked(false); // the question waits; the answer still coming stays in view
     };
-    const offNext = window.dunebot.caption.onNext(held);
+    const offNext = window.hope.caption.onNext(held);
     showNext.current = held;
-    const offPlace = window.dunebot.caption.onPlace((p) => setShow((s) => (s ? { ...s, side: p.side, align: p.align } : s)));
-    const offMoving = window.dunebot.caption.onMoving((on) => {
+    const offPlace = window.hope.caption.onPlace((p) => setShow((s) => (s ? { ...s, side: p.side, align: p.align } : s)));
+    const offMoving = window.hope.caption.onMoving((on) => {
       moving.current = on;
       if (on) setHover(false);
     });
-    const offEvent = window.dunebot.onEvent((m) => {
+    const offEvent = window.hope.onEvent((m) => {
       if (m.event === "voice.transcript" && !String(m.text ?? "").trim()) setNote(heardNothing(m.note));
       else if (m.event === "voice.transcript") {
         // The bar holds what you said while its chat is still working (asked after it): no dots then.
@@ -187,7 +187,7 @@ export function Caption() {
     }
     if (!id || busy || speakingNow.current || reply?.meta.status === "streaming" || doneFor.current === next) return;
     doneFor.current = next;
-    window.dunebot.caption.nextDone();
+    window.hope.caption.nextDone();
   }, [next, id, busy, speaking, reply?.meta.status]);
 
   // Thinking until the agent's turn starts (then `busy` says so); a send that never happened lets go.
@@ -208,7 +208,7 @@ export function Caption() {
   // It follows the pointer until there's nothing left to do or say (main also stops it for a card).
   const settled = !(busy || asked || !!next || !!approval || listening || transcribing || typing || speaking);
   useEffect(() => {
-    if (show) window.dunebot.caption.settled(settled);
+    if (show) window.hope.caption.settled(settled);
   }, [show, settled]);
 
   // Fades once there is nothing left to do or hear, after time to read what it says.
@@ -231,14 +231,14 @@ export function Caption() {
       speaker.current?.stop();
       setHover(false);
       setShow(null);
-      window.dunebot.caption.hide(cardN.current);
+      window.hope.caption.hide(cardN.current);
     }, 320);
     return () => window.clearTimeout(t);
   }, [fading]);
 
   // The card takes the mouse only while the pointer is on it (Linux can't tell: while a card waits for you).
   const interactive = hover || (linux && !!approval);
-  useEffect(() => window.dunebot.caption.mouse(interactive), [interactive]);
+  useEffect(() => window.hope.caption.mouse(interactive), [interactive]);
 
   useStickToBottom(scroller, [reply?.id, id]);
 
@@ -247,7 +247,7 @@ export function Caption() {
     speaker.current?.stop();
     setHover(false);
     setShow(null);
-    window.dunebot.caption.hide(cardN.current);
+    window.hope.caption.hide(cardN.current);
   };
   // Short states (listening, working, a step) hug their words; an answer or a card takes the full
   // width at once, so its lines don't reflow as it grows.
@@ -338,7 +338,7 @@ export function Caption() {
             ) : null}
             <span className="ml-auto min-w-0 truncate">{thread ? agentName(thread.agent) : ""}</span>
             {id && (
-              <button title="Open in Agents" aria-label="Open in Agents" onClick={() => window.dunebot.openMain(`thread:${id}`)} className="grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-bubble hover:text-ink">
+              <button title="Open in Agents" aria-label="Open in Agents" onClick={() => window.hope.openMain(`thread:${id}`)} className="grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-bubble hover:text-ink">
                 <Maximize2 size={12} />
               </button>
             )}
@@ -355,7 +355,7 @@ export function Caption() {
 /** What to say when a hold heard nothing. Off the Mac the bar talks only through its mic button
  * (there are no keys to hold), so the core's "Hold the keys…" is said as the button. */
 function heardNothing(note?: string) {
-  const mac = window.dunebot.platform === "darwin";
+  const mac = window.hope.platform === "darwin";
   if (!mac && (!note || note === "Hold the keys while you talk.")) return note ? "Hold the mic button while you talk." : "I didn't catch that. Hold the mic button and try again.";
   return note || `I didn't catch that. Hold ${keysLabel(get().prefs)} and try again.`;
 }
@@ -377,7 +377,7 @@ function Answer({ m }: { m: Message }) {
 
 /** The working dots, with the step the agent is on beside them when there is one. */
 function Working({ step }: { step?: Message }) {
-  const line = stepLine(step, window.dunebot.platform);
+  const line = stepLine(step, window.hope.platform);
   return (
     <div className="flex h-[1.5em] min-w-0 items-center gap-2 text-[15px] leading-[1.5]">
       <Typing />
@@ -403,6 +403,6 @@ function warmVoice() {
 }
 
 Speaker.onStats = (s) =>
-  window.dunebot.note?.(
+  window.hope.note?.(
     `speech: ${s.queued} queued, ${s.started} started, ${s.ended} ended, ${s.timedOut} timed out, errors ${s.errors.join(" ") || "none"}, ${s.voices} voices; sarvam read ${s.sarvam}, ${s.fallbacks} to the system voice; streamed ${s.streamed}, first sound ${s.firstSoundMs < 0 ? "-" : `${s.firstSoundMs} ms`}, ran dry ${s.dry}`,
   );

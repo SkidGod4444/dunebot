@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "dunebot-demo",
+      "name": "hope-demo",
       "dependencies": {
         "geist": "^1.9.2",
         "lucide-react": "0.468.0",

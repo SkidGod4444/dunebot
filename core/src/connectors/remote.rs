@@ -70,7 +70,7 @@ pub fn initialize(url: &str, token: &str) -> Result<Option<String>, Fail> {
     let params = json!({
         "protocolVersion": PROTOCOL,
         "capabilities": {},
-        "clientInfo": { "name": "Dune Bot", "version": env!("CARGO_PKG_VERSION") },
+        "clientInfo": { "name": "Hope", "version": env!("CARGO_PKG_VERSION") },
     });
     let (_, session) = rpc(url, token, None, 1, "initialize", params, 256 << 10, 30)?;
     let auth = format!("Bearer {token}");

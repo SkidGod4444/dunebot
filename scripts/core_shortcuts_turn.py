@@ -6,7 +6,7 @@ agent:
    two messages it doesn't), else refused with no card; a "keyboard shortcut" doesn't count;
  - once said, the names come with their folders, fenced as data; words narrow them;
  - a run asks first, every time: the card names the shortcut and its folder and shows the whole
-   input, says Dune Bot can't see inside it, and offers no "for this chat"; an answer of "for this
+   input, says Hope can't see inside it, and offers no "for this chat"; an answer of "for this
    chat" counts once; declined, nothing runs;
  - a name that isn't there, or that two share, is refused before the card, naming no other;
  - what a shortcut gives back is fenced; its error reads inside the fence; nothing back says so; a
@@ -25,8 +25,8 @@ results = []
 
 class Core:
     def __init__(self):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0", DUNEBOT_SHORTCUTS=standin, DUNEBOT_SHORTCUTS_LOG=calls,
-                   DUNEBOT_SHORTCUTS_WAIT_SECS="3")
+        env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0", HOPE_SHORTCUTS=standin, HOPE_SHORTCUTS_LOG=calls,
+                   HOPE_SHORTCUTS_WAIT_SECS="3")
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.cards = []; self.decision = "deny"
@@ -123,7 +123,7 @@ check("a folder narrows the list", status == "done" and "2 of the user's 8" in o
 clear(); c.decision = "deny"
 tool, status, out = c.send(chat, cmd("runsh", name="echo BACK", input="hello\nsecond line"))
 card = c.shown[0] if c.shown else {}
-check("a run asks: the name, its folder, the whole input, and that Dune Bot can't see inside",
+check("a run asks: the name, its folder, the whole input, and that Hope can't see inside",
       card.get("target") == 'Shortcuts: run "Echo back" (folder "Tools")' and "Its input:\nhello\nsecond line" in card.get("detail", "")
       and "can't see what this shortcut does" in card.get("detail", "") and card.get("onceOnly") is True and card.get("action") == "shortcuts-run", f"{card}")
 check("declined: nothing runs", status == "failed" and "declined" in out and not runs(), f"{status} {runs()}")
@@ -176,7 +176,7 @@ check("Never: refused before anything is asked of Shortcuts", status == "failed"
 c.call("settings.set", action="shortcuts-run", mode="ask")
 c.close()
 
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action like 'shortcuts-%'").fetchall()
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute("select action, target, decision, detail from ledger where action like 'shortcuts-%'").fetchall()
 flat = json.dumps(rows)
 check("the activity log has the lists, the runs and the refusals", any(r[0] == "shortcuts-read" and r[2] == "allowed (always)" for r in rows)
       and sum(1 for r in rows if r[0] == "shortcuts-run" and r[2] == "approved once") >= 2 and not any(r[2] == "approved for this chat" for r in rows)

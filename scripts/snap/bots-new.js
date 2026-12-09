@@ -5,7 +5,7 @@
 (async () => {
   const dm = window.__dm;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const made = await window.dunebot.call("bots.save", { name: "Helper", role: "Helps with small things", engine: "echo" });
+  const made = await window.hope.call("bots.save", { name: "Helper", role: "Helps with small things", engine: "echo" });
   let end = Date.now() + 5000;
   while (Date.now() < end && !dm.get().modes.length) await sleep(100);
   dm.set({ view: "permissions" });
@@ -19,7 +19,7 @@
   await sleep(300);
   const groups = [...(editor?.querySelectorAll("[role=group]") ?? [])];
   return {
-    platform: window.dunebot.platform,
+    platform: window.hope.platform,
     coreDefault: made.may,
     groups: groups.map((g) => g.getAttribute("aria-label")),
     pills: groups.map((g) => g.querySelectorAll("[aria-pressed]").length),

@@ -287,7 +287,7 @@ pub fn may_use(app: &App, thread: &Thread, tool: &str) -> Result<(), String> {
         return Ok(());
     }
     let Some(bot) = get(app, &thread.agent) else {
-        return Err("This chat's bot was deleted, so Dune Bot does nothing more for it.".into());
+        return Err("This chat's bot was deleted, so Hope does nothing more for it.".into());
     };
     // An account's change (Slack, Gmail...) is the bot's to make only if it may; its reads follow
     // asked.rs as for any chat.
@@ -302,7 +302,7 @@ pub fn may_also(app: &App, thread: &Thread, action: Action, tool: &str) -> Resul
         return Ok(());
     }
     let Some(bot) = get(app, &thread.agent) else {
-        return Err("This chat's bot was deleted, so Dune Bot does nothing more for it.".into());
+        return Err("This chat's bot was deleted, so Hope does nothing more for it.".into());
     };
     may_do(app, thread, &bot, action, tool)
 }
@@ -387,7 +387,7 @@ pub fn instructions(app: &App, thread: &Thread) -> String {
     let mut s = String::new();
     if let Some(me) = me {
         s.push_str(&format!(
-            " You are {}, one of the user's own bots in Dune Bot. Your role, in the user's words: \"{}\". Work as that role describes.",
+            " You are {}, one of the user's own bots in Hope. Your role, in the user's words: \"{}\". Work as that role describes.",
             me.name,
             one_line(&me.role, MAX_ROLE)
         ));
@@ -425,7 +425,7 @@ pub fn instructions(app: &App, thread: &Thread) -> String {
 
 /// How long a teammate may take on one task (its OK cards included) before it's stopped.
 fn time_limit() -> Duration {
-    let secs = std::env::var("DUNEBOT_HANDOFF_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(10 * 60);
+    let secs = std::env::var("HOPE_HANDOFF_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(10 * 60);
     Duration::from_secs(secs.clamp(1, 3600))
 }
 
@@ -532,7 +532,7 @@ async fn ask_bot_within(app: &Arc<App>, thread: &Thread, args: &Value, limit: Du
         return Err(format!("{} is already part of this handoff (the work came from it), so it can't be asked again. Do it yourself and answer.", bot.name));
     }
     if here.depth >= MAX_DEPTH {
-        return Err(format!("This work has already been handed over {} times, the most Dune Bot allows. Do it yourself and answer.", here.depth));
+        return Err(format!("This work has already been handed over {} times, the most Hope allows. Do it yourself and answer.", here.depth));
     }
     if app.cancelled.lock().unwrap_or_else(|e| e.into_inner()).contains(&thread.id) {
         return Err("The user stopped this chat.".into());
@@ -550,11 +550,11 @@ async fn ask_bot_within(app: &Arc<App>, thread: &Thread, args: &Value, limit: Du
     let child = app
         .create_thread(&bot.id, &title, Some(&thread.cwd))
         .or_else(|_| app.create_thread(&bot.id, &title, None))
-        .map_err(|e| format!("Dune Bot couldn't start {}'s chat: {e}", bot.name))?;
-    app.db(|d| d.set_setting(&format!("team.from.{}", child.id), &thread.id)).map_err(|e| format!("Dune Bot couldn't start {}'s chat: {e}", bot.name))?;
+        .map_err(|e| format!("Hope couldn't start {}'s chat: {e}", bot.name))?;
+    app.db(|d| d.set_setting(&format!("team.from.{}", child.id), &thread.id)).map_err(|e| format!("Hope couldn't start {}'s chat: {e}", bot.name))?;
     // A teammate working for a scheduled run asks wherever that run would (App::gate).
     if app.db(|d| d.is_scheduled(&thread.id)).unwrap_or(true) {
-        app.db(|d| d.scheduled_add(&child.id, 0)).map_err(|e| format!("Dune Bot couldn't start {}'s chat: {e}", bot.name))?;
+        app.db(|d| d.scheduled_add(&child.id, 0)).map_err(|e| format!("Hope couldn't start {}'s chat: {e}", bot.name))?;
     }
     let _ = app.db(|d| d.ledger_add(Some(&thread.id), "ask-bot", &bot.name, "handed over", &one_line(task, 200)));
 
@@ -598,7 +598,7 @@ async fn ask_bot_within(app: &Arc<App>, thread: &Thread, args: &Value, limit: Du
     let name = &bot.name;
     let (decision, r) = match ended {
         Ended::Stopped => ("stopped", Err(format!("The user stopped this chat, and {name} with it."))),
-        Ended::TooLong => ("too long", Err(format!("{name} took longer than {} on this, so Dune Bot stopped it. Do it yourself or tell the user.", said(limit)))),
+        Ended::TooLong => ("too long", Err(format!("{name} took longer than {} on this, so Hope stopped it. Do it yourself or tell the user.", said(limit)))),
         Ended::Done => match status.as_str() {
             "cancelled" => ("stopped", Err(format!("{name} was stopped before it finished, so there's no answer. Do the rest yourself or tell the user."))),
             "error" => ("failed", Err(format!("{name} couldn't finish: {}", one_line(&text, 600)))),
@@ -627,7 +627,7 @@ mod tests {
 
     impl Rig {
         fn new() -> Rig {
-            let dir = std::env::temp_dir().join(format!("dunebot-team-{}", new_id()));
+            let dir = std::env::temp_dir().join(format!("hope-team-{}", new_id()));
             std::fs::create_dir_all(&dir).unwrap();
             let store = crate::store::Store::open(&dir.join("t.db")).unwrap();
             let (out, rx) = crate::protocol::Out::capture();

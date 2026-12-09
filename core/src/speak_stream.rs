@@ -179,11 +179,11 @@ pub async fn hinglish_or_english(app: &Arc<App>, english: &str) -> String {
     let started = Instant::now();
     match tokio::task::spawn_blocking(move || a.sarvam.hinglish_speech(&t)).await {
         Ok(Ok(s)) => {
-            eprintln!("dunebot-core: voice: said in Hinglish ({} ms to translate)", started.elapsed().as_millis());
+            eprintln!("hope-core: voice: said in Hinglish ({} ms to translate)", started.elapsed().as_millis());
             s
         }
         Ok(Err(e)) => {
-            eprintln!("dunebot-core: voice: couldn't translate a sentence ({e:#}); read in English");
+            eprintln!("hope-core: voice: couldn't translate a sentence ({e:#}); read in English");
             english.to_string()
         }
         Err(_) => english.to_string(),
@@ -242,7 +242,7 @@ async fn run(app: &Arc<App>, id: &str, mut rx: mpsc::UnboundedReceiver<Cmd>) -> 
                             voice = want;
                             ws = connect(app, voice).await?;
                         }
-                        eprintln!("dunebot-core: voice: {} reads this answer", voice.name());
+                        eprintln!("hope-core: voice: {} reads this answer", voice.name());
                         if voice == Voice::Sarvam {
                             let config = json!({ "type": "config", "data": {
                                 "speaker": crate::sarvam::speaker_for(lang),
@@ -272,7 +272,7 @@ async fn run(app: &Arc<App>, id: &str, mut rx: mpsc::UnboundedReceiver<Cmd>) -> 
                         let _ = ws.close(None).await;
                         voice = want;
                         ws = connect(app, voice).await?;
-                        eprintln!("dunebot-core: voice: ready with {} (the language you spoke)", voice.name());
+                        eprintln!("hope-core: voice: ready with {} (the language you spoke)", voice.name());
                     }
                 }
                 Some(Cmd::Close) | None => {
@@ -316,7 +316,7 @@ async fn run(app: &Arc<App>, id: &str, mut rx: mpsc::UnboundedReceiver<Cmd>) -> 
                     let v: Value = serde_json::from_str(t.as_str()).unwrap_or(Value::Null);
                     if v.get("type").and_then(Value::as_str) == Some("Warning") {
                         let what = v.get("description").and_then(Value::as_str).unwrap_or("");
-                        eprintln!("dunebot-core: voice: Deepgram warns: {}", what.chars().take(160).collect::<String>());
+                        eprintln!("hope-core: voice: Deepgram warns: {}", what.chars().take(160).collect::<String>());
                     }
                 }
                 Some(Ok(Message::Close(_))) | None => return Ok(()),

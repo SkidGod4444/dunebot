@@ -353,7 +353,7 @@ fn requests(m: &Shared) -> usize {
 // ---------- the app and the browser ----------
 
 fn new_app(m: &Shared) -> (Arc<App>, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("dunebot-conn-{}", crate::app::new_id()));
+    let dir = std::env::temp_dir().join(format!("hope-conn-{}", crate::app::new_id()));
     std::fs::create_dir_all(&dir).unwrap();
     let store = crate::store::Store::open(&dir.join("t.db")).unwrap();
     let app = Arc::new(App::new(crate::protocol::Out::start(), store, dir.clone()));
@@ -426,7 +426,7 @@ async fn get_blocking(url: String, _host: Option<String>) -> (u16, String) {
     .unwrap()
 }
 
-/// Plays the browser: reads the sign-in page Dune Bot opened, "signs in" (records the PKCE
+/// Plays the browser: reads the sign-in page Hope opened, "signs in" (records the PKCE
 /// challenge for a code, as the real server would), and comes back to the loopback with the code.
 /// Before that, a stranger's request (wrong state) and a rebinding page (wrong Host) are turned away.
 async fn browse(app: &App, m: &Shared, from: usize, iss: bool) -> HashMap<String, String> {
@@ -452,7 +452,7 @@ async fn browse(app: &App, m: &Shared, from: usize, iss: bool) -> HashMap<String
     }
     let (st, page) = get_blocking(http::with_query(&redirect, &back), None).await;
     assert_eq!(st, 200);
-    assert!(page.contains("Dune Bot is connected"));
+    assert!(page.contains("Hope is connected"));
     q
 }
 
@@ -556,7 +556,7 @@ async fn connects_with_pkce_stores_the_sign_in_and_lists_tools() {
     // The settings page sees the state and the workspace, nothing secret.
     let a = until_settled(&app, Source::Notion).await;
     assert_eq!(a["account"], "Mock Workspace");
-    // Agents see the vendor's tools under Dune Bot's names, reads and changes told apart.
+    // Agents see the vendor's tools under Hope's names, reads and changes told apart.
     let listed = tools(&app);
     let find = |n: &str| listed.iter().find(|t| t["name"] == n).cloned();
     assert!(find("notion_search").unwrap()["description"].as_str().unwrap().starts_with("Reads the user's Notion"));
@@ -630,7 +630,7 @@ async fn a_change_waits_for_the_ok_card() {
     assert!(r.is_ok(), "{r:?}");
     assert_eq!(m.lock().unwrap().tool_calls.iter().filter(|c| c.0 == "notion-create-pages").count(), 1);
 
-    // A tool the vendor added that Dune Bot doesn't know: a change. Declined: never sent.
+    // A tool the vendor added that Hope doesn't know: a change. Declined: never sent.
     let app3 = app.clone();
     let t3 = t.clone();
     let task = tokio::spawn(async move { call(&app3, &t3, "notion_mystery", &json!({})).await });
@@ -770,10 +770,10 @@ async fn x_takes_a_pasted_key_searches_when_asked_posts_after_ok_and_a_revoked_k
     assert_eq!(until_settled(&app, Source::X).await["state"], "connected");
     // Not asked: refused, X never called.
     let quiet = chat(&app, "make the window 3 x 4 inches", Origin::User);
-    assert!(call(&app, &quiet, "x_search", &json!({ "query": "dune bot" })).await.is_err());
+    assert!(call(&app, &quiet, "x_search", &json!({ "query": "hope app" })).await.is_err());
     assert_eq!(requests(&m), 0);
     let t = chat(&app, "what are people saying on X about us?", Origin::User);
-    let text = call(&app, &t, "x_search", &json!({ "query": "dune bot" })).await.unwrap();
+    let text = call(&app, &t, "x_search", &json!({ "query": "hope app" })).await.unwrap();
     assert!(text.contains("@fan (A Fan)") && text.contains("[From the user's X."), "{text}");
     // Posting waits for the OK card.
     let (app2, t2) = (app.clone(), t.clone());
@@ -792,7 +792,7 @@ async fn x_takes_a_pasted_key_searches_when_asked_posts_after_ok_and_a_revoked_k
     assert_eq!(m.lock().unwrap().x_posts.len(), 1, "declined: not posted");
     // The key is revoked at X: Reconnect.
     m.lock().unwrap().x_key = "revoked".into();
-    let e = call(&app, &t, "x_search", &json!({ "query": "dune bot" })).await.unwrap_err();
+    let e = call(&app, &t, "x_search", &json!({ "query": "hope app" })).await.unwrap_err();
     assert!(e.contains("Reconnect"), "{e}");
     assert_eq!(until_settled(&app, Source::X).await["state"], "reconnect");
     assert_no_secret(&app, &dir, &[key], &[text, e]);
@@ -858,12 +858,12 @@ async fn microsoft_says_plainly_when_it_isnt_set_up_then_signs_in_as_a_public_cl
     let a = until_settled(&app, Source::Microsoft).await;
     assert_eq!(a["state"], "off");
     let e = a["error"].as_str().unwrap().to_string();
-    assert!(e.contains("isn't set up in this copy of Dune Bot yet"), "{e}");
+    assert!(e.contains("isn't set up in this copy of Hope yet"), "{e}");
     assert_eq!(requests(&m), 0);
     assert!(!app.connectors.sink.lock().unwrap().iter().skip(from).any(|(n, _)| n == "connectors.open"), "no browser opened");
     assert_eq!((a["label"].as_str(), a["needs"].as_str(), a["secret"].as_str()), (Some("Microsoft 365"), Some("client"), Some("none")));
     assert_eq!(a["redirect"], "http://localhost/callback", "the redirect URI to register");
-    assert!(a["help"].as_str().unwrap().contains("isn't set up in this copy of Dune Bot yet"));
+    assert!(a["help"].as_str().unwrap().contains("isn't set up in this copy of Hope yet"));
 
     // With the user's own app registration's client ID: Microsoft's sign-in, as a public client.
     let from = sink_len(&app);
@@ -887,14 +887,14 @@ async fn microsoft_says_plainly_when_it_isnt_set_up_then_signs_in_as_a_public_cl
         assert!(s.token_forms.iter().all(|f| !f.contains_key("client_secret")), "a public client sends no secret");
         assert!(s.requests.iter().any(|r| r.starts_with("GET /v1.0/me?")));
     }
-    // Agents see Dune Bot's own tools: reads and changes told apart, OneDrive read only, no sending.
+    // Agents see Hope's own tools: reads and changes told apart, OneDrive read only, no sending.
     let listed = tools(&app);
     let desc = |n: &str| listed.iter().find(|t| t["name"] == n).unwrap_or_else(|| panic!("{n}"))["description"].as_str().unwrap().to_string();
     for n in ["outlook_search_mail", "outlook_read_mail", "outlook_events", "onedrive_search", "onedrive_read"] {
         assert!(desc(n).starts_with("Reads the user's Microsoft 365"), "{n}");
     }
     for n in ["outlook_draft", "outlook_change_draft", "outlook_add_event", "outlook_change_event"] {
-        assert!(desc(n).starts_with("Changes the user's Microsoft 365: Dune Bot asks the user first."), "{n}");
+        assert!(desc(n).starts_with("Changes the user's Microsoft 365: Hope asks the user first."), "{n}");
     }
     assert!(!listed.iter().any(|t| t["name"].as_str().unwrap().contains("send")));
     assert_eq!(change_action(&app, "outlook_draft"), Some(crate::policy::Action::OutlookMailWrite));
@@ -925,7 +925,7 @@ async fn microsoft_tokens_refresh_rotate_and_a_revoked_sign_in_shows_reconnect()
     m.lock().unwrap().access.clear();
     let text = call(&app, &t, "outlook_search_mail", &json!({})).await.unwrap();
     assert!(text.contains("id: m1"));
-    // Revoked (the user removed Dune Bot at Microsoft): Reconnect, and no more calls.
+    // Revoked (the user removed Hope at Microsoft): Reconnect, and no more calls.
     {
         let mut s = m.lock().unwrap();
         s.access.clear();
@@ -1045,7 +1045,7 @@ async fn outlook_calendar_adds_with_nobody_invited_and_onedrive_only_reads() {
     app.set_mode("outlook-calendar-write", "never").unwrap();
     let before = requests(&m);
     let e = call(&app, &t, "outlook_add_event", &json!({ "title": "x", "start": "2026-12-04T16:00" })).await.unwrap_err();
-    assert!(e.contains("turned off in Dune Bot's settings"), "{e}");
+    assert!(e.contains("turned off in Hope's settings"), "{e}");
     assert_eq!(requests(&m), before);
 
     // "Find the Q3 budget on OneDrive and summarise it."
@@ -1100,13 +1100,13 @@ async fn microsoft_365_is_read_only_when_the_users_own_words_asked() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_work_account_whose_admins_must_approve_dune_bot_is_told_so_plainly() {
+async fn a_work_account_whose_admins_must_approve_hope_is_told_so_plainly() {
     let m = start_mock().await;
     let (app, dir) = new_app(&m);
     // Microsoft turns the sign-in down at the token address: consent the organization doesn't allow.
     m.lock().unwrap().token_error = Some(json!({
         "error": "invalid_grant",
-        "error_description": "AADSTS65001: The user or administrator has not consented to use the application with ID '11111111-2222-3333-4444-555555555555' named 'Dune Bot'. Send an interactive authorization request for this user and resource.",
+        "error_description": "AADSTS65001: The user or administrator has not consented to use the application with ID '11111111-2222-3333-4444-555555555555' named 'Hope'. Send an interactive authorization request for this user and resource.",
         "error_codes": [65001]
     }));
     let from = sink_len(&app);

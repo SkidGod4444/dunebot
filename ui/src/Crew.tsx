@@ -20,7 +20,7 @@ type Bridge = {
   open: (id: string | null) => void;
   onEdge: (fn: (edge: Edge) => void) => () => void;
 };
-const bridge = (window.dunebot as unknown as { crew?: Bridge }).crew;
+const bridge = (window.hope as unknown as { crew?: Bridge }).crew;
 
 /** The main agent with nothing going on: small and faded at the edge, full size when pointed at. */
 const resting = (m?: Member) => !!m?.main && m.state === "idle";

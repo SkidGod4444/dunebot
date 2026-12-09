@@ -1,4 +1,4 @@
-"""Dune Bot's API agent against the real Anthropic and OpenAI APIs, with your own keys, the way the app
+"""Hope's API agent against the real Anthropic and OpenAI APIs, with your own keys, the way the app
 runs it: this script plays the app, starts the bundled agent with plain Node when the core asks, and
 hands it the key over stdin (never an environment variable or a command line). Billed to your account:
 a few small requests per provider. Made-up prompts only; the screen it "sees" is a made-up 1x1 picture.
@@ -6,7 +6,7 @@ Checks, per provider with a key: a plain answer; a tool call (look_at_screen) wh
 reads; the key never in the core's log or answers, the agent's log, or the data folder.
 Usage: python3 -I scripts/check_api_agent_live.py <core> <dist/agent-host/host.mjs> <key-file> [<key-file> …] <out-dir>
 <key-file>: .env files holding ANTHROPIC_API_KEY=… and/or OPENAI_API_KEY=…; read here, never printed.
-Models: the defaults (claude-opus-5-5, gpt-6.2-astra), or DUNEBOT_LIVE_ANTHROPIC_MODEL / DUNEBOT_LIVE_OPENAI_MODEL."""
+Models: the defaults (claude-opus-5-5, gpt-6.2-astra), or HOPE_LIVE_ANTHROPIC_MODEL / HOPE_LIVE_OPENAI_MODEL."""
 import json, os, queue, shutil, subprocess, sys, tempfile, threading, time
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 core, host, key_files, out = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3:-1], sys.argv[-1]
@@ -24,9 +24,9 @@ NODE = shutil.which("node")
 if not NODE: raise SystemExit("needs node")
 PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 data = os.path.join(out, "data"); os.makedirs(data, exist_ok=True)
-cwd = tempfile.mkdtemp(prefix="dunebot-api-live-")
+cwd = tempfile.mkdtemp(prefix="hope-api-live-")
 p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(out, "core-stderr.log"), "w"),
-                     env=dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0"), text=True, encoding="utf-8", bufsize=1)
+                     env=dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0"), text=True, encoding="utf-8", bufsize=1)
 q = queue.Queue(); raw = []; hosts = []; captures = []; results = []
 def read():
     for line in p.stdout:
@@ -74,7 +74,7 @@ def check(name, ok, detail=""):
 wait(lambda m: m.get("event") == "ready", 10)
 call("apiAgents.status", anthropic="anthropic" in KEYS, openai="openai" in KEYS)
 for provider in KEYS:
-    model = os.environ.get(f"DUNEBOT_LIVE_{provider.upper()}_MODEL")
+    model = os.environ.get(f"HOPE_LIVE_{provider.upper()}_MODEL")
     if model: call("prefs.set", key=f"agent.{provider}Model", value=model)
     name = "Claude" if provider == "anthropic" else "OpenAI"
     t = call("threads.create", agent=f"{provider}-api", cwd=cwd)["id"]

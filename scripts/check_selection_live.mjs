@@ -1,8 +1,8 @@
 if (process.env.CI !== "true") { console.log("check_selection_live: refused: it runs only on CI's machines (CI=true), never on a person's computer (it opens windows, selects text in them and reads it back)"); process.exit(0); }
 // The selected text for real, on CI's machines only: made-up words in a window of the check's own
-// (another process, as the user's app would be), part of them selected, then read through Dune Bot's
+// (another process, as the user's app would be), part of them selected, then read through Hope's
 // real path: the core asks (`rsel` from the test agent, once "the text I selected" is said), and
-// electron/selection.mjs answers with the built addon (native/dunebot_native.node). The agent's words
+// electron/selection.mjs answers with the built addon (native/hope_native.node). The agent's words
 // must hold exactly the selected part, fenced; a password field must be refused and its text never
 // reach the agent or the core's log.
 // - Windows (PowerShell windows): a WinForms text box with part of its words selected (a classic
@@ -10,7 +10,7 @@ if (process.env.CI !== "true") { console.log("check_selection_live: refused: it 
 //   a WPF text box (UI Automation's text pattern); then each one's password box (IsPassword).
 // - macOS: TextEdit with a made-up file, its first line selected by keys; then a dialog's hidden
 //   answer (a secure text field). Only when CI's Mac has given this check Accessibility; otherwise it
-//   checks Dune Bot says so ("denied"), and says what didn't run.
+//   checks Hope says so ("denied"), and says what didn't run.
 // - Linux (under xvfb-run): PRIMARY set by another process (as `xclip -selection primary` would; the
 //   exact read), a selection made with the keyboard in a window (noted), and a password field's (GTK, Qt, Chromium and Firefox put only dots there, if
 //   anything). Then again under its own D-Bus session with accessibility on, for AT-SPI's path.
@@ -28,12 +28,12 @@ const root = path.resolve(path.dirname(self), "..");
 const linux = process.platform === "linux";
 
 // Made-up words only.
-const TEXT = "Made-up words for Dune Bot's check: the quick brown fox jumps over the lazy dog.";
+const TEXT = "Made-up words for Hope's check: the quick brown fox jumps over the lazy dog.";
 const PART = "brown fox jumps over";
 const PART2 = "the lazy dog";
 const SECRET = "made-up-pass-4417";
 const MARKER = "made-up marker put in PRIMARY before the password field";
-const MAC_FIRST = "Made-up first line for Dune Bot's check";
+const MAC_FIRST = "Made-up first line for Hope's check";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -44,7 +44,7 @@ if (!process.versions.electron) {
   if (linux) {
     runs[0].args.push("--no-sandbox");
     const has = spawnSync("sh", ["-c", "command -v dbus-run-session"], { encoding: "utf8" }).stdout.trim();
-    if (has) runs.push({ name: "its own D-Bus session, accessibility on (AT-SPI)", cmd: has, args: ["--", process.execPath, electron, self, "--no-sandbox"], env: { DUNEBOT_LIVE_ATSPI: "1" } });
+    if (has) runs.push({ name: "its own D-Bus session, accessibility on (AT-SPI)", cmd: has, args: ["--", process.execPath, electron, self, "--no-sandbox"], env: { HOPE_LIVE_ATSPI: "1" } });
     else console.log("note: no dbus-run-session here: AT-SPI's path isn't run");
   }
   let worst = 0;
@@ -96,11 +96,11 @@ async function helperApp() {
 }
 
 // ---------- the check ----------
-const helper = process.env.DUNEBOT_SELECTION_HELPER === "1";
+const helper = process.env.HOPE_SELECTION_HELPER === "1";
 const { createSelection } = await import(pathToFileURL(path.join(root, "electron", "selection.mjs")).href);
 const { createInput } = await import(pathToFileURL(path.join(root, "electron", "input.mjs")).href);
-const addon = helper ? null : createRequire(import.meta.url)(path.join(root, "native", "dunebot_native.node"));
-const atspi = process.env.DUNEBOT_LIVE_ATSPI === "1";
+const addon = helper ? null : createRequire(import.meta.url)(path.join(root, "native", "hope_native.node"));
+const atspi = process.env.HOPE_LIVE_ATSPI === "1";
 
 let failed = 0;
 const ran = [];
@@ -117,10 +117,10 @@ const selection = createSelection({ addon, clipboard, wayland: false });
 
 /** The real core, with the test agent; this plays the app (its answers come from `selection`). */
 function startCore() {
-  const exe = path.join(root, "core", "target", "debug", process.platform === "win32" ? "dunebot-core.exe" : "dunebot-core");
+  const exe = path.join(root, "core", "target", "debug", process.platform === "win32" ? "hope-core.exe" : "hope-core");
   if (!fs.existsSync(exe)) throw new Error(`no core at ${exe}: build it first (cargo build --manifest-path core/Cargo.toml)`);
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-selection-live-"));
-  const p = spawn(exe, [], { env: { ...process.env, DUNEBOT_DATA_DIR: data, DUNEBOT_APPROVAL_MIN_MS: "0" }, stdio: ["pipe", "pipe", "pipe"] });
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "hope-selection-live-"));
+  const p = spawn(exe, [], { env: { ...process.env, HOPE_DATA_DIR: data, HOPE_APPROVAL_MIN_MS: "0" }, stdio: ["pipe", "pipe", "pipe"] });
   let log = "";
   p.stderr.on("data", (d) => (log += d));
   let n = 0;
@@ -208,7 +208,7 @@ function startCore() {
 /** Linux's other app: a second Electron window (accessibility on for AT-SPI's run). */
 function startHelper() {
   const args = [self, "--no-sandbox", ...(atspi ? ["--force-renderer-accessibility"] : [])];
-  const p = spawn(process.execPath, args, { env: { ...process.env, DUNEBOT_SELECTION_HELPER: "1", ...(atspi ? { ACCESSIBILITY_ENABLED: "1" } : {}) }, stdio: ["pipe", "pipe", "inherit"] });
+  const p = spawn(process.execPath, args, { env: { ...process.env, HOPE_SELECTION_HELPER: "1", ...(atspi ? { ACCESSIBILITY_ENABLED: "1" } : {}) }, stdio: ["pipe", "pipe", "inherit"] });
   const lines = [];
   let wake = () => {};
   createInterface({ input: p.stdout }).on("line", (l) => {
@@ -240,7 +240,7 @@ const fenced = (out, text) => out.startsWith("[From the text the user selected")
 
 /** A read the user asked for: the exact part, fenced, through the core. */
 function plainRead(r, text, where) {
-  ok(r.answer?.status === "ok" && r.answer.text === text, `${where}: Dune Bot read exactly the selected part (${shown(r.answer)})`);
+  ok(r.answer?.status === "ok" && r.answer.text === text, `${where}: Hope read exactly the selected part (${shown(r.answer)})`);
   ok(r.status === "done" && fenced(r.out, text), `${where}: the agent got it fenced as data (${r.status}: ${JSON.stringify(r.out.slice(0, 160))})`);
 }
 
@@ -267,7 +267,7 @@ function Front($h) {
 }`;
   const words = TEXT.replace(/'/g, "''");
   // WinForms (.NET Framework): its text box is a classic Edit control that UI Automation sees only
-  // through MSAA (no text pattern), so Dune Bot reads it with EM_GETSEL and WM_GETTEXT.
+  // through MSAA (no text pattern), so Hope reads it with EM_GETSEL and WM_GETTEXT.
   const winforms = `param([string]$Step, [string]$Ready)
 Add-Type -AssemblyName System.Windows.Forms
 ${fg}
@@ -324,9 +324,9 @@ $w.Add_ContentRendered({
 `;
   const scripts = { winforms, wpf };
   const form = async (kind, step) => {
-    const ps1 = path.join(os.tmpdir(), `dunebot-selection-live-${kind}.ps1`);
+    const ps1 = path.join(os.tmpdir(), `hope-selection-live-${kind}.ps1`);
     fs.writeFileSync(ps1, scripts[kind]);
-    const ready = path.join(os.tmpdir(), `dunebot-selection-live-${kind}-${step}.ready`);
+    const ready = path.join(os.tmpdir(), `hope-selection-live-${kind}-${step}.ready`);
     fs.rmSync(ready, { force: true });
     const p = spawn("powershell.exe", ["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", ps1, step, ready], { stdio: "inherit" });
     // 120 s: the first window on a fresh runner compiles Front's C# (Add-Type), and once took over
@@ -375,7 +375,7 @@ async function mac(core, tid) {
   const probe = JSON.parse(await addon.selectedText(100));
   if (probe.status === "denied") {
     const r = await core.say(tid, "rsel");
-    ok(r.status === "failed" && r.out.includes("Privacy & Security → Accessibility"), `macOS without Accessibility: Dune Bot says how to turn it on (${JSON.stringify(r.out.slice(0, 120))})`);
+    ok(r.status === "failed" && r.out.includes("Privacy & Security → Accessibility"), `macOS without Accessibility: Hope says how to turn it on (${JSON.stringify(r.out.slice(0, 120))})`);
     ran.push("macOS: Accessibility off for this process, said so (denied), through the core");
     notRun.push("macOS: a real read of TextEdit and the secure field (CI's Mac hasn't given this check Accessibility)");
     return;
@@ -389,7 +389,7 @@ async function mac(core, tid) {
     cancelled: () => false,
     stub: () => false,
   });
-  const file = path.join(os.tmpdir(), "dunebot-selection-live.txt");
+  const file = path.join(os.tmpdir(), "hope-selection-live.txt");
   fs.writeFileSync(file, `${MAC_FIRST}\nA second made-up line.\n`);
   execFileSync("open", ["-a", "TextEdit", file]);
   await wait(3000);

@@ -26,7 +26,6 @@ export function plainForSpeech(md: string): string {
   s = s.replace(/^[ \t]*(#{1,6}|>+|[-*+]|\d{1,3}[.)])[ \t]+/gm, ""); // headings, quotes, list markers
   s = s.replace(/^[ \t]*\|?[ \t:|-]*-[ \t:|-]*\|?[ \t]*$/gm, ""); // table rules
   s = s.replace(/\|/g, ", ");
-  s = s.replace(/\bDunebot\b/gi, "Dune Bot"); // the name is two words (older chats wrote it as one)
   s = s.replace(/(\*\*|__|\*|_|~~)(?=\S)([^\n]*?\S)\1/g, "$2"); // bold, italic, struck
   s = s.replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{2,}/g, "\n");
   return s.replace(/ ([,.!?;:])/g, "$1").trim();
@@ -73,13 +72,13 @@ export type VoiceStream = {
 const coreStream: VoiceStream = {
   open: () =>
     Promise.race([
-      window.dunebot.call("voice.streamOpen").then((r) => (typeof r?.stream === "string" ? r.stream : null)),
+      window.hope.call("voice.streamOpen").then((r) => (typeof r?.stream === "string" ? r.stream : null)),
       new Promise<null>((done) => setTimeout(() => done(null), 4000)),
     ]).catch(() => null),
-  say: (stream, words) => window.dunebot.call("voice.streamSay", { stream, text: words }).then(() => true, () => false),
-  close: (stream) => void window.dunebot.call("voice.streamClose", { stream }).catch(() => {}),
+  say: (stream, words) => window.hope.call("voice.streamSay", { stream, text: words }).then(() => true, () => false),
+  close: (stream) => void window.hope.call("voice.streamClose", { stream }).catch(() => {}),
   listen: (fn) =>
-    window.dunebot.onEvent((m) => {
+    window.hope.onEvent((m) => {
       if (m.event === "voice.audio") fn({ stream: m.stream, audio: m.audio, rate: m.rate });
       else if (m.event === "voice.stream" && m.state !== "open") fn({ stream: m.stream, state: m.state });
     }),
@@ -100,7 +99,7 @@ const QUIET_MS = 1200;
 export type SarvamFetch = (words: string) => Promise<string | null>;
 const fetchSarvam: SarvamFetch = (words) =>
   Promise.race([
-    window.dunebot.call("voice.say", { text: words }).then((r) => (typeof r?.audio === "string" ? r.audio : null)),
+    window.hope.call("voice.say", { text: words }).then((r) => (typeof r?.audio === "string" ? r.audio : null)),
     new Promise<null>((done) => setTimeout(() => done(null), 8000)),
   ]).catch(() => null);
 

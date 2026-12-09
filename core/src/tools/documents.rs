@@ -88,7 +88,7 @@ pub fn by_name(path: &Path) -> Option<Kind> {
 #[derive(Debug, PartialEq)]
 pub enum Found {
     Doc(Kind),
-    /// A document Dune Bot can't read, and why, in the agent's words.
+    /// A document Hope can't read, and why, in the agent's words.
     Refused(String),
     /// Anything else: read_file reads it as text (or says it's binary), as before.
     Other,
@@ -106,10 +106,10 @@ pub fn sniff(head: &[u8], path: &Path) -> Found {
     if head.starts_with(&OLE) {
         return match e.as_str() {
             "doc" | "dot" => Found::Refused(format!(
-                "{name} is an old-style Word document (.doc), which Dune Bot can't read. Open it in Word or Pages and save it as .docx or PDF, then ask again."
+                "{name} is an old-style Word document (.doc), which Hope can't read. Open it in Word or Pages and save it as .docx or PDF, then ask again."
             )),
             "ppt" | "pps" => Found::Refused(format!(
-                "{name} is an old-style PowerPoint file (.ppt), which Dune Bot can't read. Open it in PowerPoint or Keynote and save it as .pptx or PDF, then ask again."
+                "{name} is an old-style PowerPoint file (.ppt), which Hope can't read. Open it in PowerPoint or Keynote and save it as .pptx or PDF, then ask again."
             )),
             // Office keeps a password-protected .docx or .pptx in an OLE file.
             _ if by_name(path).is_some() => Found::Refused(locked(&name)),
@@ -206,7 +206,7 @@ pub fn is_document_file(path: &Path) -> bool {
 
 fn locked(name: &str) -> String {
     format!(
-        "{name} is password-protected, so Dune Bot can't read it (it never tries passwords). The user can open it, save a copy without the password, and ask again."
+        "{name} is password-protected, so Hope can't read it (it never tries passwords). The user can open it, save a copy without the password, and ask again."
     )
 }
 
@@ -330,14 +330,14 @@ impl Fail {
         match self {
             Fail::Locked => locked(name),
             Fail::Damaged => format!("{name} couldn't be read: it looks damaged, or it isn't really {}.", kind.label()),
-            Fail::TooBig => format!("{name} holds too much once unpacked to read safely, so Dune Bot stopped."),
+            Fail::TooBig => format!("{name} holds too much once unpacked to read safely, so Hope stopped."),
             Fail::NoText(_, total, true) => format!(
-                "{name} has {total} {} but no text in {}, probably scanned. Dune Bot can't read text in pictures. If the user opens it on screen, look_at_screen can see the page that's showing.",
+                "{name} has {total} {} but no text in {}, probably scanned. Hope can't read text in pictures. If the user opens it on screen, look_at_screen can see the page that's showing.",
                 plural(*total, unit),
                 if *total == 1 { "it: it's a picture" } else { "them: they're pictures" }
             ),
             Fail::NoText(n, total, false) => format!(
-                "The {} asked for in {name} (of {total}) {} no text: {}, probably scanned. Dune Bot can't read text in pictures.",
+                "The {} asked for in {name} (of {total}) {} no text: {}, probably scanned. Hope can't read text in pictures.",
                 plural(*n, unit),
                 if *n == 1 { "has" } else { "have" },
                 if *n == 1 { "it's a picture" } else { "they're pictures" }
@@ -346,11 +346,11 @@ impl Fail {
             Fail::PastEnd(total) => format!("{name}'s text is {total} characters long, so there's nothing from that start on."),
             Fail::Empty => format!("{name} has no text in it (it may hold only pictures)."),
             Fail::TooSlow => format!(
-                "{name} took too long to read (over {} seconds), so Dune Bot stopped. A smaller page range may work.",
+                "{name} took too long to read (over {} seconds), so Hope stopped. A smaller page range may work.",
                 lim.hard.as_secs()
             ),
-            Fail::Crashed => format!("{name} couldn't be read: Dune Bot's reader failed on it (the file may be damaged)."),
-            Fail::Busy => "Dune Bot is still reading other documents; try again in a moment.".into(),
+            Fail::Crashed => format!("{name} couldn't be read: Hope's reader failed on it (the file may be damaged)."),
+            Fail::Busy => "Hope is still reading other documents; try again in a moment.".into(),
         }
     }
 
@@ -407,9 +407,9 @@ pub async fn read(path: &Path, shown: &str, kind: Kind, size: u64, ask: &Ask) ->
 async fn read_with(path: &Path, shown: &str, kind: Kind, size: u64, ask: &Ask, lim: &Limits) -> Result<String, String> {
     let name = name_of(path);
     if size > lim.file {
-        eprintln!("dunebot-core: read_file: {} not read ({} MB, over the limit)", kind.label(), size / (1024 * 1024));
+        eprintln!("hope-core: read_file: {} not read ({} MB, over the limit)", kind.label(), size / (1024 * 1024));
         return Err(format!(
-            "{name} is {} MB; Dune Bot reads documents up to {} MB.",
+            "{name} is {} MB; Hope reads documents up to {} MB.",
             size.div_ceil(1024 * 1024),
             lim.file / (1024 * 1024)
         ));
@@ -428,7 +428,7 @@ async fn read_with(path: &Path, shown: &str, kind: Kind, size: u64, ask: &Ask, l
     let got = match got {
         Ok(Ok(Ok(g))) => g,
         Ok(Ok(Err(f))) | Err(f) => {
-            eprintln!("dunebot-core: read_file: {} not read ({})", kind.label(), f.kind());
+            eprintln!("hope-core: read_file: {} not read ({})", kind.label(), f.kind());
             return Err(f.say(&name, kind, lim));
         }
         Ok(Err(io)) => return Err(io),
@@ -436,11 +436,11 @@ async fn read_with(path: &Path, shown: &str, kind: Kind, size: u64, ask: &Ask, l
     match present(&name, shown, kind, &got, ask, lim) {
         Ok((text, chars, cut)) => {
             let units = kind.unit().map(|u| format!(", {} {}", got.total, plural(got.total, u))).unwrap_or_default();
-            eprintln!("dunebot-core: read_file: {}{units}, {chars} characters shown{}", kind.label(), if cut { ", cut" } else { "" });
+            eprintln!("hope-core: read_file: {}{units}, {chars} characters shown{}", kind.label(), if cut { ", cut" } else { "" });
             Ok(text)
         }
         Err(f) => {
-            eprintln!("dunebot-core: read_file: {} not read ({})", kind.label(), f.kind());
+            eprintln!("hope-core: read_file: {} not read ({})", kind.label(), f.kind());
             Err(f.say(&name, kind, lim))
         }
     }
@@ -593,7 +593,7 @@ fn present(name: &str, shown: &str, kind: Kind, got: &Got, ask: &Ask, lim: &Limi
             head.push('.');
         } else if let Some(why) = &got.stopped {
             head.push_str(&format!(
-                " Shown: {span}. Dune Bot stopped reading there ({why}). To read on, call read_file again with pages \"{}-{}\".",
+                " Shown: {span}. Hope stopped reading there ({why}). To read on, call read_file again with pages \"{}-{}\".",
                 b + 1,
                 got.last
             ));
@@ -611,7 +611,7 @@ fn present(name: &str, shown: &str, kind: Kind, got: &Got, ask: &Ask, lim: &Limi
         let blanks: Vec<u32> = got.parts.iter().filter(|p| p.blank == Some(NO_TEXT)).map(|p| p.n).collect();
         if !blanks.is_empty() {
             head.push_str(&format!(
-                " {} no text: pictures, probably scanned (Dune Bot can't read text in pictures).",
+                " {} no text: pictures, probably scanned (Hope can't read text in pictures).",
                 numbers(&blanks, u)
             ));
         }

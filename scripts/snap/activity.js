@@ -4,7 +4,7 @@
   const dm = window.__dm;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const waitFor = async (pred, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { if (pred()) return true; await sleep(100); } return false; };
-  const call = window.dunebot.call;
+  const call = window.hope.call;
   await call("schedules.add", { prompt: "List what changed in my notes folder since yesterday", agent: "echo", every: "weekdays", at: 9 * 60 });
   await call("bots.save", { name: "Writer", role: "Turns my notes into a short post", engine: "echo" });
   await dm.startChat("echo", null, "write notes.md\nhello from the snapshot");

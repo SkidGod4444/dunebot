@@ -18,7 +18,7 @@ if not DG:
 data = os.path.join(out, "data"); os.makedirs(data, exist_ok=True)
 err_log = os.path.join(out, "core-stderr.log")
 p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(err_log, "w"),
-                     env=dict(os.environ, DUNEBOT_DATA_DIR=data), text=True, bufsize=1)
+                     env=dict(os.environ, HOPE_DATA_DIR=data), text=True, bufsize=1)
 q = queue.Queue(); seen = []
 threading.Thread(target=lambda: [q.put(json.loads(l)) for l in p.stdout], daemon=True).start()
 n = 0
@@ -86,7 +86,7 @@ check("Hindi without a Sarvam key: not read by Deepgram", "error" in r, r.get("e
 sid = call("voice.streamOpen").get("result", {}).get("stream")
 took = sid and opened(sid)
 check("stream opens", bool(took), f"connected in {took:.2f} s" if took else "")
-first, chunks, err = stream_first_sound(sid, "I'm Dune Bot, and I can look through your files.")
+first, chunks, err = stream_first_sound(sid, "I'm Hope, and I can look through your files.")
 rates = {c.get("rate") for c in chunks}
 secs = sum(len(base64.b64decode(c["audio"])) for c in chunks) / 2 / 24000
 check("stream: English sound within a second", first is not None and first < 1.0, f"first sound {first and round(first, 2)} s, {len(chunks)} chunks, {secs:.1f} s of audio, rate {rates}" if first else err)

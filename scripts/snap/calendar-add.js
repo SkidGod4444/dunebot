@@ -1,17 +1,17 @@
 // A real addition to Apple Calendar and Reminders through the app's core, with the test agent (run
 // by scripts/check_calendar.mjs --add, only after the user said yes; never by the snapshots): one
-// all-day event over two days and one reminder due in 3 minutes, both titled "Dune Bot test (delete
-// me)", allowed on their cards here, then read back by that title. Hands back only Dune Bot's own
+// all-day event over two days and one reminder due in 3 minutes, both titled "Hope test (delete
+// me)", allowed on their cards here, then read back by that title. Hands back only Hope's own
 // answers about those two, email addresses masked. The page is blanked before the picture.
 (async () => {
-  const call = window.dunebot.call;
-  const TITLE = "Dune Bot test (delete me)";
+  const call = window.hope.call;
+  const TITLE = "Hope test (delete me)";
   // check_calendar.mjs --add=event: the event alone (set in the copy it runs).
   const ONLY = null;
   const mask = (s) => String(s ?? "").replace(/[^\s@()"]+@[^\s@()"]+/g, "<email>");
   const t = await call("threads.create", { agent: "echo", cwd: "~" });
   const cards = [];
-  const offCards = window.dunebot.onEvent((m) => {
+  const offCards = window.hope.onEvent((m) => {
     if (m.event !== "approval.request" || m.threadId !== t.id) return;
     const ours = /^(Calendar: new event|Reminders: new reminder) in /.test(m.target ?? "");
     cards.push(mask(m.target));
@@ -20,7 +20,7 @@
   const ended = () =>
     new Promise((resolve) => {
       const timer = setTimeout(() => (off(), resolve("timeout")), 100000);
-      const off = window.dunebot.onEvent((m) => {
+      const off = window.hope.onEvent((m) => {
         if (m.event === "turn.ended" && m.threadId === t.id) {
           clearTimeout(timer);
           off();
@@ -42,8 +42,8 @@
     ["named", "add a test event to my calendar and a test reminder"],
     ["event", `newevt ${JSON.stringify({ title: TITLE, start: day(2), end: day(3) })}`],
     ["reminder", `newrem ${JSON.stringify({ title: TITLE, due })}`],
-    ["event back", `evts ${JSON.stringify({ from: day(2), to: day(3), query: "Dune Bot test (delete me)" })}`],
-    ["reminder back", `rems ${JSON.stringify({ query: "Dune Bot test (delete me)" })}`],
+    ["event back", `evts ${JSON.stringify({ from: day(2), to: day(3), query: "Hope test (delete me)" })}`],
+    ["reminder back", `rems ${JSON.stringify({ query: "Hope test (delete me)" })}`],
   ];
   for (const [step, text] of texts.filter(([s]) => !ONLY || s === "named" || s.startsWith(ONLY))) {
     const done = ended();

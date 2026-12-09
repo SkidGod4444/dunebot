@@ -2,7 +2,7 @@
 /** Whether a voice key (Sarvam, Deepgram) is saved (pages never see the key itself). */
 type SarvamStatus = { saved: boolean; canSave: boolean };
 interface Window {
-  dunebot: {
+  hope: {
     platform: string;
     wayland?: boolean;
     call: (method: string, params?: Record<string, unknown>) => Promise<any>;

@@ -73,7 +73,7 @@ pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Resul
         SEARCH => search(app, thread, args).await,
         READ => read(app, thread, args).await,
         DRAFT => draft(app, thread, args).await,
-        _ => Err(format!("Dune Bot has no tool named \"{name}\".")),
+        _ => Err(format!("Hope has no tool named \"{name}\".")),
     }
 }
 
@@ -154,7 +154,7 @@ async fn draft(app: &App, thread: &Thread, args: &Value) -> Result<String, Strin
         return Err("Give at least one address to send it to (\"to\").".into());
     }
     if to.len() + cc.len() > MAX_RECIPIENTS {
-        return Err(format!("At most {MAX_RECIPIENTS} recipients in a draft from Dune Bot."));
+        return Err(format!("At most {MAX_RECIPIENTS} recipients in a draft from Hope."));
     }
     let subject = args.get("subject").and_then(Value::as_str).unwrap_or("").trim();
     let body = args.get("body").and_then(Value::as_str).unwrap_or("").trim_end();
@@ -163,7 +163,7 @@ async fn draft(app: &App, thread: &Thread, args: &Value) -> Result<String, Strin
         return Err(format!("Give a one-line subject (at most {MAX_SUBJECT} characters)."));
     }
     if body.chars().count() > MAX_BODY {
-        return Err(format!("That's too long for one draft from Dune Bot (at most {MAX_BODY} characters)."));
+        return Err(format!("That's too long for one draft from Hope (at most {MAX_BODY} characters)."));
     }
     if !from.is_empty() && !is_address(from) {
         return Err("\"from\" is one of the user's email addresses, or left out for Mail's default.".into());
@@ -186,7 +186,7 @@ async fn draft(app: &App, thread: &Thread, args: &Value) -> Result<String, Strin
     ))
 }
 
-/// When Dune Bot last opened Mail.
+/// When Hope last opened Mail.
 static OPENED: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
 
 /// How long a just-started Mail may still be loading: on a real Mac with a large mailbox, over 8
@@ -194,7 +194,7 @@ static OPENED: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
 const LOADING: Duration = Duration::from_secs(15 * 60);
 
 /// Mail, opened first if it's closed: in the background (never in front of the user's work). A
-/// slow answer from a Mail that started in the last 15 minutes (by Dune Bot, or by the user: its
+/// slow answer from a Mail that started in the last 15 minutes (by Hope, or by the user: its
 /// process's age) says it's still loading, on a retry too, rather than blaming a permission box.
 async fn mail(input: Value) -> Result<Value, String> {
     let opened = jxa(MacApp::Mail, SCRIPT, &json!({ "op": "mail-open" })).await?;
@@ -271,7 +271,7 @@ fn one_line(s: &str, max: usize) -> String {
     super::notes::one_line(s, max)
 }
 
-/// Mail's script (JavaScript for Automation), as notes.rs's: JSON in argv[0], JSON out, "DUNEBOT: …"
+/// Mail's script (JavaScript for Automation), as notes.rs's: JSON in argv[0], JSON out, "HOPE: …"
 /// refusals. It never sends: no `send` anywhere in it (a test checks).
 const SCRIPT: &str = r#"
 function run(argv) {
@@ -310,13 +310,13 @@ function run(argv) {
       });
       return JSON.stringify({ total: kept.length, messages: messages });
     }
-    throw new Error("DUNEBOT: Mail kept changing while Dune Bot read it (new mail arriving). Try again in a moment.");
+    throw new Error("HOPE: Mail kept changing while Hope read it (new mail arriving). Try again in a moment.");
   }
   if (input.op === "mail-read") {
     // Mail finds an id in any mailbox (an inbox's lookup reaches Sent, Trash, Drafts): only the
     // mailbox searched may be read.
     const box = boxOf(input.mailbox);
-    if (!box.messages.id().includes(input.id)) throw new Error("DUNEBOT: No message with that id in the " + input.mailbox + ". Search again for its id.");
+    if (!box.messages.id().includes(input.id)) throw new Error("HOPE: No message with that id in the " + input.mailbox + ". Search again for its id.");
     const m = box.messages.byId(input.id);
     const list = (r) => { try { return r.address().join(", "); } catch (e) { return ""; } };
     const sent = input.mailbox === "sent";
@@ -332,7 +332,7 @@ function run(argv) {
     if (input.from) {
       const want = input.from.toLowerCase();
       for (const a of Mail.accounts()) for (const e of a.emailAddresses()) if (e.toLowerCase() === want) from = e;
-      if (!from) throw new Error("DUNEBOT: None of the user's Mail accounts has the address " + input.from + ". Leave \"from\" out for Mail's default.");
+      if (!from) throw new Error("HOPE: None of the user's Mail accounts has the address " + input.from + ". Leave \"from\" out for Mail's default.");
     }
     const msg = Mail.OutgoingMessage({ subject: input.subject, content: input.body, visible: false });
     Mail.outgoingMessages.push(msg);
@@ -346,7 +346,7 @@ function run(argv) {
     try { sender = msg.sender(); } catch (e) {}
     return JSON.stringify({ from: sender });
   }
-  throw new Error("DUNEBOT: unknown request");
+  throw new Error("HOPE: unknown request");
 }
 "#;
 

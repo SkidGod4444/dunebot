@@ -148,9 +148,9 @@ fn latest_shot(app: &App, thread: &Thread) -> Result<Shot, String> {
     Ok(shot)
 }
 
-/// How long a highlight stays (`DUNEBOT_POINTER_MS` shortens it for tests).
+/// How long a highlight stays (`HOPE_POINTER_MS` shortens it for tests).
 fn stays() -> Duration {
-    std::env::var("DUNEBOT_POINTER_MS").ok().and_then(|v| v.parse().ok()).map_or(STAYS, Duration::from_millis)
+    std::env::var("HOPE_POINTER_MS").ok().and_then(|v| v.parse().ok()).map_or(STAYS, Duration::from_millis)
 }
 
 async fn point_at(app: &App, thread: &Thread, args: &Value) -> Result<String, String> {

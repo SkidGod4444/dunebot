@@ -10,7 +10,7 @@ KEY = next(l.split("=", 1)[1].strip().strip("'\"") for l in open(key_file) if l.
 data = os.path.join(out, "data"); os.makedirs(data, exist_ok=True)
 err_log = os.path.join(out, "core-stderr.log")
 p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(err_log, "w"),
-                     env=dict(os.environ, DUNEBOT_DATA_DIR=data), text=True, bufsize=1)
+                     env=dict(os.environ, HOPE_DATA_DIR=data), text=True, bufsize=1)
 q = queue.Queue(); seen = []
 threading.Thread(target=lambda: [q.put(dict(json.loads(l), _t=time.time())) for l in p.stdout], daemon=True).start()
 n = 0

@@ -1,4 +1,4 @@
-// find_location's answer straight from the addon (native/dunebot_native.node), asked and waited for
+// find_location's answer straight from the addon (native/hope_native.node), asked and waited for
 // as the app does (electron/main.mjs findLocation): a status the app knows, in the time it waits, and
 // never the place itself in the output (only how far it is from --expect).
 //
@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const addon = createRequire(import.meta.url)(path.join(root, "native", "dunebot_native.node"));
+const addon = createRequire(import.meta.url)(path.join(root, "native", "hope_native.node"));
 const arg = (name) => {
   const i = process.argv.indexOf(name);
   return i > 0 ? process.argv[i + 1] : undefined;

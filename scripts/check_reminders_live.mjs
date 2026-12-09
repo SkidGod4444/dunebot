@@ -2,7 +2,7 @@
 // notification on the screen, so never on anybody's own computer (and not the Mac runner, where a
 // person must allow notifications first). A made-up reminder is set a minute ahead through the core
 // (the test agent's `nudge`); then the app itself (electron/main.mjs: its self-check with
-// DUNEBOT_LIVE_REMINDER, no windows) runs while the core's clock (DUNEBOT_REMINDER_CLOCK) passes that
+// HOPE_LIVE_REMINDER, no windows) runs while the core's clock (HOPE_REMINDER_CLOCK) passes that
 // minute, so the core says it's due and the app's own notify() calls the system. Checked: the call
 // was made and didn't throw; the reminder came due once, on time, and not again after a restart; the
 // database has it shown; no log has its words. Whether a banner appeared can't be checked: what the
@@ -25,13 +25,13 @@ if (process.env.CI !== "true" || process.platform === "darwin") {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 const win = process.platform === "win32";
-const coreBin = process.env.DUNEBOT_CORE || path.join(root, "core", "target", "debug", `dunebot-core${win ? ".exe" : ""}`);
+const coreBin = process.env.HOPE_CORE || path.join(root, "core", "target", "debug", `hope-core${win ? ".exe" : ""}`);
 const electron = createRequire(import.meta.url)("electron"); // Electron itself (its path)
-const data = fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-reminder-live-"));
+const data = fs.mkdtempSync(path.join(os.tmpdir(), "hope-reminder-live-"));
 const clockFile = path.join(data, "clock.txt");
 const setClock = (t) => fs.writeFileSync(clockFile, String(t));
 const TEXT = "Made-up reminder for the CI check: stretch";
-const env = { ...process.env, DUNEBOT_DATA_DIR: data, DUNEBOT_REMINDER_CLOCK: clockFile, DUNEBOT_REMINDER_TICK_MS: "200", DUNEBOT_APPROVAL_MIN_MS: "0" };
+const env = { ...process.env, HOPE_DATA_DIR: data, HOPE_REMINDER_CLOCK: clockFile, HOPE_REMINDER_TICK_MS: "200", HOPE_APPROVAL_MIN_MS: "0" };
 
 let failed = 0;
 const ok = (cond, what) => {
@@ -128,7 +128,7 @@ try {
   const lines = [];
   const args = [root];
   if (process.platform === "linux") args.push("--no-sandbox");
-  appProc = spawn(electron, args, { cwd: root, env: { ...env, DUNEBOT_SELFCHECK: "1", DUNEBOT_LIVE_REMINDER: "1", DUNEBOT_CORE: coreBin }, stdio: ["ignore", "pipe", "pipe"] });
+  appProc = spawn(electron, args, { cwd: root, env: { ...env, HOPE_SELFCHECK: "1", HOPE_LIVE_REMINDER: "1", HOPE_CORE: coreBin }, stdio: ["ignore", "pipe", "pipe"] });
   for (const s of [appProc.stdout, appProc.stderr])
     createInterface({ input: s }).on("line", (l) => {
       lines.push(l);

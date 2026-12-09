@@ -1,7 +1,7 @@
 # Safety
 
-What Dune Bot lets an agent do, what it asks first, and what it never does. Defaults are in
-[Using Dune Bot](guide.md#what-agents-may-do); each is set in **Permissions**.
+What Hope lets an agent do, what it asks first, and what it never does. Defaults are in
+[Using Hope](guide.md#what-agents-may-do); each is set in **Permissions**.
 
 ## Beta
 
@@ -17,7 +17,7 @@ guess): deleting, moving or saving files, admin, shells and interpreters, other 
 speakers, mic or clipboard, network beyond a plain fetch shown on screen (curl/wget uploads, data,
 other methods, saving), changing git, installs and builds, other agents, system settings. Those
 ask, and the card says why ("Asking because rm changes, moves, saves or deletes files"). Home-wide
-walks, `~/Library`, other disks, variables, private files, `/proc`, jq reading `env`, and Dune Bot's
+walks, `~/Library`, other disks, variables, private files, `/proc`, jq reading `env`, and Hope's
 own data always ask. What runs unasked gets a clean environment (PATH, HOME, locale). Pattern
 matching can miss a disguised command, and a plain fetch can carry text in its address. On Windows
 Auto always asks. Scheduled chats always ask.
@@ -25,8 +25,8 @@ Auto always asks. Scheduled chats always ask.
 ## The file tools never touch
 
 whatever the settings: SSH/GPG keys, cloud and package logins,
-keychains, browser profiles, Messages, Mail, Notes, Calendar, Reminders and Shortcuts data, iPhone backups, `.env` files, Dune
-Bot's own data; and while Dune Bot has Full Disk Access, every app's data folder (Safari, chat
+keychains, browser profiles, Messages, Mail, Notes, Calendar, Reminders and Shortcuts data, iPhone backups, `.env` files, Hope's
+own data; and while Hope has Full Disk Access, every app's data folder (Safari, chat
 apps, every app's container). A command
 you allow runs with your full access and can reach these; the card shows it first.
 
@@ -66,7 +66,7 @@ finds a document by itself, or a copy that no longer looks like one.
 "Allow all … in this chat" covers that one action type, in that
 chat only (history window only; the card beside the pointer offers just "Allow once" and "Don't
 allow", by mouse: it never takes keyboard focus). The core refuses any "allow" that arrives within
-half a second of the card appearing (`DUNEBOT_APPROVAL_MIN_MS` changes this for tests), so a stray
+half a second of the card appearing (`HOPE_APPROVAL_MIN_MS` changes this for tests), so a stray
 click or keystroke can't approve a command nobody read.
 
 ## Apple Notes
@@ -75,22 +75,22 @@ click or keystroke can't approve a command nobody read.
 read like an account: only once your own words in the chat name them ("check my notes", "in Apple
 Notes"; a bare "note" doesn't count), never in a scheduled chat or for another bot, and from your
 phone only with its reading switch on. Locked notes stay locked. A new note shows whole on a card
-first, and its text is escaped (no links or pictures). Dune Bot never changes, moves or deletes a
+first, and its text is escaped (no links or pictures). Hope never changes, moves or deletes a
 note: Notes can only rewrite a note's whole body, which turns checklists into plain lists. macOS
-asks once to let Dune Bot control Notes (Automation, no Full Disk Access). The activity log keeps
+asks once to let Hope control Notes (Automation, no Full Disk Access). The activity log keeps
 what was searched for, never a note's text.
 
 ## Messages
 
 (macOS: `search_messages`, `read_messages`, `core/src/macapps/messages.rs`): off until
-you turn on "Read your Messages", and it needs Full Disk Access for Dunebot (the Permissions row
-opens the place). Messages has no scripting for its history, so Dune Bot reads its database
+you turn on "Read your Messages", and it needs Full Disk Access for Hope (the Permissions row
+opens the place). Messages has no scripting for its history, so Hope reads its database
 (`~/Library/Messages/chat.db`) read-only, never copied, decoding the text Messages archives in
 `attributedBody`. Only your own messages named as yours count ("check my messages", "my texts",
 "iMessage"; not "send a message" or "my message"), never from your phone (one-time codes arrive by
 text), never in scheduled chats, and new bots start without it. Agents are told not to repeat a
-code or password unless you asked for it. Dune Bot can't send messages. Full Disk Access opens
-other apps' data to commands too, so while Dune Bot has it, every app's data folder is off limits
+code or password unless you asked for it. Hope can't send messages. Full Disk Access opens
+other apps' data to commands too, so while Hope has it, every app's data folder is off limits
 to the file tools and asks under Auto (without it, macOS guards the private ones itself); turning
 the row off doesn't remove that access (remove it in System Settings).
 
@@ -100,10 +100,10 @@ the row off doesn't remove that access (remove it in System Settings).
 every account in it, under the same rule as Notes: since every account in Mail opens at once, only
 your own mail named as yours counts ("check my email", "in Apple Mail"); "any new emails?" names
 Gmail only. Searches match subjects and senders (Sent: recipients), read in bulk and filtered by
-Dune Bot: Mail's own search takes about a minute over a large inbox, and message text can't be
+Hope: Mail's own search takes about a minute over a large inbox, and message text can't be
 searched quickly. Reading doesn't mark mail read. A draft shows whole on a card (from, to, cc,
-subject, text) and waits in Mail's Drafts: Dune Bot never sends, deletes or moves mail, and drafts
-have no bcc or attachments. If Mail is closed, Dune Bot opens it in the background (never in front).
+subject, text) and waits in Mail's Drafts: Hope never sends, deletes or moves mail, and drafts
+have no bcc or attachments. If Mail is closed, Hope opens it in the background (never in front).
 
 ## Apple Calendar and Reminders
 
@@ -115,7 +115,7 @@ Google Calendar connector ("my calendar", "meetings", "agenda") open Apple Calen
 "reminders" or "to-do" open Reminders. Unlike the others, a schedule you set up may read them when
 its own text names them ("every morning: what's on my calendar today?"); that doesn't carry over
 to the chat afterwards, and schedules still never read mail, notes, messages or connected accounts. A new event or reminder shows whole on a card first; an
-event never invites anyone, and a reminder with a time alerts you then. Dune Bot never changes,
+event never invites anyone, and a reminder with a time alerts you then. Hope never changes,
 completes or deletes either. macOS asks once for each (Privacy & Security › Calendars, Reminders).
 The activity log keeps the dates and words asked for and each addition's card, never what was read.
 
@@ -126,10 +126,10 @@ go through macOS's own `shortcuts` command. In your own chats an agent sees your
 and folders, and runs one by its exact name when your messages say "shortcut" (not "keyboard
 shortcut") or one of them holds every word of its name ("turn on the lights" runs "Lights On"), after you
 allow it on a card, **every time**. A shortcut does whatever it was built to do and
-Dune Bot can't see inside it, so Permissions offers no "Always" for running one and the card no
+Hope can't see inside it, so Permissions offers no "Always" for running one and the card no
 "for this chat"; schedules and new bots can't run one. The card names the shortcut and its folder
 and shows its whole input; what it gives back is fenced as data, and a run is stopped after
-2 minutes. The card guards Dune Bot's own tool: clicks and commands can still open Shortcuts.
+2 minutes. The card guards Hope's own tool: clicks and commands can still open Shortcuts.
 
 ## Your browser's front tab
 
@@ -139,7 +139,7 @@ once per browser). Only once you point at it in the chat: "this", "current" or "
 tab or site ("summarise this page"), or the browser named ("in Safari"); a bare "page" or "link"
 doesn't count. It reads the browser named, else the one in front (asking from the bar gives the
 keyboard back to it), else the only one open; with two open it asks. Never the page's text
-(Chrome and Brave would need "Allow JavaScript from Apple Events", which Dune Bot never turns
+(Chrome and Brave would need "Allow JavaScript from Apple Events", which Hope never turns
 on), never an incognito window in Chrome or Brave, never a browser that isn't open. Safari
 doesn't say whether a window is private, so a private Safari window's address and title can be
 read. An address can hold a sign-in token, so it goes only to the agent: never the activity log.
@@ -157,18 +157,18 @@ Windows' monitor and clipboard-history marks, KDE's `x-kde-passwordManagerHint`)
 and if the marks can't be checked nothing is read. A picture or files: only their kind and size.
 Text is cut at 20,000 characters (saying so) and fenced as data; the activity log and the logs
 get its length only. On Ask, the card shows the whole text to be copied. The app reads it, so if
-macOS asks whether to allow pasting from other apps, it names Dunebot. On Wayland the desktop
+macOS asks whether to allow pasting from other apps, it names Hope. On Wayland the desktop
 shows the clipboard only to the app in front, and the bar closes as a question goes. So a message
-you send from a Dune Bot window (the bar or a chat; typed or said) that names the clipboard has it
+you send from a Hope window (the bar or a chat; typed or said) that names the clipboard has it
 read as it's sent, while that window is still in front, when reading it is on Always (on Ask
-nothing is read before your OK). The agent gets that only if it then reads and no Dune Bot window
+nothing is read before your OK). The agent gets that only if it then reads and no Hope window
 is in front, told it was read as you asked; it's kept for that answer only, never logged. With no
-Dune Bot window in front and nothing read as you asked (Ask, or a question held until the last
-answer ended), Dune Bot doesn't read it: the agent is told it couldn't (not that it's empty), and
+Hope window in front and nothing read as you asked (Ask, or a question held until the last
+answer ended), Hope doesn't read it: the agent is told it couldn't (not that it's empty), and
 to ask for the text in the chat.
 A copy then isn't tried either (GNOME drops it, while Electron says it copied): the agent is told
 nothing was copied, and puts the text in its answer. In front, GNOME takes a copy only after a key
-press or click in a Dune Bot window, which Dune Bot can't see, so the agent is told the copy is
+press or click in a Hope window, which Hope can't see, so the agent is told the copy is
 unconfirmed and puts the text in its answer too. A later read that gives back exactly that text
 is refused as maybe stale (Chromium hands a dropped copy back as if it were there), with the same
 "paste it into the chat". Under XWayland (`--ozone-platform=x11`)
@@ -179,14 +179,14 @@ none of this applies.
 (Microsoft 365, every system, **Beta**: `outlook_…` and `onedrive_…`,
 `core/src/connectors/microsoft.rs`): connect it in Permissions › Connectors, and Microsoft asks in
 your browser which account. Personal accounts (Outlook.com, Hotmail) are the target for now: a
-work or school account may need its admins to approve Dune Bot first, and the row says so. Read
+work or school account may need its admins to approve Hope first, and the row says so. Read
 only when you name it in the chat
 ("in Outlook", "my Hotmail", "on OneDrive", "my work email"): mail, the calendar, OneDrive's files
 (text files, and Excel on a work or school account), fenced as data. **Draft or change email in
 Outlook** and **Add or change Outlook calendar events** ask first, with the whole draft or event
 on the card. It never sends mail (it saves drafts, and never asks Microsoft for Mail.Send), never
 invites anyone, never changes an event with people invited, and never changes OneDrive. It needs
-a Microsoft app registration's client ID: built in (`DUNEBOT_MICROSOFT_CLIENT_ID` at build time)
+a Microsoft app registration's client ID: built in (`HOPE_MICROSOFT_CLIENT_ID` at build time)
 or pasted in Settings; until then it says it isn't set up.
 
 ## The text you've selected
@@ -221,17 +221,17 @@ none. When the system says no, the agent asks you instead.
 
 (Beta; `set_quick_reminder`, `list_quick_reminders`, `cancel_quick_reminder`,
 `core/src/remind.rs`; every system): "remind me in 20 minutes to stretch", "at 5 pm tell me to call
-Mum", "what reminders have I set?", "cancel the stretch one". At the time Dune Bot shows a system
+Mum", "what reminders have I set?", "cancel the stretch one". At the time Hope shows a system
 notification titled "Reminder you set", with your words, and sends a copy to your phone when one is
-paired. Both go out only while this computer is awake and Dune Bot is running (this computer sends
+paired. Both go out only while this computer is awake and Hope is running (this computer sends
 the phone's copy too: a Telegram bot can't send one later by itself), so for one that matters, use
 your phone's own reminders as well. No agent runs then. Times are your local time; the answer says
 the exact time it set and that it needs the computer awake ("Set for 5:00 pm today, Wed 2 Dec. It
-goes off only while Dune Bot is running on this computer; ..."), and a time passed or more than a
+goes off only while Hope is running on this computer; ..."), and a time passed or more than a
 year ahead is refused. At most 200 characters. From your paired phone it needs no switch (like the
 teaching ring). Only in your own chats, never a schedule's or another bot's, so a page an agent
-read can't put a notification on your screen. Kept in the database: one that comes due while Dune
-Bot is closed or the computer asleep shows when it opens, marked "missed, was due 5:00 pm", and
+read can't put a notification on your screen. Kept in the database: one that comes due while Hope
+is closed or the computer asleep shows when it opens, marked "missed, was due 5:00 pm", and
 each shows once. With notifications off it's still set, and the agent says where to turn them on.
 The activity log keeps each one set, cancelled and shown, with its time and words (as for an Apple
 reminder added); the app's and the core's logs never get the words. Apple Reminders stay their own
@@ -244,8 +244,8 @@ chat's latest picture of the screen (`look_at_screen`, at most 3 minutes old); t
 into a point on the screen and moves the pointer there as a hand would (a gentle curve, slow to
 start and stop, 0.5 to 1.4 s), rests a moment, then presses and lets go at a finger's pace; the
 pointer stays there. Moving the mouse on the way stops it without a click. It never clicks
-Dune Bot itself: the app asks macOS which window is frontmost at that point and refuses its own bar,
-windows and menu bar icon; the answer card lets Dune Bot's own clicks through to what's under it
+Hope itself: the app asks macOS which window is frontmost at that point and refuses its own bar,
+windows and menu bar icon; the answer card lets Hope's own clicks through to what's under it
 (it never takes them), so an agent can't answer its own approval cards. The first click
 asks macOS for Accessibility (System Settings opens on it). Agents are told to click with it, not
 with osascript, which can drive any app and so still asks under Auto.
@@ -261,7 +261,7 @@ when stopped. Each picture is good for one mouse action: the next one looks agai
 (`type_text`, `press_keys`) go to the app that has the keyboard, at a
 person's pace (quicker inside words, a beat after a space or a stop). Shortcuts carry their
 modifiers on the key's own events; no modifier key goes down alone, and the ⌥⌘ chord rests while
-Dune Bot types. Before every key the app checks that neither Dune Bot nor one of its windows has
+Hope types. Before every key the app checks that neither Hope nor one of its windows has
 the keyboard (so an agent can't press ⌘↩ on its own card) and that the mouse hasn't moved; either
 stops it. The chat and the activity log keep how many characters were typed, never the text. When
 you close the bar after typing a question, the app you were in gets the keyboard back (as Spotlight
@@ -272,17 +272,17 @@ does), so an agent can type where you were.
 the same tools post the system's own input (SendInput; XTest on X11).
 Shortcuts there use Ctrl, Alt, Shift and Win (an agent's "cmd" means Ctrl), pressed around the key
 as a hand does and always let go. Windows asks nothing, but it silently drops clicks and keys sent
-to an app run as administrator (Task Manager, installers, an admin terminal), so Dune Bot checks
+to an app run as administrator (Task Manager, installers, an admin terminal), so Hope checks
 first and says it can't rather than claiming it did. On Wayland (the default on recent Ubuntu and Fedora) they go through the
 desktop's remote-desktop box instead, asked once (`wayland/`; tried on GNOME). A desktop without
-one doesn't let apps move the pointer or type into other apps, so there Dune Bot says it can't and
+one doesn't let apps move the pointer or type into other apps, so there Hope says it can't and
 the agent tells you what to do instead.
 
 ## Also
 
 - `list_folder` counts a whole folder tree (`deep: true`: files, folders, sizes, the largest files)
 without asking, and agents are told to use it instead of a command.
-- Stop ends the running command, not just the agent's turn. Cards left open when Dune Bot quits come
+- Stop ends the running command, not just the agent's turn. Cards left open when Hope quits come
 back as expired.
 - A replaced file is backed up first (`<data>/journal/<chat>/`).
 - Every attempt is in the Activity log.

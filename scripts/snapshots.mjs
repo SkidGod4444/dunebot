@@ -1,4 +1,4 @@
-// Draws Dunebot's bar, the answer beside the pointer, setup and history windows hidden (never a screen capture) in light and dark,
+// Draws Hope's bar, the answer beside the pointer, setup and history windows hidden (never a screen capture) in light and dark,
 // on whatever system runs it, and saves each as <os>-<view>-<theme>.png plus a .json of where its
 // parts are and how they're drawn. It also checks the bar opens bottom centre and grows upward.
 //
@@ -7,128 +7,131 @@
 // The optional system draws that system's version of the pages (for checking them on a Mac).
 // On Linux, run it under a display: xvfb-run -a node scripts/snapshots.mjs out
 // Compare two systems' results with: python3 scripts/compare_snapshots.py <a> <a-os> <b> <b-os>
-// A packaged build instead of the source: DUNEBOT_SNAPSHOT_APP=<its executable> (it uses its own core).
+// A packaged build instead of the source: HOPE_SNAPSHOT_APP=<its executable> (it uses its own core).
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pointerRun } from "./check_pointer.mjs";
+import { refuseOldSettings } from "../electron/old-app.mjs";
+
+refuseOldSettings(); // DUNEBOT_… settings from before the rename would be skipped without a word
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const out = path.resolve(process.argv[2] ?? "snapshots");
 const as = process.argv[3] ?? "";
 const tag = as || process.platform;
-const packaged = process.env.DUNEBOT_SNAPSHOT_APP;
-const core = path.join(root, "core", "target", "debug", process.platform === "win32" ? "dunebot-core.exe" : "dunebot-core");
+const packaged = process.env.HOPE_SNAPSHOT_APP;
+const core = path.join(root, "core", "target", "debug", process.platform === "win32" ? "hope-core.exe" : "hope-core");
 const electron = path.join(root, "node_modules", "electron", "cli.js");
 if (!packaged && !fs.existsSync(core)) throw new Error(`build the core first (bun run core): ${core}`);
 fs.mkdirSync(out, { recursive: true });
 
 const SHOTS = [
-  ["bar", "bar", { DUNEBOT_SNAPSHOT_PLACE: "1" }],
-  ["caption", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption.js") }],
-  ["caption-markdown", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-markdown.js") }],
-  ["caption-hover", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-hover.js") }],
-  ["caption-long-code", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-long-code.js") }],
+  ["bar", "bar", { HOPE_SNAPSHOT_PLACE: "1" }],
+  ["caption", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption.js") }],
+  ["caption-markdown", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-markdown.js") }],
+  ["caption-hover", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-hover.js") }],
+  ["caption-long-code", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-long-code.js") }],
   // A long answer on its newest lines: the lines above fade under the card's top edge.
-  ["caption-long-answer", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-long-answer.js") }],
-  ["caption-approval-long", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-approval-long.js") }],
-  ["caption-approval-all", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-approval-all.js") }],
-  ["caption-approval", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-approval.js") }],
+  ["caption-long-answer", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-long-answer.js") }],
+  ["caption-approval-long", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-approval-long.js") }],
+  ["caption-approval-all", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-approval-all.js") }],
+  ["caption-approval", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-approval.js") }],
   // The answer card following a scripted pointer, then holding still while a card waits for an OK.
-  ["caption-follow", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-follow.js"), DUNEBOT_SNAPSHOT_FOLLOW: "1" }],
-  ["caption-grab", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-grab.js"), DUNEBOT_SNAPSHOT_FOLLOW: "grab" }],
+  ["caption-follow", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-follow.js"), HOPE_SNAPSHOT_FOLLOW: "1" }],
+  ["caption-grab", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-grab.js"), HOPE_SNAPSHOT_FOLLOW: "grab" }],
   // Sarvam's MP3s play on the built page (blob: audio allowed by its CSP).
-  ["caption-sarvam", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-sarvam.js") }],
+  ["caption-sarvam", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-sarvam.js") }],
   // Sarvam's streamed audio plays through the page's AudioContext as it arrives.
-  ["caption-stream", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-stream.js") }],
-  ["caption-next", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-next.js") }],
-  ["caption-approval-next", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-approval-next.js") }],
-  ["caption-first-line", "caption", { DUNEBOT_SNAPSHOT_WAIT: "100", DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-first-line.js") }],
-  ["caption-held-read", "caption", { DUNEBOT_SNAPSHOT_WAIT: "100", DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-held-read.js") }],
+  ["caption-stream", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-stream.js") }],
+  ["caption-next", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-next.js") }],
+  ["caption-approval-next", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-approval-next.js") }],
+  ["caption-first-line", "caption", { HOPE_SNAPSHOT_WAIT: "100", HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-first-line.js") }],
+  ["caption-held-read", "caption", { HOPE_SNAPSHOT_WAIT: "100", HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-held-read.js") }],
   // The first question of a new chat, spoken from the bar, is read aloud.
-  ["caption-voice-ask", "caption", { DUNEBOT_SNAPSHOT_WAIT: "100", DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-voice-ask.js") }],
+  ["caption-voice-ask", "caption", { HOPE_SNAPSHOT_WAIT: "100", HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-voice-ask.js") }],
   // A card closing just as a new one opens leaves the new one open and read aloud (main and the page).
   // (FOLLOW "show": the scripted pointer and main's show hook only; the follow checks are caption-follow's.)
-  ["caption-reopen", "caption", { DUNEBOT_SNAPSHOT_FOLLOW: "show", DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-reopen.js") }],
+  ["caption-reopen", "caption", { HOPE_SNAPSHOT_FOLLOW: "show", HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-reopen.js") }],
   // The test agent clicks, scrolls, drags, types and presses keys; the app logs it (stand-ins, no real input).
   ["caption-click", "caption", {
-    DUNEBOT_SCREEN_STUB: path.join(root, "electron", "assets", "icon.png"),
-    DUNEBOT_INPUT_STUB: "1",
-    DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-click.js"),
+    HOPE_SCREEN_STUB: path.join(root, "electron", "assets", "icon.png"),
+    HOPE_INPUT_STUB: "1",
+    HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-click.js"),
   }],
   // Teaching: the test agent points at a tab in a stand-in picture, looks again, then clicks under the
-  // highlight (stand-ins); the click must not be refused as Dune Bot's own window (check_pointer.mjs).
+  // highlight (stand-ins); the click must not be refused as Hope's own window (check_pointer.mjs).
   ["pointer", "pointer", {
-    DUNEBOT_SCREEN_STUB: path.join(root, "electron", "assets", "icon.png"),
-    DUNEBOT_INPUT_STUB: "1",
-    DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "pointer.js"),
+    HOPE_SCREEN_STUB: path.join(root, "electron", "assets", "icon.png"),
+    HOPE_INPUT_STUB: "1",
+    HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "pointer.js"),
   }],
   // Dictation: words as if just said (no microphone) typed through the app's stand-in keyboard; then
-  // with Dune Bot's own window holding the keyboard, nothing typed and the card says why.
-  ["caption-dictation", "caption", { DUNEBOT_INPUT_STUB: "1", DUNEBOT_DICTATION_TEST: "1", DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-dictation.js") }],
+  // with Hope's own window holding the keyboard, nothing typed and the card says why.
+  ["caption-dictation", "caption", { HOPE_INPUT_STUB: "1", HOPE_DICTATION_TEST: "1", HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-dictation.js") }],
   ["caption-dictation-refused", "caption", {
-    DUNEBOT_INPUT_STUB: "1",
-    DUNEBOT_DICTATION_TEST: "1",
-    DUNEBOT_SNAPSHOT_KEYBOARD: "ours",
-    DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-dictation.js"),
+    HOPE_INPUT_STUB: "1",
+    HOPE_DICTATION_TEST: "1",
+    HOPE_SNAPSHOT_KEYBOARD: "ours",
+    HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "caption-dictation.js"),
   }],
-  ["bar-held", "bar", { DUNEBOT_SNAPSHOT_HELD: "1", DUNEBOT_SNAPSHOT_WAIT: "100", DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "bar-held.js") }],
+  ["bar-held", "bar", { HOPE_SNAPSHOT_HELD: "1", HOPE_SNAPSHOT_WAIT: "100", HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "bar-held.js") }],
   // Your agents on the screen's edge: every state, the pointer over the one waiting for an OK.
-  ["crew", "crew", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "crew.js") }],
+  ["crew", "crew", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "crew.js") }],
   ["setup", "setup", {}],
   ["main", "main", {}],
-  ["chat", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "chat.js") }],
-  ["chat-fix", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "fixes-chat.js") }],
-  ["chat-markdown", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "markdown.js") }],
-  ["fixes", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "fixes-page.js") }],
-  ["schedules", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "schedules.js") }],
+  ["chat", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "chat.js") }],
+  ["chat-fix", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "fixes-chat.js") }],
+  ["chat-markdown", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "markdown.js") }],
+  ["fixes", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "fixes-page.js") }],
+  ["schedules", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "schedules.js") }],
   // A delete asks first (here on a switched-off schedule), and a draft stays with its chat.
-  ["schedules-delete", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "schedules-delete.js") }],
-  ["toast-focus", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "toast-focus.js") }],
-  ["chat-draft", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "chat-draft.js") }],
+  ["schedules-delete", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "schedules-delete.js") }],
+  ["toast-focus", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "toast-focus.js") }],
+  ["chat-draft", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "chat-draft.js") }],
   // Activity in plain words (a file change you allowed, a schedule and a bot added).
-  ["activity", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "activity.js") }],
-  ["permissions", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions.js") }],
+  ["activity", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "activity.js") }],
+  ["permissions", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions.js") }],
   // Cards for long text: a note of several lines, then one long line, each whole in the card's box (a
   // stand-in osascript, a script with #!, so not on Windows).
   ...(process.platform === "win32" ? [] : [["approval-long", "main", {
-    DUNEBOT_OSASCRIPT: path.join(root, "scripts", "osascript_standin.py"),
-    DUNEBOT_NOTES_LOG: path.join(os.tmpdir(), "dunebot-snap-notes.jsonl"),
-    DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "approval-long.js"),
+    HOPE_OSASCRIPT: path.join(root, "scripts", "osascript_standin.py"),
+    HOPE_NOTES_LOG: path.join(os.tmpdir(), "hope-snap-notes.jsonl"),
+    HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "approval-long.js"),
   }]]),
   // A Shortcuts run's card: its two-line input whole in the box, and no "for this chat" (a stand-in
   // shortcuts command, a script with #!, so not on Windows).
   ...(process.platform === "win32" ? [] : [["approval-shortcut", "main", {
-    DUNEBOT_SHORTCUTS: path.join(root, "scripts", "shortcuts_standin.py"),
-    DUNEBOT_SHORTCUTS_LOG: path.join(os.tmpdir(), "dunebot-snap-shortcuts.jsonl"),
-    DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "approval-shortcut.js"),
+    HOPE_SHORTCUTS: path.join(root, "scripts", "shortcuts_standin.py"),
+    HOPE_SHORTCUTS_LOG: path.join(os.tmpdir(), "hope-snap-shortcuts.jsonl"),
+    HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "approval-shortcut.js"),
   }]]),
   // Settings (bottom of the sidebar, or ⌘,): the look, keys, voice and updates; Permissions keeps every safety control.
-  ["settings", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "settings.js") }],
-  ["permissions-voice", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-voice.js") }],
+  ["settings", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "settings.js") }],
+  ["permissions-voice", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-voice.js") }],
   // Settings › Look: the other theme picked; the window's colours follow (drawn in the one picked).
-  ["permissions-theme", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-theme.js") }],
+  ["permissions-theme", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-theme.js") }],
   // Settings › Keys: the dictation key picker, "Ctrl twice" picked (for keyboards with no right-hand key).
-  ["settings-dictation-key", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "settings-dictation-key.js"), DUNEBOT_SNAPSHOT_APPLE_DICTATION: "1" }],
+  ["settings-dictation-key", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "settings-dictation-key.js"), HOPE_SNAPSHOT_APPLE_DICTATION: "1" }],
   // Settings › Updates: the new-version check turned off and on, and the line once a newer version is known.
-  ["settings-updates", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "settings-updates.js") }],
+  ["settings-updates", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "settings-updates.js") }],
   // Permissions › Bots (three bots, one open in the editor), and the bar's picker with them in it.
-  ["bots", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "bots.js") }],
-  ["bar-bots", "bar", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "bar-bots.js") }],
+  ["bots", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "bots.js") }],
+  ["bar-bots", "bar", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "bar-bots.js") }],
   // New bot: all 15 actions in two groups; it starts with this computer's, none of your accounts'.
-  ["bots-new", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "bots-new.js") }],
+  ["bots-new", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "bots-new.js") }],
   // Permissions › Phone (the Telegram bot): no token; then drawn with a pairing code, and paired.
-  ["permissions-phone", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-phone.js") }],
-  ["permissions-phone-code", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-phone-code.js") }],
-  ["permissions-phone-paired", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-phone-paired.js") }],
-  ["permissions-connectors", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-connectors.js") }],
+  ["permissions-phone", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-phone.js") }],
+  ["permissions-phone-code", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-phone-code.js") }],
+  ["permissions-phone-paired", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-phone-paired.js") }],
+  ["permissions-connectors", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-connectors.js") }],
   // Microsoft 365's form: not set up yet (no Microsoft app built in), the client ID of the user's own
   // app registration and its redirect URI, no secret box (a public client), and the Beta mark.
-  ["permissions-microsoft", "main", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-microsoft.js") }],
+  ["permissions-microsoft", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-microsoft.js") }],
   // The log kept in a file (a test folder per run): the app's lines and the core's, all of them.
-  ["log-file", "caption", { DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "log-file.js") }],
+  ["log-file", "caption", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "log-file.js") }],
 ];
 const problems = [];
 // The New bot editor's chips, a Mac's page (the Mac's own apps: reading in the first group, changes
@@ -138,8 +141,8 @@ const MAC_ONLY = ["notes-read", "notes-write", "mail-read", "mail-draft", "messa
 // The core's default for a new bot, as the page sees it: a Mac drawing another system's page has a
 // core that offers the Mac's apps, which that page doesn't show.
 const botCore = (res) => (res.coreDefault ?? []).filter((k) => res.platform === "darwin" || !MAC_ONLY.includes(k));
-// DUNEBOT_SNAPSHOT_ONLY=caption,caption-stream: just those views.
-const only = process.env.DUNEBOT_SNAPSHOT_ONLY?.split(",").map((s) => s.trim()).filter(Boolean);
+// HOPE_SNAPSHOT_ONLY=caption,caption-stream: just those views.
+const only = process.env.HOPE_SNAPSHOT_ONLY?.split(",").map((s) => s.trim()).filter(Boolean);
 
 for (const theme of ["light", "dark"])
   for (const [name, view, extra] of SHOTS) {
@@ -148,22 +151,22 @@ for (const theme of ["light", "dark"])
     fs.rmSync(file, { force: true });
     const env = {
       ...process.env,
-      DUNEBOT_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-snap-")),
-      DUNEBOT_APPROVAL_MIN_MS: "0",
-      ...(packaged ? {} : { DUNEBOT_CORE: core }),
-      DUNEBOT_SNAPSHOT: file,
-      DUNEBOT_SNAPSHOT_STILL: "1",
-      DUNEBOT_SNAPSHOT_VIEW: view,
-      DUNEBOT_SNAPSHOT_THEME: theme,
+      HOPE_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "hope-snap-")),
+      HOPE_APPROVAL_MIN_MS: "0",
+      ...(packaged ? {} : { HOPE_CORE: core }),
+      HOPE_SNAPSHOT: file,
+      HOPE_SNAPSHOT_STILL: "1",
+      HOPE_SNAPSHOT_VIEW: view,
+      HOPE_SNAPSHOT_THEME: theme,
       // Times on the pages read the same on every system (the digits are tabular).
       TZ: "UTC",
       // Glass can't be captured; every system is drawn on the plain card so they can be compared.
-      DUNEBOT_SNAPSHOT_MATERIAL: "none",
+      HOPE_SNAPSHOT_MATERIAL: "none",
       // The same agents everywhere (the test agent only), found at once.
-      DUNEBOT_CODEMAX: path.join(root, "no-codemax-for-snapshots"),
-      ...(as ? { DUNEBOT_SNAPSHOT_PLATFORM: as } : {}),
+      HOPE_CODEMAX: path.join(root, "no-codemax-for-snapshots"),
+      ...(as ? { HOPE_SNAPSHOT_PLATFORM: as } : {}),
       ...extra,
-      ...(name === "log-file" ? { DUNEBOT_LOG_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-log-")) } : {}),
+      ...(name === "log-file" ? { HOPE_LOG_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "hope-log-")) } : {}),
     };
     const args = packaged ? [] : [electron, "."];
     if (process.platform === "linux") args.push("--no-sandbox"); // containers and CI have no setuid sandbox
@@ -176,7 +179,7 @@ for (const theme of ["light", "dark"])
     }
     let note = "";
     if (log.includes("never held still")) note += " (never held still: taken after 15 s anyway)";
-    if (extra.DUNEBOT_SNAPSHOT_PLACE) {
+    if (extra.HOPE_SNAPSHOT_PLACE) {
       // "bar placed: card 596x60 at 378,794; gap below 24, left 378, right 378"
       const seen = [...log.matchAll(/bar (placed|resized): card (\d+)x(\d+) at -?\d+,-?\d+; gap below (-?\d+), left (-?\d+), right (-?\d+)/g)];
       for (const what of ["placed", "resized"]) {
@@ -252,20 +255,20 @@ for (const theme of ["light", "dark"])
         res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
       } catch {}
       const states = (res?.states ?? []).map((s) => s.state).join(",");
-      const typed = /input: stand-in typing, 19 characters/.test(log);
+      const typed = /input: stand-in typing, 15 characters/.test(log);
       const why = [];
       if (!res?.listening) why.push("the card never said Listening…");
       if (name === "caption-dictation") {
-        if (!typed) why.push("the app never typed (stand-in) the 19 characters");
+        if (!typed) why.push("the app never typed (stand-in) the 15 characters");
         if (states !== "typing,typed") why.push(`the card was told ${states || "nothing"}`);
-        if (!/dictation typed, 19 characters/.test(log)) why.push("no \"dictation typed\" line in the log");
+        if (!/dictation typed, 15 characters/.test(log)) why.push("no \"dictation typed\" line in the log");
       } else {
-        if (typed) why.push("it typed, though Dune Bot's own window had the keyboard");
-        if (!/input: type: Dune Bot's own window has the keyboard/.test(log)) why.push("typeText's refusal isn't in the log");
+        if (typed) why.push("it typed, though Hope's own window had the keyboard");
+        if (!/input: type: Hope's own window has the keyboard/.test(log)) why.push("typeText's refusal isn't in the log");
         if (states !== "typing,refused") why.push(`the card was told ${states || "nothing"}`);
         if (!/own windows/.test(res?.note ?? "")) why.push(`the card showed "${res?.note ?? ""}"`);
       }
-      if (/Hello from Dune Bot/.test(log)) why.push("the words are in the log");
+      if (/Hello from Hope/.test(log)) why.push("the words are in the log");
       if (why.length) problems.push(`${name} ${theme}: ${why.join("; ")} (${JSON.stringify(res)})\n${log.split("\n").filter((l) => /dictation|input/.test(l)).slice(-8).join("\n")}`);
       else note += name === "caption-dictation" ? ` typed (stand-in)${res.typingShown ? ", \"Typing…\" shown" : ""}` : " refused, the card said why";
     }
@@ -437,8 +440,8 @@ for (const theme of ["light", "dark"])
         res.before?.line === false &&
         res.off === "off" &&
         res.on === "on" &&
-        /^Dune Bot 9\.9\.9 is out\./.test(res.line ?? "") &&
-        res.link === "https://github.com/SkidGod4444/dunebot/releases/latest" &&
+        /^Hope 9\.9\.9 is out\./.test(res.line ?? "") &&
+        res.link === "https://github.com/SkidGod4444/hope/releases/latest" &&
         !/updates: /.test(log);
       if (!ok) problems.push(`${name} ${theme}: the updates switch or its line (${JSON.stringify(res)}; log ${log.includes("updates: ") ? "asked GitHub" : "asked nothing"})`);
       else note += " updates: off and on saved; 9.9.9 shown with the releases link; GitHub never asked";
@@ -553,7 +556,7 @@ for (const theme of ["light", "dark"])
       else if (m[1] !== "2" || m[2] !== "0" || m[3] !== "2") problems.push(`${name} ${theme}: streamed ${m[3]}, sarvam read ${m[1]}, ${m[2]} to the system voice`);
       else note += ` streamed 2 of 2, first sound ${m[4]} ms`;
     }
-    if (extra.DUNEBOT_SNAPSHOT_FOLLOW === "grab") {
+    if (extra.HOPE_SNAPSHOT_FOLLOW === "grab") {
       // "grab: held at tick 64 after 60 moves, 0 moves after"
       const m = log.match(/grab: held at tick (\d+) after (\d+) moves, (\d+) moves after/);
       if (!m) problems.push(`${name} ${theme}: no "grab:" line in the log (the card never held still)`);
@@ -565,7 +568,7 @@ for (const theme of ["light", "dark"])
         if (after) problems.push(`${name} ${theme}: moved ${after} times after holding still`);
         note += ` followed ${moves} moves, held at tick ${at}`;
       }
-    } else if (extra.DUNEBOT_SNAPSHOT_FOLLOW === "1") {
+    } else if (extra.HOPE_SNAPSHOT_FOLLOW === "1") {
       // "follow: 148 moves, 3 side changes, 0 on the pointer, 0 off the screen, held for a card 140 ticks with 0 moves"
       const m = log.match(/follow: (\d+) moves, (\d+) side changes, (\d+) on the pointer, (\d+) off the screen, held for a card (\d+) ticks with (\d+) moves/);
       if (!m) problems.push(`${name} ${theme}: no "follow:" line in the log`);
@@ -594,17 +597,17 @@ for (const theme of ["light", "dark"])
     if (name === "log-file") {
       let text = "";
       try {
-        text = fs.readFileSync(path.join(env.DUNEBOT_LOG_DIR, "main.log"), "utf8");
+        text = fs.readFileSync(path.join(env.HOPE_LOG_DIR, "main.log"), "utf8");
       } catch {}
-      fs.rmSync(env.DUNEBOT_LOG_DIR, { recursive: true, force: true });
+      fs.rmSync(env.HOPE_LOG_DIR, { recursive: true, force: true });
       const kept = new Set(text.split(/\r?\n/));
-      const printed = log.split(/\r?\n/).filter((l) => /^\d\d:\d\d:\d\d\.\d{3} dunebot: |^dunebot-core: /.test(l));
+      const printed = log.split(/\r?\n/).filter((l) => /^\d\d:\d\d:\d\d\.\d{3} hope: |^hope-core: /.test(l));
       const missing = printed.filter((l) => !kept.has(l));
       const why = [];
-      if (!/^=== Dune Bot \S+ started /m.test(text)) why.push("no start line in the file");
-      if (!/^\d\d:\d\d:\d\d\.\d{3} dunebot: turn started$/m.test(text)) why.push("no app line (turn started) in the file");
-      if (!/^dunebot-core: a turn crashed/m.test(text)) why.push("no core line (a turn crashed) in the file");
-      if (!/dunebot-core: a turn crashed/.test(log)) why.push("the core's line no longer reaches the app's output");
+      if (!/^=== Hope \S+ started /m.test(text)) why.push("no start line in the file");
+      if (!/^\d\d:\d\d:\d\d\.\d{3} hope: turn started$/m.test(text)) why.push("no app line (turn started) in the file");
+      if (!/^hope-core: a turn crashed/m.test(text)) why.push("no core line (a turn crashed) in the file");
+      if (!/hope-core: a turn crashed/.test(log)) why.push("the core's line no longer reaches the app's output");
       let res = null;
       try {
         res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
@@ -621,7 +624,7 @@ for (const theme of ["light", "dark"])
       // The whole log beside the picture (CI keeps both), for what the last lines don't show.
       fs.writeFileSync(file.replace(/\.png$/, ".log"), log);
       const lines = log.split("\n");
-      const said = lines.filter((l) => /panicked|dunebot-core:/.test(l)).slice(-8);
+      const said = lines.filter((l) => /panicked|hope-core:/.test(l)).slice(-8);
       if (said.length) problems[problems.length - 1] += `\n  core said:\n  ${said.join("\n  ")}`;
       problems[problems.length - 1] += `\n  log's last lines:\n  ${lines.filter((l) => l.trim()).slice(-20).join("\n  ")}`;
     }

@@ -29,7 +29,7 @@ pub async fn serve(app: Arc<App>) -> anyhow::Result<u16> {
         .with_state(app);
     tokio::spawn(async move {
         if let Err(e) = axum::serve(listener, router).await {
-            eprintln!("dunebot-core: tool endpoint stopped: {e}");
+            eprintln!("hope-core: tool endpoint stopped: {e}");
         }
     });
     Ok(port)
@@ -109,8 +109,8 @@ async fn one(app: &Arc<App>, thread_id: &str, m: Value) -> Option<Value> {
         "initialize" => json!({
             "protocolVersion": params.get("protocolVersion").and_then(Value::as_str).unwrap_or("2025-06-18"),
             "capabilities": { "tools": {} },
-            "serverInfo": { "name": "dunebot", "version": env!("CARGO_PKG_VERSION") },
-            "instructions": "Dune Bot's tools act on the user's own computer. Some ask the user first; a declined action must not be retried.",
+            "serverInfo": { "name": "hope", "version": env!("CARGO_PKG_VERSION") },
+            "instructions": "Hope's tools act on the user's own computer. Some ask the user first; a declined action must not be retried.",
         }),
         "ping" => json!({}),
         "tools/list" => json!({ "tools": tools::list_for(app) }),

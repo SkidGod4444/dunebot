@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drives dunebot-wayland through every request inside a headless GNOME session (run.sh starts
+"""Drives hope-wayland through every request inside a headless GNOME session (run.sh starts
 it, with one or more monitors at any scale) and checks each against a real window. screens.py
 answers GNOME's box the way a person would (a Clutter pointer made through Shell.Eval) and says
 where the screens and windows are. Test-only.
@@ -223,12 +223,12 @@ def frame(h, node, name):
 
 
 # Outside OUT: CI uploads OUT, and a light's real name ("input9::capslock") has colons it refuses.
-LEDS = tempfile.mkdtemp(prefix="dunebot-leds-")
+LEDS = tempfile.mkdtemp(prefix="hope-leds-")
 
 
 def main():
     os.makedirs(LEDS, exist_ok=True)
-    os.environ["DUNEBOT_WL_LEDS"] = LEDS
+    os.environ["HOPE_WL_LEDS"] = LEDS
     ev("Main.overview.hide(); 'ok'")
     mons = screens("monitors")
     print("monitors:", json.dumps(mons), flush=True)
@@ -345,7 +345,7 @@ def main():
 
     # 4b. Caps Lock. GNOME 49.5 and later tell libei the keyboard's state (Caps Lock, the layout in
     # use): the helper says it read it from the desktop. Before that the helper reads the keyboard's
-    # Caps Lock light (DUNEBOT_WL_LEDS: a folder laid out like /sys/class/leds, which a container
+    # Caps Lock light (HOPE_WL_LEDS: a folder laid out like /sys/class/leds, which a container
     # lacks; the test sets the light as a keyboard's would be). No light: said so. Either way the
     # text typed with Caps Lock on must arrive as asked.
     keys(h, *tap(CAPS))

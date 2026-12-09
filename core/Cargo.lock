@@ -524,32 +524,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dunebot-core"
-version = "0.2.0"
-dependencies = [
- "anyhow",
- "axum",
- "chrono",
- "cpal",
- "dirs",
- "futures-util",
- "libc",
- "libloading",
- "lopdf",
- "quick-xml",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tokio",
- "tokio-tungstenite",
- "ureq",
- "uuid",
- "whisper-rs",
- "zip",
-]
-
-[[package]]
 name = "ecb"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -732,6 +706,32 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a596f1b20ed2cc5ecac41a164aaebc7258057060f06c0cf7a2ba3991ee7990fb"
 dependencies = [
  "hashbrown",
+]
+
+[[package]]
+name = "hope-core"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "chrono",
+ "cpal",
+ "dirs",
+ "futures-util",
+ "libc",
+ "libloading",
+ "lopdf",
+ "quick-xml",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "tokio-tungstenite",
+ "ureq",
+ "uuid",
+ "whisper-rs",
+ "zip",
 ]
 
 [[package]]

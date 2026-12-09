@@ -47,7 +47,7 @@ REMINDERS = [
 
 class Core:
     def __init__(self):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0", DUNEBOT_CALENDAR_STANDIN="1")
+        env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0", HOPE_CALENDAR_STANDIN="1")
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.cards = []; self.decision = "deny"
@@ -151,7 +151,7 @@ check("not a date: refused first", status == "failed" and "YYYY-MM-DD" in out an
 
 c.status = "denied"
 tool, status, out = c.send(chat, cmd("evts", **{"from": "2026-12-03"}))
-check("macOS refusing: where to allow it", status == "failed" and "Privacy & Security → Calendars → Dunebot" in out, f"{out[:160]!r}")
+check("macOS refusing: where to allow it", status == "failed" and "Privacy & Security → Calendars → Hope" in out, f"{out[:160]!r}")
 c.status = "write-only"
 tool, status, out = c.send(chat, cmd("evts", **{"from": "2026-12-03"}))
 check("add-only access: how to give full access", status == "failed" and "add to Calendar but not see it" in out, f"{out[:160]!r}")
@@ -235,7 +235,7 @@ check("Permissions lists all four, Mac-only", all(modes.get(k, {}).get("mode") =
       f"{ {k: modes.get(k) for k in want} }")
 c.close()
 
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action like 'apple-calendar-%' or action like 'reminders-%'").fetchall()
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute("select action, target, decision, detail from ledger where action like 'apple-calendar-%' or action like 'reminders-%'").fetchall()
 flat = json.dumps(rows)
 check("the activity log has the reads and the additions", any(r[0] == "apple-calendar-read" and r[2] == "allowed (always)" for r in rows)
       and any(r[0] == "apple-calendar-write" and r[2] == "approved once" for r in rows) and any(r[0] == "reminders-write" for r in rows)

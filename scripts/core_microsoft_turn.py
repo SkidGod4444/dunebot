@@ -1,10 +1,10 @@
 """Microsoft 365 through the core (core/src/connectors/microsoft.rs), with this script playing Microsoft:
 its sign-in (PKCE, rotating refresh tokens) and Graph, on 127.0.0.1, with made-up mail, events and
-files, never anyone's real account. The core is pointed at it with DUNEBOT_MICROSOFT_STANDIN. Through
+files, never anyone's real account. The core is pointed at it with HOPE_MICROSOFT_STANDIN. Through
 the test agent:
  - with no Microsoft app built in and no client ID pasted, connecting says plainly it isn't set up,
    and Microsoft isn't asked; Settings shows the redirect URI to register and wants no secret;
- - a work or school account whose admins must approve Dune Bot first (Microsoft's AADSTS65001)
+ - a work or school account whose admins must approve Hope first (Microsoft's AADSTS65001)
    is told so in plain words, not Microsoft's error;
  - with a client ID: the sign-in page is Microsoft's, with the scopes asked for (never Mail.Send),
    and the browser comes back to http://localhost:<port>/callback (this system's own localhost);
@@ -157,7 +157,7 @@ direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 class Core:
     def __init__(self):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0", DUNEBOT_MICROSOFT_STANDIN=STANDIN)
+        env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0", HOPE_MICROSOFT_STANDIN=STANDIN)
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.decision = "deny"; self.cards = []; self.events = []
@@ -226,7 +226,7 @@ c = Core()
 # ---------- not set up, then signing in ----------
 a = c.account()
 check("Settings: Microsoft 365, the user's own client ID, no secret, the redirect URI to register", a["label"] == "Microsoft 365" and a["needs"] == "client"
-      and a["secret"] == "none" and a["redirect"] == "http://localhost/callback" and "isn't set up in this copy of Dune Bot yet" in a["help"], f"{a}")
+      and a["secret"] == "none" and a["redirect"] == "http://localhost/callback" and "isn't set up in this copy of Hope yet" in a["help"], f"{a}")
 c.call("connectors.connect", source="microsoft")
 a = c.settled()
 check("no client ID: says plainly it isn't set up; Microsoft not asked", a["state"] == "off" and "isn't set up" in (a.get("error") or "") and not MS.forms and not MS.requests, f"{a}")
@@ -249,11 +249,11 @@ def sign_in():
     return url, q, page
 
 MS.token_error = {"error": "invalid_grant", "error_codes": [65001],
-                  "error_description": f"AADSTS65001: The user or administrator has not consented to use the application with ID '{CLIENT}' named 'Dune Bot'."}
+                  "error_description": f"AADSTS65001: The user or administrator has not consented to use the application with ID '{CLIENT}' named 'Hope'."}
 sign_in()
 a = c.settled()
-check("a work account whose admins must approve Dune Bot: told so plainly", a["state"] == "off"
-      and a.get("error") == "Your work or school account's admins have to approve Dune Bot before it can connect. Personal Microsoft accounts work without that.", f"{a.get('error')!r}")
+check("a work account whose admins must approve Hope: told so plainly", a["state"] == "off"
+      and a.get("error") == "Your work or school account's admins have to approve Hope before it can connect. Personal Microsoft accounts work without that.", f"{a.get('error')!r}")
 MS.token_error = None
 MS.forms.clear()
 
@@ -261,7 +261,7 @@ url, q, page = sign_in()
 check("the sign-in page: Microsoft's, the scopes asked for, never Mail.Send, pick an account", url.startswith(f"{STANDIN}/common/oauth2/v2.0/authorize?")
       and q.get("scope") == "offline_access User.Read Mail.ReadWrite Calendars.ReadWrite Files.Read" and q.get("prompt") == "select_account"
       and q.get("client_id") == CLIENT and q.get("code_challenge_method") == "S256" and q.get("redirect_uri", "").startswith("http://localhost:"), url)
-check("the browser comes back to this system's own localhost", "Dune Bot is connected" in page, page[:120])
+check("the browser comes back to this system's own localhost", "Hope is connected" in page, page[:120])
 a = c.settled()
 check("connected, named from Graph, nine tools", a["state"] == "connected" and a["account"] == "me@contoso.example" and a["tools"] == 9, f"{a}")
 check("a public client: no client secret is ever sent", MS.forms and all("client_secret" not in f for f in MS.forms), f"{MS.forms}")
@@ -338,7 +338,7 @@ check("a new bot can't change Outlook", "outlook-mail-write" not in bot.get("may
 mine = c.chat()
 c.send(mine, "check my outlook")
 c.send(mine, "ask Helper " + ms("find"))
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select detail from ledger where action = 'microsoft-account' and decision = 'blocked (not asked)'").fetchall()
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute("select detail from ledger where action = 'microsoft-account' and decision = 'blocked (not asked)'").fetchall()
 check("another bot's turn never reads it", len(MS.requests) == before and any("Another bot handed this over" in r[0] for r in rows), f"{rows[-2:]}")
 
 # ---------- a token Graph stops taking ----------
@@ -362,12 +362,12 @@ server.shutdown()
 
 # ---------- what's left behind ----------
 check("nothing was ever sent", MS.sends == 0 and not [r for r in MS.requests if "send" in r.lower()], f"{MS.sends}")
-flat = json.dumps(sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger").fetchall())
+flat = json.dumps(sqlite3.connect(os.path.join(data, "hope.db")).execute("select action, target, decision, detail from ledger").fetchall())
 words = [INJECTION, "Can we meet", "Thursday?", "Priya Shah", "Board review", "Standup", "Room 4", "Marketing", "Q3 budget"]
 check("the activity log holds no word of the mail, events or files", not [x for x in words if x in flat], [x for x in words if x in flat])
 log = open(os.path.join(data, "core-stderr.log"), encoding="utf-8", errors="replace").read()
 check("the core's log holds none either", not [x for x in words if x in log], [x for x in words if x in log])
-db = "".join(open(os.path.join(data, f), "rb").read().decode("latin-1") for f in os.listdir(data) if f.startswith("dunebot.db"))
+db = "".join(open(os.path.join(data, f), "rb").read().decode("latin-1") for f in os.listdir(data) if f.startswith("hope.db"))
 check("no token in the activity log, the core's log or the database", not [t for t in MS.issued if t in flat or t in log or t in db])
 print("ALL PASS" if all(results) else f"{results.count(False)} FAILED")
 sys.exit(0 if all(results) else 1)

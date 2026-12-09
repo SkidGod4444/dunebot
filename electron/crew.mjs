@@ -2,7 +2,7 @@
 // crew-place.mjs says where). Who's there and how they look is the page's; this keeps the window:
 //
 // - Only as big as the characters, and click-through except on them: clicks between and around
-//   them go to the app underneath. While Dune Bot clicks, scrolls or drags for an agent it's
+//   them go to the app underneath. While Hope clicks, scrolls or drags for an agent it's
 //   click-through everywhere (main.mjs counts it as passing in its own-window check, as the card).
 // - Never in a picture of the screen an agent takes: hidden meanwhile (whileHidden), on every system.
 //   (Content protection would hide it from the user's own recordings too, and macOS ignores it.)
@@ -44,7 +44,7 @@ export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPrefere
   let coverPoll = null;
   const watchesFullScreen = platform === "win32" && typeof fullScreenInFront === "function";
   let wantsMouse = false; // the pointer is on a character (the page says so)
-  let busy = 0; // Dune Bot is using the mouse for an agent
+  let busy = 0; // Hope is using the mouse for an agent
   let holds = 0; // pictures being taken
   let overSlot = false; // Linux (X11): the pointer is on a character (main looked)
   let poll = null;
@@ -78,7 +78,7 @@ export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPrefere
       hasShadow: false, // the characters draw their own
       alwaysOnTop: true,
       focusable: false,
-      acceptFirstMouse: true, // a click on a character works without first activating Dune Bot
+      acceptFirstMouse: true, // a click on a character works without first activating Hope
       ...(mac ? { type: "panel" } : {}),
       webPreferences: { ...webPreferences, backgroundThrottling: false },
     });
@@ -183,7 +183,7 @@ export function createCrew({ BrowserWindow, screen, ipcMain, pageUrl, webPrefere
       win.webContents.send("crew:edge", edge);
       sync();
     },
-    /** Dune Bot is using the mouse for an agent (`on`), or done: click-through meanwhile. */
+    /** Hope is using the mouse for an agent (`on`), or done: click-through meanwhile. */
     pointerBusy(on) {
       busy = Math.max(0, busy + (on ? 1 : -1));
       applyMouse();

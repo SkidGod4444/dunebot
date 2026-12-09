@@ -20,7 +20,7 @@ results = []
 
 class Core:
     def __init__(self, **more):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0", DUNEBOT_OSASCRIPT=standin, DUNEBOT_NOTES_LOG=calls, **more)
+        env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0", HOPE_OSASCRIPT=standin, HOPE_NOTES_LOG=calls, **more)
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.cards = []; self.decision = "deny"
@@ -123,7 +123,7 @@ c.close()
 reached()
 
 # Mail closed and slow to load: opened in the background, and the answer says it's loading.
-c = Core(DUNEBOT_STANDIN_MAIL_CLOSED="1", DUNEBOT_MACAPPS_WAIT_SECS="2")
+c = Core(HOPE_STANDIN_MAIL_CLOSED="1", HOPE_MACAPPS_WAIT_SECS="2")
 chat = c.chat()
 c.send(chat, "check my email")
 tool, status, out = c.send(chat, "findmail invoice")
@@ -134,7 +134,7 @@ tool, status, out = c.send(chat, "findmail invoice")
 check("asked again while it loads: still \"still loading\"", status == "failed" and "still loading" in out and "click OK" not in out, f"{out[:140]!r}")
 c.close()
 
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action like 'mail-%'").fetchall()
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute("select action, target, decision, detail from ledger where action like 'mail-%'").fetchall()
 flat = json.dumps(rows)
 check("the activity log has the reads and the draft", any(r[0] == "mail-read" and r[2] == "allowed (always)" for r in rows) and any(r[0] == "mail-draft" and r[2] == "approved once" for r in rows)
       and any(r[2] == "blocked (not asked)" for r in rows), f"rows={rows[:3]}")

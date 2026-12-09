@@ -3,12 +3,12 @@
 // Hands back counts and shapes only: never what an event or reminder says. The page is blanked
 // before the picture is taken.
 (async () => {
-  const call = window.dunebot.call;
+  const call = window.hope.call;
   const t = await call("threads.create", { agent: "echo", cwd: "~" });
   const ended = () =>
     new Promise((resolve) => {
       const timer = setTimeout(() => (off(), resolve("timeout")), 100000);
-      const off = window.dunebot.onEvent((m) => {
+      const off = window.hope.onEvent((m) => {
         if (m.event === "turn.ended" && m.threadId === t.id) {
           clearTimeout(timer);
           off();
@@ -55,7 +55,7 @@
       readOnly: (out.match(/; read-only\)/g) ?? []).length,
       listsLine: /\n\nLists: /.test(out),
       none: /\nNo (events|reminders)/.test(out),
-      // Dune Bot's own refusals only (never text from the calendar).
+      // Hope's own refusals only (never text from the calendar).
       error: tool?.meta?.status === "failed" ? out.slice(0, 200) : undefined,
     });
   }

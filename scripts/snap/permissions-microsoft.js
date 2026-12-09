@@ -31,7 +31,7 @@
     found: !!row,
     form: !!input,
     secretBox: !!row?.querySelector('input[type="password"]'),
-    notSetUp: texts.some((t) => t.startsWith("Microsoft 365 isn't set up in this copy of Dune Bot yet")),
+    notSetUp: texts.some((t) => t.startsWith("Microsoft 365 isn't set up in this copy of Hope yet")),
     redirect: row?.querySelector("code")?.textContent ?? null,
     beta: [...(row?.querySelectorAll("span") ?? [])].some((s) => s.textContent === "Beta"),
     betaNote: texts.includes("Beta: new, and so far tried only on test machines."),

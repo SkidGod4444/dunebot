@@ -1,11 +1,11 @@
 //! Apple Messages (iMessage and texts on this Mac): search and read, never send. Messages has no
 //! scripting for its history, so this reads Messages' own database (~/Library/Messages/chat.db),
 //! opened read-only for each request and never copied. macOS keeps that file from any app without
-//! Full Disk Access, which the user gives Dunebot in System Settings, and "Read your Messages" starts
+//! Full Disk Access, which the user gives Hope in System Settings, and "Read your Messages" starts
 //! off (Never). Read under the accounts' rule (asked.rs: only when the user names their own
 //! messages in this chat), and never from the phone: one-time codes and bank alerts come by text.
 //!
-//! DUNEBOT_MESSAGES_DB: another database with Messages' tables (tests, on any system).
+//! HOPE_MESSAGES_DB: another database with Messages' tables (tests, on any system).
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -37,7 +37,7 @@ const APPLE_EPOCH: i64 = 978_307_200;
 
 /// The test database, when set.
 pub fn db_override() -> Option<PathBuf> {
-    std::env::var("DUNEBOT_MESSAGES_DB").ok().filter(|s| !s.is_empty()).map(PathBuf::from)
+    std::env::var("HOPE_MESSAGES_DB").ok().filter(|s| !s.is_empty()).map(PathBuf::from)
 }
 
 fn db_path() -> Option<PathBuf> {
@@ -52,7 +52,7 @@ pub fn tools() -> Vec<Value> {
     vec![
         json!({
             "name": SEARCH,
-            "description": "Search the user's Messages on this Mac (iMessage and texts, every conversation) for messages containing all the given words, in the text, the sender's number or address, or the conversation's name; with no words, the most recent messages. Only when the user asked about their own messages in this conversation (\"check my messages\", \"my texts\", \"in iMessage\"); otherwise it's refused and you say how to ask. Returns each message's id, when, who sent it (\"me\", or a number or address: contacts' names aren't available) and its conversation, with a snippet. Then read_messages for the conversation around one. Never repeat a one-time code, password or bank detail from a message unless the user asked for that very thing. Dune Bot can't send messages.",
+            "description": "Search the user's Messages on this Mac (iMessage and texts, every conversation) for messages containing all the given words, in the text, the sender's number or address, or the conversation's name; with no words, the most recent messages. Only when the user asked about their own messages in this conversation (\"check my messages\", \"my texts\", \"in iMessage\"); otherwise it's refused and you say how to ask. Returns each message's id, when, who sent it (\"me\", or a number or address: contacts' names aren't available) and its conversation, with a snippet. Then read_messages for the conversation around one. Never repeat a one-time code, password or bank detail from a message unless the user asked for that very thing. Hope can't send messages.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -81,7 +81,7 @@ pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Resul
             may_read(app, thread, "Messages: counts only", "how many messages, and whether their text reads").await?;
             Ok(tokio::task::spawn_blocking(status).await.map_err(|e| e.to_string())??.to_string())
         }
-        _ => Err(format!("Dune Bot has no tool named \"{name}\".")),
+        _ => Err(format!("Hope has no tool named \"{name}\".")),
     }
 }
 
@@ -288,12 +288,12 @@ fn around(id: i64) -> Result<(Vec<Msg>, String), String> {
     Ok((msgs, name))
 }
 
-const NO_ACCESS: &str = "macOS keeps Messages from Dune Bot until the user gives it Full Disk Access: System Settings → Privacy & Security → Full Disk Access → turn on Dunebot (add it with + if it's not listed), then quit and reopen Dune Bot. Tell the user; don't look for the messages another way.";
+const NO_ACCESS: &str = "macOS keeps Messages from Hope until the user gives it Full Disk Access: System Settings → Privacy & Security → Full Disk Access → turn on Hope (add it with + if it's not listed), then quit and reopen Hope. Tell the user; don't look for the messages another way.";
 
 /// Messages' database, read-only, or why not. A file that's there but won't open means macOS is
 /// keeping it (no Full Disk Access).
 fn open() -> Result<Connection, String> {
-    let path = db_path().ok_or("Dune Bot can't find the user's home folder.")?;
+    let path = db_path().ok_or("Hope can't find the user's home folder.")?;
     if let Err(e) = std::fs::metadata(&path) {
         return Err(if e.kind() == std::io::ErrorKind::NotFound {
             "This Mac has no Messages history (Messages isn't set up on it).".into()

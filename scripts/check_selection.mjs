@@ -1,5 +1,5 @@
 // The app's side of the selected text (electron/selection.mjs), with a fake addon and a fake
-// clipboard shaped like Electron 45's (never the real ones): the addon's answer passed on; Dune Bot
+// clipboard shaped like Electron 45's (never the real ones): the addon's answer passed on; Hope
 // in front, asked once more; no addon; Linux's AT-SPI first, then PRIMARY (`clipboard.selection`,
 // read asynchronously, as Electron 45 has it); a password field or one AT-SPI can't vouch for never
 // falls back to PRIMARY; Wayland's nothing is "unknown"; a broken answer is an error, never a crash;
@@ -48,7 +48,7 @@ await read({ addon: a, platform: "win32" });
 check(`asks the addon for a little over the core's 20,000 (${MAX})`, a.max === MAX && MAX > 20_000, a.max);
 const own = addon({ status: "own" }, { status: "ok", text: WORDS, app: "WINWORD" });
 r = await read({ addon: own, platform: "win32" });
-check("Dune Bot in front (the bar closing): asked once more", own.calls === 2 && r.text === WORDS, r);
+check("Hope in front (the bar closing): asked once more", own.calls === 2 && r.text === WORDS, r);
 r = await read({ addon: null, platform: "win32" });
 check("no addon: unsupported", r.status === "unsupported", r);
 r = await read({ addon: addon({ status: "password", app: "KeePass" }), platform: "win32" });

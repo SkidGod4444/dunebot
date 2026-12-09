@@ -2,7 +2,7 @@
 // `input.do` kinds "point" and "unpoint"): a white ring with a short label around the control the
 // user should use next, in a window of its own (ui/src/Pointer.tsx draws it). The window is
 // see-through, always on top, never focusable and always click-through (setIgnoreMouseEvents without
-// forwarding), so the user's clicks, and Dune Bot's own, go straight through it to the app under it.
+// forwarding), so the user's clicks, and Hope's own, go straight through it to the app under it.
 // main.mjs keeps it out of pictures of the screen (whileHidden) and out of its own-window check (is).
 //
 // Wayland doesn't let an app put a window where it wants, so pointing isn't available there and no
@@ -116,7 +116,7 @@ export function createPointer({ BrowserWindow, screen, ipcMain, pageUrl, webPref
   async function point(m) {
     if (wayland) throw new Error(WAYLAND);
     const [x, y, width, height] = ["x", "y", "width", "height"].map((k) => Number(m[k]));
-    if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) throw new Error("Dune Bot couldn't point there: no place was given.");
+    if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) throw new Error("Hope couldn't point there: no place was given.");
     const label = String(m.label ?? "").replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
     const n = Number(m.gen) || 0;
     const box = { x, y, width, height };
@@ -139,7 +139,7 @@ export function createPointer({ BrowserWindow, screen, ipcMain, pageUrl, webPref
     if (!up || gen !== n) return; // cleared or replaced meanwhile
     if (!ok) {
       up = false;
-      throw new Error("Dune Bot couldn't draw the highlight. Tell the user where it is in words instead.");
+      throw new Error("Hope couldn't draw the highlight. Tell the user where it is in words instead.");
     }
     drawn = true;
     sync();

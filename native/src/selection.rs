@@ -5,8 +5,8 @@
 //!
 //! - macOS: Accessibility, the permission this app already holds for clicks (`ax::element_at` uses
 //!   it too), so macOS asks nothing new. The front app's focused element and its `AXSelectedText`,
-//!   or a web page's selected text marker range. When Dune Bot's own window is in front, the app
-//!   right behind it (the user asked from Dune Bot's chats about what they selected there).
+//!   or a web page's selected text marker range. When Hope's own window is in front, the app
+//!   right behind it (the user asked from Hope's chats about what they selected there).
 //! - Windows: UI Automation. The focused element's TextPattern selection (or a parent's). A classic
 //!   Edit control that UI Automation shows without one (a WinForms text box answers through MSAA) is
 //!   read with EM_GETSEL and WM_GETTEXT instead: still no keys, never a password box.
@@ -19,7 +19,7 @@
 //!
 //! `status`: "ok" (`text`, `length` or `more`, `app`), "empty" (nothing selected), "password",
 //! "unchecked" (couldn't tell whether it's a password field), "unshared" (the app doesn't share its
-//! selection), "own" (Dune Bot is in front), "denied" (macOS: Accessibility is off for Dune Bot),
+//! selection), "own" (Hope is in front), "denied" (macOS: Accessibility is off for Hope),
 //! "none" (Linux: AT-SPI had nothing to say), "error".
 
 use serde_json::{Value, json};
@@ -241,7 +241,7 @@ pub mod mac {
     }
 
     /// The app of the frontmost ordinary window that isn't `own`'s (-1: none): the app the user was
-    /// in before Dune Bot's window.
+    /// in before Hope's window.
     fn app_behind(own: i64) -> i64 {
         unsafe {
             // On-screen windows only, without the desktop's, front to back.

@@ -1,6 +1,6 @@
-# Dunebot demo
+# Hope demo
 
-An animated mock of Dunebot for a launch page or the README. It is not part of the app: nothing here is built, packaged or tested with Dunebot, and the app does not import it.
+An animated mock of Hope for a launch page or the README. It is not part of the app: nothing here is built, packaged or tested with Hope, and the app does not import it.
 
 What it shows, in about 18 seconds. It plays once and holds on the result, because the files it deletes could only come back with no cause:
 
@@ -16,7 +16,7 @@ The strings on the bar and the card are the app's own (`ui/src/Bar.tsx`, `Captio
 
 The kit's brand logos (`kit/brands/`) aren't in this repo: other companies' marks, kept on the
 author's machine. `kit/index.ts` and `parts/BrandMark.tsx` import them, so a fresh clone needs a
-`kit/brands/index.ts` that exports `brandMarks` (an empty registry is enough; the Dune Bot film
+`kit/brands/index.ts` that exports `brandMarks` (an empty registry is enough; the Hope film
 doesn't use any logo).
 
 ```sh
@@ -32,15 +32,15 @@ Below 600 px wide it switches to a phone layout: no folder window, the card cent
 `scripts/film.mjs` drives the installed Google Chrome headless and writes PNGs (stills and contact sheets, no video):
 
 ```sh
-node scripts/film.mjs "http://127.0.0.1:5198/?capture=dunebot" --gate                # the rehearsal gate, wide
-node scripts/film.mjs "http://127.0.0.1:5198/?capture=dunebot" --gate --width 390    # phone width
-node scripts/film.mjs "http://127.0.0.1:5198/?capture=dunebot" --at approval --delay 1200 --still --out poster.png
+node scripts/film.mjs "http://127.0.0.1:5198/?capture=hope" --gate                # the rehearsal gate, wide
+node scripts/film.mjs "http://127.0.0.1:5198/?capture=hope" --gate --width 390    # phone width
+node scripts/film.mjs "http://127.0.0.1:5198/?capture=hope" --at approval --delay 1200 --still --out poster.png
 ```
 
 `poster.png` is that still: the ask, for a README or a page that can't run the scene.
 
 ## Files
 
-- `examples/dunebot/` — the scene (`index.tsx`) and its look (`dunebot.css`).
+- `examples/hope/` — the scene (`index.tsx`) and its look (`hope.css`).
 - `kit/`, `scripts/`, `playground/` — the Stageshow kit and its filming tools, copied unchanged except a smaller playground (MIT, see `LICENSE` and `NOTICE.md`).
 - `REHEARSAL.md` — what was filmed and checked, and what was not.

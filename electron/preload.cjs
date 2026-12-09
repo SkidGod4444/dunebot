@@ -31,11 +31,11 @@ const latest = (channel) => {
   };
 };
 
-contextBridge.exposeInMainWorld("dunebot", {
+contextBridge.exposeInMainWorld("hope", {
   // Snapshots may render another system's version of the pages; the app itself always uses the real one.
-  platform: (process.env.DUNEBOT_SNAPSHOT && process.env.DUNEBOT_SNAPSHOT_PLATFORM) || process.platform,
+  platform: (process.env.HOPE_SNAPSHOT && process.env.HOPE_SNAPSHOT_PLATFORM) || process.platform,
   // A Wayland desktop (no held keys for apps: dictation has no key there). Snapshots draw X11's pages.
-  wayland: !process.env.DUNEBOT_SNAPSHOT && process.platform === "linux" && (process.env.XDG_SESSION_TYPE === "wayland" || !!process.env.WAYLAND_DISPLAY),
+  wayland: !process.env.HOPE_SNAPSHOT && process.platform === "linux" && (process.env.XDG_SESSION_TYPE === "wayland" || !!process.env.WAYLAND_DISPLAY),
   call: (method, params) => ipcRenderer.invoke("core:call", method, params),
   pickFolder: () => ipcRenderer.invoke("pick-folder"),
   // macOS: Apple's own Dictation is on (its shortcut may be Control twice, as "⌃ twice" is).
@@ -134,8 +134,8 @@ contextBridge.exposeInMainWorld("dunebot", {
 });
 
 // Wayland, while an agent uses the pointer: this page takes no mouse input (electron/pass-clicks.mjs).
-// Wayland never says where Dune Bot's windows are, so an agent's click can land on one; it's
-// swallowed here, before the page's own handlers, and reported, so nothing in Dune Bot is pressed.
+// Wayland never says where Hope's windows are, so an agent's click can land on one; it's
+// swallowed here, before the page's own handlers, and reported, so nothing in Hope is pressed.
 let guarded = false;
 const swallow = (e) => {
   if (!guarded) return;

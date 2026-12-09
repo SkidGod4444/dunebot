@@ -1,4 +1,4 @@
-// macOS: the menu at the top of the screen while Dune Bot is in front (with its Dock icon, dock.mjs).
+// macOS: the menu at the top of the screen while Hope is in front (with its Dock icon, dock.mjs).
 // Trimmed from Electron's default: no Reload or Developer Tools (only when run from source), no
 // File or Help. Edit stays whole: copy, paste and select-all in every text field come from it.
 
@@ -6,7 +6,7 @@
  * @param {{ name?: string, openSettings: () => void, dev?: boolean }} o
  *   `dev`: run from source (not packaged): Reload and Developer Tools too.
  */
-export function appMenuTemplate({ name = "Dune Bot", openSettings, dev = false }) {
+export function appMenuTemplate({ name = "Hope", openSettings, dev = false }) {
   return [
     {
       label: name,

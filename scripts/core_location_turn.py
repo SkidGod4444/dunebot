@@ -5,7 +5,7 @@ computer is (`location.request`), it answers with a stand-in place, never the re
  - A real agent (optional, [agent]): "what's the weather where I am?" must say what it's doing first
    (a short line before its first step), use find_location, then
    fetch the weather for those coordinates without a card, and never guess from the internet address.
-Usage: python3 -I core_location_turn.py <core> <data-dir> [agent]   (DUNEBOT_CODEMAX: a codemax with `serve`)"""
+Usage: python3 -I core_location_turn.py <core> <data-dir> [agent]   (HOPE_CODEMAX: a codemax with `serve`)"""
 import json, os, queue, sqlite3, subprocess, sys, tempfile, threading, time
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows: "→" in the sentences
 core, data = sys.argv[1], sys.argv[2]
@@ -17,7 +17,7 @@ PLACE = {"status": "located", "latitude": 28.63151, "longitude": 77.21672, "accu
 class Core:
     def __init__(self):
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
-                                  env=dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0"), text=True, encoding="utf-8", bufsize=1)
+                                  env=dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0"), text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.asked = []; self.requests = 0; self.answer = PLACE
         threading.Thread(target=lambda: [self.q.put(json.loads(l)) for l in self.p.stdout], daemon=True).start()
         self.wait(lambda m: m.get("event") == "ready", 10)
@@ -95,7 +95,7 @@ if agent:
           f"order={roles} first={first[:120]!r}")
 c.close()
 
-db = os.path.join(data, "dunebot.db")
+db = os.path.join(data, "hope.db")
 rows = sqlite3.connect(db).execute("select target, decision, detail from ledger where action = 'find-location'").fetchall()
 check("each look-up in the activity log, no place in it", len(rows) >= len(cases) and not any("28.63" in "".join(map(str, r)) or "Connaught" in "".join(map(str, r)) for r in rows), f"rows={rows[:2]}")
 log = open(os.path.join(data, "core-stderr.log"), encoding="utf-8", errors="replace").read()

@@ -1,7 +1,7 @@
-// Builds Dunebot into an app folder for this system and processor: out/Dunebot-<os>-<arch>/.
+// Builds Hope into an app folder for this system and processor: out/Hope-<os>-<arch>/.
 // No installer, nothing installed, nothing published.
 //
-//   bun run package            (DUNEBOT_PACKAGE_CODEMAX=0 leaves codemax out)
+//   bun run package            (HOPE_PACKAGE_CODEMAX=0 leaves codemax out)
 //
 // 1. Builds the release core, the addon, the pages, the API agent (agent-host/) and (Linux) the
 //    Wayland helper.
@@ -9,22 +9,25 @@
 //    package with the one module it needs (the pages' libraries are already bundled into dist/ui).
 // 3. Packs it with @electron/packager: .node files stay outside the app archive; the core goes to
 //    Resources/core and codemax (when there's a build for this system) to Resources/codemax.
-// 4. macOS: signs it ad hoc and checks the signature. A release (DUNEBOT_SIGN_IDENTITY: a "Developer ID
+// 4. macOS: signs it ad hoc and checks the signature. A release (HOPE_SIGN_IDENTITY: a "Developer ID
 //    Application" certificate in the keychain) is signed for the hardened runtime instead, each part
-//    with only the entitlements it needs, then notarized and stapled (DUNEBOT_NOTARY_PROFILE: a
+//    with only the entitlements it needs, then notarized and stapled (HOPE_NOTARY_PROFILE: a
 //    notarytool keychain profile, made once with `xcrun notarytool store-credentials <name>`).
-// 5. DUNEBOT_ARCHIVE=1: packs the folder into out/Dunebot-<version>-<os>-<arch>.zip (.tar.gz on Linux).
+// 5. HOPE_ARCHIVE=1: packs the folder into out/Hope-<version>-<os>-<arch>.zip (.tar.gz on Linux).
 //
-// DUNEBOT_ARCH=x64 or arm64 (macOS): the app for that processor, built on any Mac (scripts/arch.mjs).
-// DUNEBOT_CODEMAX_BIN: the codemax to bundle (default ../codemax-cli/dist/codemax, or
+// HOPE_ARCH=x64 or arm64 (macOS): the app for that processor, built on any Mac (scripts/arch.mjs).
+// HOPE_CODEMAX_BIN: the codemax to bundle (default ../codemax-cli/dist/codemax, or
 // codemax-darwin-<arch> there for the other Mac processor).
-// Check the result without opening it: DUNEBOT_SELFCHECK=1 <app executable>
+// Check the result without opening it: HOPE_SELFCHECK=1 <app executable>
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { packager } from "@electron/packager";
 import { buildArch } from "./arch.mjs";
+import { refuseOldSettings } from "../electron/old-app.mjs";
+
+refuseOldSettings(); // DUNEBOT_… settings from before the rename would be skipped without a word
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -52,7 +55,7 @@ const copy = (from, to = from) => fs.cpSync(path.join(root, from), path.join(sta
 copy("electron");
 copy("dist/ui");
 copy("dist/agent-host");
-copy(cross ? `native/dunebot_native-${arch}.node` : "native/dunebot_native.node", "native/dunebot_native.node"); // the mouse and keyboard everywhere; more on macOS
+copy(cross ? `native/hope_native-${arch}.node` : "native/hope_native.node", "native/hope_native.node"); // the mouse and keyboard everywhere; more on macOS
 if (isMac) {
   for (const m of ["electron-liquid-glass/package.json", "electron-liquid-glass/dist", "electron-liquid-glass/prebuilds", "node-gyp-build"])
     copy(`node_modules/${m}`);
@@ -62,11 +65,11 @@ fs.writeFileSync(
   JSON.stringify(
     {
       name: pkg.name,
-      productName: "Dunebot",
+      productName: "Hope",
       version: pkg.version,
       type: "module",
       main: pkg.main,
-      description: "Dunebot: your coding agents, on your computer.",
+      description: "Hope: your coding agents, on your computer.",
       // Windows writes it into the app's file details (CompanyName); packaging for Windows fails without it.
       author: "OpenHorizon Labs",
       license: pkg.license,
@@ -76,18 +79,18 @@ fs.writeFileSync(
   ),
 );
 fs.mkdirSync(path.join(res, "core"), { recursive: true });
-fs.copyFileSync(path.join(root, "core", "target", ...targetDir, "release", `dunebot-core${exe}`), path.join(res, "core", `dunebot-core${exe}`));
+fs.copyFileSync(path.join(root, "core", "target", ...targetDir, "release", `hope-core${exe}`), path.join(res, "core", `hope-core${exe}`));
 // Linux: the Wayland helper beside the core (GNOME's screen share, keyboard and pointer; wayland/).
 // Building it needs PipeWire's and xkbcommon's headers (libpipewire-0.3-dev, libxkbcommon-dev, clang).
 if (platform === "linux") {
   run("cargo", ["build", "--release", "--manifest-path", "wayland/Cargo.toml"]);
-  const helper = path.join(res, "core", "dunebot-wayland");
-  fs.copyFileSync(path.join(root, "wayland", "target", "release", "dunebot-wayland"), helper);
+  const helper = path.join(res, "core", "hope-wayland");
+  fs.copyFileSync(path.join(root, "wayland", "target", "release", "hope-wayland"), helper);
   fs.chmodSync(helper, 0o755);
 }
-// Dune Bot's license (AGPL-3.0-only) ships with every download: resources/LICENSE.
+// Hope's license (AGPL-3.0-only) ships with every download: resources/LICENSE.
 const extraResource = [path.join(res, "core"), path.join(root, "LICENSE")];
-const codemax = process.env.DUNEBOT_CODEMAX_BIN || path.join(root, "..", "codemax-cli", "dist", cross ? `codemax-darwin-${arch}` : `codemax${exe}`);
+const codemax = process.env.HOPE_CODEMAX_BIN || path.join(root, "..", "codemax-cli", "dist", cross ? `codemax-darwin-${arch}` : `codemax${exe}`);
 const codemaxFits = () => {
   if (!fs.existsSync(codemax)) return false;
   if (platform === "win32") return true;
@@ -95,17 +98,17 @@ const codemaxFits = () => {
   // macOS' file says "arm64" / "x86_64", Linux's "ARM aarch64" / "x86-64".
   return (isMac ? kind.includes("Mach-O") : kind.includes("ELF")) && (arch === "arm64" ? /arm64|aarch64/ : /x86[-_]64/).test(kind);
 };
-if (process.env.DUNEBOT_PACKAGE_CODEMAX !== "0" && codemaxFits()) {
+if (process.env.HOPE_PACKAGE_CODEMAX !== "0" && codemaxFits()) {
   fs.mkdirSync(path.join(res, "codemax"), { recursive: true });
   fs.copyFileSync(codemax, path.join(res, "codemax", `codemax${exe}`));
   extraResource.push(path.join(res, "codemax"));
 } else console.log(`package: no codemax build for ${platform}-${arch} bundled; agents are looked for on PATH`);
 
 // A Mac that keeps a signing identity in its git settings signs every local build with it, like a
-// release (user's choice, 2026-11-22): `git config dunebot.signIdentity "Developer ID Application: …"`,
+// release (user's choice, 2026-11-22): `git config hope.signIdentity "Developer ID Application: …"`,
 // never committed and shared by every checkout of the repo. macOS then sees each rebuild as the same
 // app and keeps what it was allowed (the microphone); an ad-hoc signature is a new app every build.
-// DUNEBOT_SIGN_IDENTITY wins over it, and "-" signs ad hoc. Without either (CI): ad hoc.
+// HOPE_SIGN_IDENTITY wins over it, and "-" signs ad hoc. Without either (CI): ad hoc.
 const gitSetting = (key) => {
   try {
     return execFileSync("git", ["config", "--get", key], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || undefined;
@@ -113,17 +116,17 @@ const gitSetting = (key) => {
     return undefined; // not set (or no git)
   }
 };
-const wanted = process.env.DUNEBOT_SIGN_IDENTITY ?? gitSetting("dunebot.signIdentity");
+const wanted = process.env.HOPE_SIGN_IDENTITY ?? gitSetting("hope.signIdentity");
 // What each part may do under the hardened runtime (signed with a Developer ID only).
 const identity = isMac && wanted && wanted !== "-" ? wanted : undefined;
-const notaryProfile = process.env.DUNEBOT_NOTARY_PROFILE;
-if (notaryProfile && !identity) throw new Error("package: DUNEBOT_NOTARY_PROFILE needs DUNEBOT_SIGN_IDENTITY (a Developer ID certificate)");
-const CALENDARS_WHY = "Dunebot reads your calendar only when you ask about it in a chat, and adds an event only after you allow it on its card.";
-const REMINDERS_WHY = "Dunebot reads your reminders only when you ask about them in a chat, and adds one only after you allow it on its card.";
+const notaryProfile = process.env.HOPE_NOTARY_PROFILE;
+if (notaryProfile && !identity) throw new Error("package: HOPE_NOTARY_PROFILE needs HOPE_SIGN_IDENTITY (a Developer ID certificate)");
+const CALENDARS_WHY = "Hope reads your calendar only when you ask about it in a chat, and adds an event only after you allow it on its card.";
+const REMINDERS_WHY = "Hope reads your reminders only when you ask about them in a chat, and adds one only after you allow it on its card.";
 const allow = (...keys) => keys.map((k) => `com.apple.security.${k}`);
 const ENTITLEMENTS = {
   // The app: V8 needs JIT; it asks for the microphone and, for find_location, the location. macOS
-  // asks it, as the responsible app, whether Dune Bot may control Notes (core/src/macapps).
+  // asks it, as the responsible app, whether Hope may control Notes (core/src/macapps).
   app: allow("cs.allow-jit", "device.audio-input", "personal-information.location", "personal-information.calendars", "automation.apple-events"),
   // The core records from the microphone itself, and runs osascript for the Notes tools.
   core: allow("device.audio-input", "automation.apple-events"),
@@ -131,7 +134,7 @@ const ENTITLEMENTS = {
   codemax: allow("cs.allow-jit", "cs.allow-unsigned-executable-memory", "cs.disable-executable-page-protection", "cs.allow-dyld-environment-variables", "cs.disable-library-validation"),
 };
 const partOf = (file) =>
-  file.endsWith(path.join("core", "dunebot-core")) ? "core" : file.endsWith(path.join("codemax", "codemax")) ? "codemax" : /\((Renderer|GPU|Plugin)\)\.app/.test(file) ? null : "app";
+  file.endsWith(path.join("core", "hope-core")) ? "core" : file.endsWith(path.join("codemax", "codemax")) ? "codemax" : /\((Renderer|GPU|Plugin)\)\.app/.test(file) ? null : "app";
 
 // 3. Pack.
 const [appDir] = await packager({
@@ -141,23 +144,23 @@ const [appDir] = await packager({
   platform,
   arch,
   electronVersion,
-  name: "Dunebot",
-  executableName: platform === "linux" ? "dunebot" : "Dunebot",
+  name: "Hope",
+  executableName: platform === "linux" ? "hope" : "Hope",
   appVersion: pkg.version,
-  appBundleId: "com.openhorizon.dunebot",
+  appBundleId: "com.openhorizon.hope",
   appCategoryType: "public.app-category.productivity",
   // .icns on macOS, .ico on Windows (scripts/icon.mjs draws both); Linux windows take electron/assets/icon.png.
-  icon: path.join(root, "assets", "icon", "dunebot"),
+  icon: path.join(root, "assets", "icon", "hope"),
   asar: { unpack: "**/*.node" },
   prune: false,
   extraResource,
   extendInfo: {
     LSUIElement: true,
-    NSMicrophoneUsageDescription: "Dunebot listens only while you hold ⌥⌘ or its mic button.",
+    NSMicrophoneUsageDescription: "Hope listens only while you hold ⌥⌘ or its mic button.",
     // The reason macOS shows in its "allow?" box for the location (find_location); without it macOS never asks.
-    NSLocationWhenInUseUsageDescription: "Dunebot finds where you are only when you ask something that depends on it, like the weather.",
-    NSLocationUsageDescription: "Dunebot finds where you are only when you ask something that depends on it, like the weather.",
-    // The reason in macOS's "Dunebot wants to control …" box, one for every app (core/src/macapps:
+    NSLocationWhenInUseUsageDescription: "Hope finds where you are only when you ask something that depends on it, like the weather.",
+    NSLocationUsageDescription: "Hope finds where you are only when you ask something that depends on it, like the weather.",
+    // The reason in macOS's "Hope wants to control …" box, one for every app (core/src/macapps:
     // Notes); without it the request fails.
     // Apple Calendar and Reminders (EventKit, through the addon): macOS 14 asks with the full-access
     // keys, macOS 13 with the older ones.
@@ -165,7 +168,7 @@ const [appDir] = await packager({
     NSCalendarsUsageDescription: CALENDARS_WHY,
     NSRemindersFullAccessUsageDescription: REMINDERS_WHY,
     NSRemindersUsageDescription: REMINDERS_WHY,
-    NSAppleEventsUsageDescription: "Dunebot reads from an app like Notes only when you ask about it in a chat, and adds anything to it only after you allow it on its card.",
+    NSAppleEventsUsageDescription: "Hope reads from an app like Notes only when you ask about it in a chat, and adds anything to it only after you allow it on its card.",
   },
   ...(identity
     ? {
@@ -182,7 +185,7 @@ const [appDir] = await packager({
 // 4. macOS. A release was signed (and notarized) while packing: check every part of that.
 const check = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 if (isMac && identity) {
-  const bundle = path.join(appDir, "Dunebot.app");
+  const bundle = path.join(appDir, "Hope.app");
   const inside = path.join(bundle, "Contents", "Resources");
   execFileSync("codesign", ["--verify", "--deep", "--strict", bundle], { stdio: "inherit" });
   // Hardened runtime, a Developer ID, and the part's entitlements (codesign prints these on stderr).
@@ -194,7 +197,7 @@ if (isMac && identity) {
     for (const e of ENTITLEMENTS[part]) if (!text.includes(e)) throw new Error(`package: ${file} lost ${e}`);
   };
   signed(bundle, "app");
-  signed(path.join(inside, "core", "dunebot-core"), "core");
+  signed(path.join(inside, "core", "hope-core"), "core");
   const bundledCodemax = path.join(inside, "codemax", "codemax");
   if (fs.existsSync(bundledCodemax)) {
     signed(bundledCodemax, "codemax");
@@ -209,8 +212,8 @@ if (isMac && identity) {
   } else console.log(`package: ${bundle} (${arch}, Developer ID, not notarized)`);
 } else if (isMac) {
   // An ad-hoc signature, inside out (Apple Silicon runs nothing unsigned).
-  const bundle = path.join(appDir, "Dunebot.app");
-  const inner = [path.join(bundle, "Contents", "Resources", "core", "dunebot-core"), path.join(bundle, "Contents", "Resources", "codemax", "codemax")];
+  const bundle = path.join(appDir, "Hope.app");
+  const inner = [path.join(bundle, "Contents", "Resources", "core", "hope-core"), path.join(bundle, "Contents", "Resources", "codemax", "codemax")];
   const unpacked = path.join(bundle, "Contents", "Resources", "app.asar.unpacked");
   const walk = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)])) : []);
   for (const f of [...inner.filter((f) => fs.existsSync(f)), ...walk(unpacked).filter((f) => f.endsWith(".node"))])
@@ -221,12 +224,12 @@ if (isMac && identity) {
 } else console.log(`package: ${appDir} (${arch}, unsigned)`);
 
 // 5. One file to download: the folder as it is (ditto keeps the Mac app's signature and ticket).
-if (process.env.DUNEBOT_ARCHIVE === "1") {
+if (process.env.HOPE_ARCHIVE === "1") {
   const os = { darwin: "mac", win32: "windows", linux: "linux" }[platform] ?? platform;
-  const base = `Dunebot-${pkg.version}-${os}-${arch}`;
+  const base = `Hope-${pkg.version}-${os}-${arch}`;
   const file = path.join(out, platform === "linux" ? `${base}.tar.gz` : `${base}.zip`);
   fs.rmSync(file, { force: true });
-  if (isMac) execFileSync("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", path.join(appDir, "Dunebot.app"), file], { stdio: "inherit" });
+  if (isMac) execFileSync("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", path.join(appDir, "Hope.app"), file], { stdio: "inherit" });
   // Windows' own tar (bsdtar) writes a zip; Git's tar earlier on PATH can't.
   else if (platform === "win32") execFileSync(path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), ["-a", "-c", "-f", file, "-C", out, path.basename(appDir)], { stdio: "inherit" });
   else execFileSync("tar", ["-czf", file, "-C", out, path.basename(appDir)], { stdio: "inherit" });

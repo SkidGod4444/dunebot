@@ -12,7 +12,7 @@ Made-up clipboards only, never the real one. Through the test agent:
  - a schedule's chat and another bot's never read or write it, even when their text names it;
  - "Never" in Permissions refuses before the app is asked; both rows are on every system;
  - native Wayland: a message of the user's that names the clipboard has the app read it as it's sent
-   (`early`), on Always only; the agent gets that only when the app then says no Dune Bot window is in
+   (`early`), on Always only; the agent gets that only when the app then says no Hope window is in
    front, said as read when the message was sent, and only for that turn; an app that doesn't answer
    holds the message up 2 s at most;
  - the activity log and the core's log hold lengths only, never the clipboard's text.
@@ -30,7 +30,7 @@ TO_COPY = "ls -la ~/projects‮ && echo Mango-kiwi-5520"
 
 class Core:
     def __init__(self):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0")
+        env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0")
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.cards = []; self.decision = "deny"
@@ -124,7 +124,7 @@ check("the core cuts too, whatever the app sends", status == "done" and "[Only t
 
 c.clip = {"status": "ok", "kind": "hidden"}
 tool, status, out = c.send(chat, "cbread")
-check("hidden by a password manager: refused", status == "failed" and out == "What's on the clipboard is marked hidden by a password manager, so Dune Bot doesn't read it.", f"{out!r}")
+check("hidden by a password manager: refused", status == "failed" and out == "What's on the clipboard is marked hidden by a password manager, so Hope doesn't read it.", f"{out!r}")
 c.clip = {"status": "ok", "kind": "image", "width": 1440, "height": 900}
 tool, status, out = c.send(chat, "cbread")
 check("an image: its kind and size only", status == "done" and out.startswith("The clipboard holds an image (1440 × 900 pixels), not text."), f"{out!r}")
@@ -136,19 +136,19 @@ tool, status, out = c.send(chat, "cbread")
 check("empty", status == "done" and "it's empty" in out, f"{out!r}")
 c.clip = {"status": "changed"}
 tool, status, out = c.send(chat, "cbread")
-check("changed while read: try again", status == "failed" and "changed while Dune Bot was reading it" in out, f"{out!r}")
+check("changed while read: try again", status == "failed" and "changed while Hope was reading it" in out, f"{out!r}")
 c.clip = {"status": "ok", "kind": "text", "text": "Made-up own copy", "length": 16, "ownCopy": True}
 tool, status, out = c.send(chat, "cbread")
-check("Wayland, a read of exactly Dune Bot's own unconfirmed copy: refused as maybe stale, paste it in the chat", status == "failed" and "Made-up own copy" not in out
+check("Wayland, a read of exactly Hope's own unconfirmed copy: refused as maybe stale, paste it in the chat", status == "failed" and "Made-up own copy" not in out
       and "may not be what's on the clipboard now" in out and "paste the text into the chat" in out, f"{out!r}")
 c.clip = {"status": "unfocused"}
 tool, status, out = c.send(chat, "cbread")
-check("Wayland with no Dune Bot window in front: couldn't read it, paste it in the chat (never \"empty\")", status == "failed" and "on Wayland only the app in front can see it" in out
-      and "paste the text into the chat" in out and "has no text Dune Bot can see" not in out, f"{out!r}")
+check("Wayland with no Hope window in front: couldn't read it, paste it in the chat (never \"empty\")", status == "failed" and "on Wayland only the app in front can see it" in out
+      and "paste the text into the chat" in out and "has no text Hope can see" not in out, f"{out!r}")
 
 # ---------- native Wayland: read as the message is sent ----------
 EARLY_TEXT = "Made-up words copied before asking, Otter-plum-3318."
-WHEN = "[Read as the user sent their message: on Wayland Dune Bot sees the clipboard only while one of its windows is in front."
+WHEN = "[Read as the user sent their message: on Wayland Hope sees the clipboard only while one of its windows is in front."
 c.early = {"status": "ok", "kind": "text", "text": EARLY_TEXT, "length": len(EARLY_TEXT)}
 c.clip = {"status": "unfocused"}
 tool, status, out = c.send(chat, "cbread what I copied")
@@ -157,20 +157,20 @@ check("native Wayland, the bar closed by the time the agent reads: what was read
       and c.requests == [{"op": "read", "max": 20000, "early": True, "threadId": chat}, {"op": "read", "max": 20000, "threadId": chat}], f"{out!r} {c.requests}")
 c.clip = {"status": "ok", "kind": "text", "text": TEXT, "length": len(TEXT)}
 tool, status, out = c.send(chat, "cbread what I copied")
-check("…with a Dune Bot window still in front when the agent reads: read then, not the early one", status == "done" and TEXT in out and EARLY_TEXT not in out and WHEN not in out, f"{out!r}")
+check("…with a Hope window still in front when the agent reads: read then, not the early one", status == "done" and TEXT in out and EARLY_TEXT not in out and WHEN not in out, f"{out!r}")
 c.clip = {"status": "unfocused"}
 tool, status, out = c.send(chat, "cbread")
 check("…only for that turn: the next message (not naming it) gets the plain refusal", status == "failed" and "on Wayland only the app in front can see it" in out and EARLY_TEXT not in out
       and not any(r.get("early") for r in c.requests), f"{out!r} {c.requests}")
 c.early = {"status": "ok", "kind": "hidden"}
 tool, status, out = c.send(chat, "cbread what I copied")
-check("…a password manager's mark, read early: refused", status == "failed" and out == "What's on the clipboard is marked hidden by a password manager, so Dune Bot doesn't read it.", f"{out!r}")
+check("…a password manager's mark, read early: refused", status == "failed" and out == "What's on the clipboard is marked hidden by a password manager, so Hope doesn't read it.", f"{out!r}")
 c.early = {"status": "ok", "kind": "text", "text": "Made-up own copy", "length": 16, "ownCopy": True}
 tool, status, out = c.send(chat, "cbread what I copied")
-check("…Dune Bot's own unconfirmed copy, read early: refused as maybe stale", status == "failed" and "may not be what's on the clipboard now" in out and "Made-up own copy" not in out, f"{out!r}")
+check("…Hope's own unconfirmed copy, read early: refused as maybe stale", status == "failed" and "may not be what's on the clipboard now" in out and "Made-up own copy" not in out, f"{out!r}")
 c.early = {"status": "unfocused"}
 tool, status, out = c.send(chat, "cbread what I copied")
-check("…no Dune Bot window in front as it was sent either (a question held until the last answer ended): the plain refusal", status == "failed" and "on Wayland only the app in front can see it" in out, f"{out!r}")
+check("…no Hope window in front as it was sent either (a question held until the last answer ended): the plain refusal", status == "failed" and "on Wayland only the app in front can see it" in out, f"{out!r}")
 c.early = None
 t0 = time.time(); tool, status, out = c.send(chat, "cbread what I copied"); took = time.time() - t0
 check("…an app that never answers the early read holds the message up about 2 s, no more", status == "failed" and "on Wayland only the app in front can see it" in out and took < 8, f"{took:.1f}s {out!r}")
@@ -206,10 +206,10 @@ check("asked: the exact text reaches the app, no card (Always)", status == "done
 
 c.write_answer = {"status": "unfocused"}
 tool, status, out = c.send(w, write(TO_COPY))
-check("Wayland with no Dune Bot window in front, a copy: nothing copied, the text goes in the reply", status == "failed" and "nothing was copied" in out and "Put the text in your reply" in out, f"{out!r}")
+check("Wayland with no Hope window in front, a copy: nothing copied, the text goes in the reply", status == "failed" and "nothing was copied" in out and "Put the text in your reply" in out, f"{out!r}")
 c.write_answer = {"status": "ok", "written": len(TO_COPY), "unsure": True}
 tool, status, out = c.send(w, write(TO_COPY))
-check("Wayland, in front, a copy Dune Bot can't confirm: says so, the text goes in the reply too", status == "done" and out.startswith("Copied") and "can't confirm the copy took" in out
+check("Wayland, in front, a copy Hope can't confirm: says so, the text goes in the reply too", status == "done" and out.startswith("Copied") and "can't confirm the copy took" in out
       and "also put the text in your reply" in out, f"{out!r}")
 c.write_answer = None; c.written = []
 
@@ -251,7 +251,7 @@ c.send(b, "what's on my clipboard? copy it too")
 c.requests = []
 c.send(b, "ask Helper cbread")
 c.send(b, "ask Helper " + write("copy this"))
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute(
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute(
     "select action, decision, detail from ledger where action like 'clipboard-%' and decision = 'blocked (not asked)'").fetchall()
 check("another bot's chat never uses it, even when the user named it in theirs", not c.requests
       and any(r[0] == "clipboard-read" and "Another bot handed this over" in r[2] for r in rows)
@@ -270,7 +270,7 @@ c.call("settings.set", action="clipboard-read", mode="always")
 c.call("settings.set", action="clipboard-write", mode="always")
 c.close()
 
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action like 'clipboard-%'").fetchall()
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute("select action, target, decision, detail from ledger where action like 'clipboard-%'").fetchall()
 flat = json.dumps(rows, ensure_ascii=False)
 check("the activity log has the reads, copies and refusals", any(r[0] == "clipboard-read" and r[2] == "allowed (always)" for r in rows)
       and any(r[0] == "clipboard-write" and r[2] == "allowed (always)" and r[3] == f"{len(TO_COPY)} characters" for r in rows)

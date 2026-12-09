@@ -1,5 +1,5 @@
 """Messages through the core (core/src/macapps/messages.rs), against a made-up database with
-Messages' tables (DUNEBOT_MESSAGES_DB), never the user's. Its texts were archived by macOS's own
+Messages' tables (HOPE_MESSAGES_DB), never the user's. Its texts were archived by macOS's own
 NSArchiver (scripts/messages_fixture.json), and this script holds it open for writing in WAL mode,
 as Messages does, with a committed row only in the WAL and an uncommitted one. Through the test agent:
  - off until turned on ("Never"): refused at once, even when asked;
@@ -78,8 +78,8 @@ add(1, 1, 800, text="still being written")
 # ---------- the core ----------
 class Core:
     def __init__(self, dbpath=db):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0", DUNEBOT_MESSAGES_DB=dbpath)
-        env.pop("DUNEBOT_OSASCRIPT", None)
+        env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0", HOPE_MESSAGES_DB=dbpath)
+        env.pop("HOPE_OSASCRIPT", None)
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0; self.cards = []
@@ -195,7 +195,7 @@ check("no database: says Messages isn't set up", status == "failed" and "no Mess
 c.close()
 w.rollback(); w.close()
 
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action = 'messages-read'").fetchall()
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute("select action, target, decision, detail from ledger where action = 'messages-read'").fetchall()
 flat = json.dumps(rows, ensure_ascii=False)
 check("the activity log has the reads", any(r[2] == "allowed (always)" for r in rows) and any(r[2] == "blocked (not asked)" for r in rows), f"rows={rows[:3]}")
 SECRETS = ("Lunch at 1?", "482913", ASHA, "see you there", "rm -rf", "कल मिलते")

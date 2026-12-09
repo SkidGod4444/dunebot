@@ -130,7 +130,7 @@ def padded(pw):
     return (pw.encode("latin-1") + PAD)[:32]
 
 def encrypted_pdf(user, owner):
-    file_id = hashlib.md5(b"dunebot made-up file " + user.encode() + owner.encode()).digest()
+    file_id = hashlib.md5(b"hope made-up file " + user.encode() + owner.encode()).digest()
     p = -3904  # printing and copying not allowed
     h = hashlib.md5(padded(owner)).digest()
     for _ in range(50):

@@ -1,7 +1,7 @@
 //! Scheduled tasks: a prompt that starts a new chat at set times (every day, weekdays, once a week
 //! or every hour, in local time). A run is an ordinary chat: it asks before commands and file
 //! changes even when Permissions says Always (see App::gate), nothing is approved for it, and a card left waiting holds the run
-//! there (the next run is skipped while the last one is still going). Dune Bot ships with none.
+//! there (the next run is skipped while the last one is still going). Hope ships with none.
 
 use std::{sync::Arc, time::Duration};
 
@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use crate::{agent, app::App, policy, store::{now_ms, Schedule}};
 
 const EVERY: [&str; 4] = ["daily", "weekdays", "weekly", "hourly"];
-/// A run missed by more than this (computer asleep, Dune Bot closed) is skipped, not run late.
+/// A run missed by more than this (computer asleep, Hope closed) is skipped, not run late.
 const LATE_OK_MS: i64 = 60 * 60 * 1000;
 
 /// The first time after `after_ms` the schedule is due, in local time.
@@ -134,7 +134,7 @@ async fn run_due(app: &Arc<App>) {
             let _ = app.db(|d| d.ledger_add(None, "schedule", &s.title, "skipped", why));
         };
         if now - s.next_run > LATE_OK_MS {
-            skip("missed while the computer slept or Dune Bot was closed");
+            skip("missed while the computer slept or Hope was closed");
         } else if still_going(app, &s) {
             skip("the last run was still going (maybe waiting for your OK)");
         } else if let Err(e) = run(app, &s).await {
@@ -144,7 +144,7 @@ async fn run_due(app: &Arc<App>) {
 }
 
 pub fn spawn(app: Arc<App>) {
-    let tick = std::env::var("DUNEBOT_SCHEDULE_TICK_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(20_000);
+    let tick = std::env::var("HOPE_SCHEDULE_TICK_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(20_000);
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_millis(tick)).await;

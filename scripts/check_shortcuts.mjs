@@ -1,11 +1,11 @@
 // One real run of the user's own test shortcut through a built app (macOS): its core lists the
-// user's shortcuts and runs "Dune Bot test" by its id through macOS's shortcuts command, with the
+// user's shortcuts and runs "Hope test" by its id through macOS's shortcuts command, with the
 // test agent. Only with the user's yes, after they made that shortcut (two actions: Show
-// Notification, then Stop and Output set to Shortcut Input). Prints only Dune Bot's answers about
+// Notification, then Stop and Output set to Shortcut Input). Prints only Hope's answers about
 // that one shortcut: never another shortcut's name. The app is started through Launch Services
 // (`open`), so macOS treats it as the app, not the terminal. Its picture and data are deleted.
 //
-//   node scripts/check_shortcuts.mjs [path/to/Dunebot.app]     (default: this Mac's out/ build)
+//   node scripts/check_shortcuts.mjs [path/to/Hope.app]     (default: this Mac's out/ build)
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -18,23 +18,23 @@ if (process.platform !== "darwin") {
 }
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const given = process.argv.slice(2).find((a) => !a.startsWith("--"));
-const app = path.resolve(given ?? path.join(root, "out", `Dunebot-darwin-${process.arch}`, "Dunebot.app"));
+const app = path.resolve(given ?? path.join(root, "out", `Hope-darwin-${process.arch}`, "Hope.app"));
 if (!fs.existsSync(app)) throw new Error(`no app at ${app} (bun run package first)`);
-const found = spawnSync("shortcuts", ["list"], { encoding: "utf8" }).stdout.split("\n").filter((l) => l === "Dune Bot test").length;
+const found = spawnSync("shortcuts", ["list"], { encoding: "utf8" }).stdout.split("\n").filter((l) => l === "Hope test").length;
 if (found !== 1) {
-  console.log(`check_shortcuts: make one shortcut named "Dune Bot test" first (found ${found})`);
+  console.log(`check_shortcuts: make one shortcut named "Hope test" first (found ${found})`);
   process.exit(1);
 }
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-shortcuts-check-"));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hope-shortcuts-check-"));
 const shot = path.join(dir, "shot.png");
 const env = {
-  DUNEBOT_DATA_DIR: path.join(dir, "data"),
-  DUNEBOT_SNAPSHOT: shot,
-  DUNEBOT_SNAPSHOT_VIEW: "main",
-  DUNEBOT_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "shortcuts-run.js"),
-  DUNEBOT_SNAPSHOT_MATERIAL: "none",
-  DUNEBOT_CODEMAX: path.join(dir, "no-codemax"),
-  DUNEBOT_APPROVAL_MIN_MS: "0",
+  HOPE_DATA_DIR: path.join(dir, "data"),
+  HOPE_SNAPSHOT: shot,
+  HOPE_SNAPSHOT_VIEW: "main",
+  HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "shortcuts-run.js"),
+  HOPE_SNAPSHOT_MATERIAL: "none",
+  HOPE_CODEMAX: path.join(dir, "no-codemax"),
+  HOPE_APPROVAL_MIN_MS: "0",
 };
 const args = ["-n", "-W", ...Object.entries(env).flatMap(([k, v]) => ["--env", `${k}=${v}`]), app];
 const r = spawnSync("open", args, { encoding: "utf8", timeout: 400_000 });
@@ -53,8 +53,8 @@ console.log(`activity log: ${JSON.stringify(res.ledger)}`);
 const problems = [];
 const list = res.steps.find((s) => s.step === "list");
 const run = res.steps.find((s) => s.step === "run");
-if (list?.result !== "done" || !list.lines.some((l) => l === "- Dune Bot test")) problems.push("the list doesn't have it");
-if (res.cards.length !== 1 || !res.cards[0].startsWith('Shortcuts: run "Dune Bot test"')) problems.push(`${res.cards.length} cards`);
+if (list?.result !== "done" || !list.lines.some((l) => l === "- Hope test")) problems.push("the list doesn't have it");
+if (res.cards.length !== 1 || !res.cards[0].startsWith('Shortcuts: run "Hope test"')) problems.push(`${res.cards.length} cards`);
 if (run?.result !== "done") problems.push("the run failed");
 else if (!run.echoed) problems.push("its output isn't the input it was given");
 console.log(problems.length ? `check_shortcuts: ${problems.join("; ")}` : "check_shortcuts: ok. A notification from the test shortcut should have shown.");

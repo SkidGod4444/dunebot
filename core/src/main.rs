@@ -1,4 +1,4 @@
-//! Dune Bot core: owns every decision. The Electron shell only draws what this process says.
+//! Hope core: owns every decision. The Electron shell only draws what this process says.
 //!
 //! Host protocol: one JSON object per line on stdin/stdout (see docs/protocol.md).
 //! Agent tools: a loopback MCP endpoint, one bearer token per chat (see mcp.rs).
@@ -35,18 +35,25 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let data_dir = std::env::var_os("DUNEBOT_DATA_DIR")
+    // A setting under the old name (DUNEBOT_DATA_DIR and the like) would be skipped without a word,
+    // and a test meant for a scratch folder would use the real one: stop instead.
+    let old = old_settings(std::env::vars_os().filter_map(|(k, _)| k.into_string().ok()));
+    if !old.is_empty() {
+        let now: Vec<String> = old.iter().map(|k| k.replacen("DUNEBOT_", "HOPE_", 1)).collect();
+        eprintln!("hope-core: stopped: {} from before the rename to Hope, read by nothing now. Use {}.", old.join(", "), now.join(", "));
+        std::process::exit(2);
+    }
+    let data_dir = std::env::var_os("HOPE_DATA_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            let base = dirs::data_dir().unwrap_or_else(std::env::temp_dir);
-            move_renamed(&base.join("Deskmate"), &base.join("Dunebot"));
-            base.join("Dunebot")
+            // Hope starts fresh: the folders from before the renames ("Deskmate", "Dunebot") stay
+            // where they are, untouched, and agents are kept out of them (policy.rs).
+            dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("Hope")
         });
     std::fs::create_dir_all(&data_dir)?;
-    rename_old_db(&data_dir);
 
     let out = protocol::Out::start();
-    let store = store::Store::open(&data_dir.join("dunebot.db"))?;
+    let store = store::Store::open(&data_dir.join("hope.db"))?;
     let app = Arc::new(app::App::new(out, store, data_dir));
     #[cfg(feature = "voice")]
     if let [_, flag, file] = std::env::args().collect::<Vec<_>>().as_slice() {
@@ -71,7 +78,7 @@ async fn main() -> anyhow::Result<()> {
     }
     // The chord (macOS; ⌥⌘ unless Settings picks other keys): only when the desktop app asks for it,
     // never in tests.
-    if std::env::var("DUNEBOT_CHORD").as_deref() == Ok("1") {
+    if std::env::var("HOPE_CHORD").as_deref() == Ok("1") {
         let chosen = app.db(|d| d.get_setting("pref.keys.chord")).ok().flatten();
         keys::choose(chosen.as_deref());
         let rt = tokio::runtime::Handle::current();
@@ -115,41 +122,19 @@ fn on_chord(app: &std::sync::Arc<app::App>, fire: keys::Fire) {
     app.out.event("chord", serde_json::json!({ "kind": kind }));
 }
 
-/// The app was called "Deskmate" until 2026-11-16: its folder (chats, history, settings, the speech model)
-/// moves to Dune Bot's once. What the new folder already has (the shell may have started it) stays;
-/// the rest moves, and the old folder goes once it's empty.
-fn move_renamed(old: &std::path::Path, new: &std::path::Path) {
-    if !old.is_dir() {
-        return;
-    }
-    if !new.exists() {
-        if std::fs::rename(old, new).is_ok() {
-            return;
-        }
-        let _ = std::fs::create_dir_all(new);
-    }
-    if let Ok(entries) = std::fs::read_dir(old) {
-        for e in entries.flatten() {
-            let to = new.join(e.file_name());
-            if !to.exists() {
-                let _ = std::fs::rename(e.path(), to);
-            }
-        }
-    }
-    let _ = std::fs::remove_dir(old); // only when empty
+/// The settings still under the app's old name (DUNEBOT_…), sorted.
+fn old_settings(keys: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut old: Vec<String> = keys.into_iter().filter(|k| k.starts_with("DUNEBOT_")).collect();
+    old.sort();
+    old
 }
 
-/// The database's old name (and SQLite's side files with it), once.
-fn rename_old_db(dir: &std::path::Path) {
-    let old = dir.join("deskmate.db");
-    if !old.exists() || dir.join("dunebot.db").exists() {
-        return;
-    }
-    for ext in ["", "-wal", "-shm"] {
-        let from = dir.join(format!("deskmate.db{ext}"));
-        if from.exists() {
-            let _ = std::fs::rename(from, dir.join(format!("dunebot.db{ext}")));
-        }
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn settings_under_the_old_name_are_found() {
+        let keys = ["HOPE_DATA_DIR", "DUNEBOT_DATA_DIR", "PATH", "DUNEBOT_CODEMAX", "MY_DUNEBOT_X"].map(String::from);
+        assert_eq!(super::old_settings(keys), ["DUNEBOT_CODEMAX", "DUNEBOT_DATA_DIR"]);
+        assert!(super::old_settings(["HOPE_DATA_DIR".to_string()]).is_empty());
     }
 }
-

@@ -1,9 +1,9 @@
 """Quick reminders through the core (core/src/remind.rs), with this script playing the app: it says
 whether notifications can show and catches each reminder the core says is due, so no real
-notification is ever shown; and it moves the core's clock on (DUNEBOT_REMINDER_CLOCK), so nothing
+notification is ever shown; and it moves the core's clock on (HOPE_REMINDER_CLOCK), so nothing
 waits on real time. Through the test agent:
  - set in minutes and at a time: the answer says the exact local time, and that it goes off only
-   while Dune Bot is running on this computer; a time passed and one more than a year ahead are
+   while Hope is running on this computer; a time passed and one more than a year ahead are
    refused; the text is at most 200 characters;
  - listed soonest first, after the date and time now; cancelled by id, once;
  - each shows once at its time, titled "Reminder you set"; a cancelled one never;
@@ -50,7 +50,7 @@ def when(at, now):
 
 class Core:
     def __init__(self):
-        env = dict(os.environ, DUNEBOT_DATA_DIR=data, DUNEBOT_APPROVAL_MIN_MS="0", DUNEBOT_REMINDER_CLOCK=clock_file, DUNEBOT_REMINDER_TICK_MS="100")
+        env = dict(os.environ, HOPE_DATA_DIR=data, HOPE_APPROVAL_MIN_MS="0", HOPE_REMINDER_CLOCK=clock_file, HOPE_REMINDER_TICK_MS="100")
         self.p = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(os.path.join(data, "core-stderr.log"), "a"),
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0
@@ -108,7 +108,7 @@ def nudge(**args):
     return "nudge " + json.dumps(args)
 
 def saved():
-    db = sqlite3.connect(os.path.join(data, "dunebot.db"))
+    db = sqlite3.connect(os.path.join(data, "hope.db"))
     try:
         return db.execute("select id, text, due_at, shown_at, missed, cancelled_at from reminders order by id").fetchall()
     finally:
@@ -128,8 +128,8 @@ stretch = T0 + 20 * MIN
 check("in minutes: set, and the answer says the exact local time", tool == "set_quick_reminder" and status == "done"
       and out.startswith(f"Set for {when(stretch, T0)}. ") and '"Reminder you set" that says: Stretch)' in out and when(stretch, T0) == "5:00 pm today, Wed 2 Dec",
       f"{status} {out[:200]!r}")
-AWAKE = "It goes off only while Dune Bot is running on this computer; if it's asleep or closed then, you'll see it late."
-check("the answer says it needs this computer awake with Dune Bot running", out.startswith(f"Set for 5:00 pm today, Wed 2 Dec. {AWAKE} (Reminder "), f"{out[:200]!r}")
+AWAKE = "It goes off only while Hope is running on this computer; if it's asleep or closed then, you'll see it late."
+check("the answer says it needs this computer awake with Hope running", out.startswith(f"Set for 5:00 pm today, Wed 2 Dec. {AWAKE} (Reminder "), f"{out[:200]!r}")
 check("no phone paired: no phone mentioned", "phone" not in out, f"{out!r}")
 check("in minutes: kept as that instant", [r for r in saved() if r[1] == "Stretch"][0][2] == stretch, f"{saved()}")
 check("notifications on: nothing said about them", "turned off" not in out and "allowed" not in out and c.checks == 1, f"{c.checks} {out!r}")
@@ -157,7 +157,7 @@ check("200 characters: set", status == "done" and "Set for 10:00 am, Sun 20 Dec"
 # ---------- notifications off, or no answer ----------
 c.notifications = "denied"
 tool, status, out = c.send(chat, nudge(text="Water the plants", in_minutes=45))
-where = {"darwin": "System Settings → Notifications → Dunebot", "win32": "Settings → System → Notifications"}.get(sys.platform, "under Notifications")
+where = {"darwin": "System Settings → Notifications → Hope", "win32": "Settings → System → Notifications"}.get(sys.platform, "under Notifications")
 check("notifications off: still set, and says where to turn them on", status == "done" and out.startswith("Set for 5:25 pm today")
       and "turned off on this computer" in out and where in out and id_of("Water the plants"), f"{out!r}")
 c.notifications = None
@@ -246,7 +246,7 @@ check("Never: listing refused too", status == "failed" and "turned off" in out, 
 c.call("settings.set", action="quick-reminders", mode="always")
 c.close()
 
-rows = sqlite3.connect(os.path.join(data, "dunebot.db")).execute("select action, target, decision, detail from ledger where action = 'quick-reminders'").fetchall()
+rows = sqlite3.connect(os.path.join(data, "hope.db")).execute("select action, target, decision, detail from ledger where action = 'quick-reminders'").fetchall()
 has = lambda target, decision: any(r[1] == target and r[2] == decision for r in rows)
 check("the activity log: set, cancelled and shown, with their times", has("Set a reminder for 5:00 pm today, Wed 2 Dec", "allowed (always)")
       and has("Cancel the reminder for 5:30 pm today, Wed 2 Dec", "allowed (always)") and has("Reminder for 5:00 pm today, Wed 2 Dec", "shown")

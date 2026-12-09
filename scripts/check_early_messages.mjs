@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const page = `<!doctype html><title>early</title><script>
 window.heard = [];
 setTimeout(() => {
-  const d = window.dunebot.caption;
+  const d = window.hope.caption;
   d.onShow((v) => heard.push(["show", v]));
   d.onNext((v) => heard.push(["next", v]));
   d.onHush(() => heard.push(["hush"]));

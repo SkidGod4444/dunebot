@@ -1,10 +1,10 @@
-// Draws every icon file the app uses from assets/icon/dunebot.svg (and dunebot-small.svg, for 32 px and
+// Draws every icon file the app uses from assets/icon/hope.svg (and hope-small.svg, for 32 px and
 // below), in a hidden Electron window.
 //
 //   bun run icon
 //
-// - assets/icon/dunebot.icns: macOS, on Apple's grid as drawn (macOS only: it needs iconutil).
-// - assets/icon/dunebot.ico: Windows, 16 to 256 px, cropped to the rounded square without the shadow.
+// - assets/icon/hope.icns: macOS, on Apple's grid as drawn (macOS only: it needs iconutil).
+// - assets/icon/hope.ico: Windows, 16 to 256 px, cropped to the rounded square without the shadow.
 // - electron/assets/icon.png: the window icon on Windows and Linux (512 px), cropped the same way.
 // - ui/src/mascot.svg: the mark the app's own pages show (setup, a new chat), cropped the same way.
 // - electron/assets/tray*.png: the menu bar (tray) icons, idle and busy (see trayHead below).
@@ -19,8 +19,8 @@ import { app, BrowserWindow } from "electron";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dir = path.join(root, "assets", "icon");
 const read = (name) => fs.readFileSync(path.join(dir, name), "utf8");
-const full = read("dunebot.svg");
-const small = read("dunebot-small.svg");
+const full = read("hope.svg");
+const small = read("hope-small.svg");
 // The drawing for an image this many pixels wide: the simpler one at 32 px and below.
 const mac = (px) => (px <= 32 ? small : full);
 // Windows and Linux icons fill their square: no shadow, the view cut to the rounded square and its rim.
@@ -94,7 +94,7 @@ async function main() {
 
   // The mark on the app's pages: the drawing itself (sharp at any size), cropped, without the header.
   const page = crop(full).replace(/^<!--.*?-->\s*/s, "");
-  fs.writeFileSync(path.join(root, "ui", "src", "mascot.svg"), `<!-- Dune Bot's mark on its pages: drawn by scripts/icon.mjs from assets/icon/dunebot.svg. -->\n${page}`);
+  fs.writeFileSync(path.join(root, "ui", "src", "mascot.svg"), `<!-- Hope's mark on its pages: drawn by scripts/icon.mjs from assets/icon/hope.svg. -->\n${page}`);
 
   // The window icon.
   fs.writeFileSync(path.join(root, "electron", "assets", "icon.png"), await draw(square(512), 512));
@@ -127,20 +127,20 @@ async function main() {
     head.writeUInt32LE(at, e + 12);
     at += images[i].length;
   });
-  fs.writeFileSync(path.join(dir, "dunebot.ico"), Buffer.concat([head, ...images]));
+  fs.writeFileSync(path.join(dir, "hope.ico"), Buffer.concat([head, ...images]));
 
   // macOS: an .icns through an iconset folder.
   if (process.platform === "darwin") {
-    const set = fs.mkdtempSync(path.join(os.tmpdir(), "dunebot-icon-")) + "/dunebot.iconset";
+    const set = fs.mkdtempSync(path.join(os.tmpdir(), "hope-icon-")) + "/hope.iconset";
     fs.mkdirSync(set);
     for (const s of [16, 32, 128, 256, 512]) {
       fs.writeFileSync(path.join(set, `icon_${s}x${s}.png`), await draw(mac(s), s));
       fs.writeFileSync(path.join(set, `icon_${s}x${s}@2x.png`), await draw(mac(s * 2), s * 2));
     }
-    execFileSync("iconutil", ["-c", "icns", set, "-o", path.join(dir, "dunebot.icns")]);
+    execFileSync("iconutil", ["-c", "icns", set, "-o", path.join(dir, "hope.icns")]);
     fs.rmSync(path.dirname(set), { recursive: true, force: true });
   } else console.log("icon: .icns left as it is (it needs macOS)");
 
-  console.log("icon: assets/icon/dunebot.ico, assets/icon/dunebot.icns, electron/assets/icon.png, ui/src/mascot.svg, electron/assets/tray*.png");
+  console.log("icon: assets/icon/hope.ico, assets/icon/hope.icns, electron/assets/icon.png, ui/src/mascot.svg, electron/assets/tray*.png");
   app.quit();
 }

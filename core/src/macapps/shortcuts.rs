@@ -1,6 +1,6 @@
 //! The user's Apple Shortcuts: list them, and run one after the user allows it on a card, every
 //! time (`Action::once_only`: no "Always", no "for this chat"; the user's choice, 2026-12-01). A
-//! shortcut does whatever it was built to do and Dune Bot can't see inside it, so the card says so.
+//! shortcut does whatever it was built to do and Hope can't see inside it, so the card says so.
 //!
 //! Through macOS's own `shortcuts` command, run by the core: `shortcuts list` gives each name with
 //! its id, and a run is by that id, found in a fresh list. The agent names a shortcut; anything not
@@ -10,8 +10,8 @@
 //! user's choice, 2026-12-02). So a schedule, a bot or a web page can't start one. What comes back
 //! (names, a shortcut's output) is fenced as data.
 //!
-//! DUNEBOT_SHORTCUTS: a stand-in for the `shortcuts` command (tests, other systems).
-//! DUNEBOT_SHORTCUTS_WAIT_SECS: how long a run may take (default 120).
+//! HOPE_SHORTCUTS: a stand-in for the `shortcuts` command (tests, other systems).
+//! HOPE_SHORTCUTS_WAIT_SECS: how long a run may take (default 120).
 
 use std::time::Duration;
 
@@ -34,7 +34,7 @@ pub fn owns(name: &str) -> bool {
 }
 
 pub fn stand_in() -> Option<String> {
-    std::env::var("DUNEBOT_SHORTCUTS").ok().filter(|s| !s.is_empty())
+    std::env::var("HOPE_SHORTCUTS").ok().filter(|s| !s.is_empty())
 }
 
 pub fn tools() -> Vec<Value> {
@@ -52,7 +52,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": RUN,
-            "description": "Run one of the user's Apple Shortcuts by its exact name (from list_shortcuts), optionally with text as its input. The user allows each run on a card, every time; a shortcut does whatever it was built to do (it may send messages, change settings or control the home), and Dune Bot can't see inside it, so run only the one the user asked for. Only when the user said \"shortcut\" in this conversation or one of their messages holds every word of its name (\"turn on the lights\" runs \"Lights On\"); otherwise it's refused and you say how to ask. Returns the text the shortcut gave back, if any. A shortcut that asks the user something waits for them in Shortcuts.",
+            "description": "Run one of the user's Apple Shortcuts by its exact name (from list_shortcuts), optionally with text as its input. The user allows each run on a card, every time; a shortcut does whatever it was built to do (it may send messages, change settings or control the home), and Hope can't see inside it, so run only the one the user asked for. Only when the user said \"shortcut\" in this conversation or one of their messages holds every word of its name (\"turn on the lights\" runs \"Lights On\"); otherwise it's refused and you say how to ask. Returns the text the shortcut gave back, if any. A shortcut that asks the user something waits for them in Shortcuts.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -69,7 +69,7 @@ pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Resul
     match name {
         LIST => list(app, thread, args).await,
         RUN => run(app, thread, args).await,
-        _ => Err(format!("Dune Bot has no tool named \"{name}\".")),
+        _ => Err(format!("Hope has no tool named \"{name}\".")),
     }
 }
 
@@ -128,14 +128,14 @@ async fn run(app: &App, thread: &Thread, args: &Value) -> Result<String, String>
         return Err("Give the shortcut's exact name, as list_shortcuts gives it.".into());
     }
     if input.chars().count() > MAX_INPUT {
-        return Err(format!("That input is too long for a shortcut from Dune Bot (at most {MAX_INPUT} characters)."));
+        return Err(format!("That input is too long for a shortcut from Hope (at most {MAX_INPUT} characters)."));
     }
     let target = "Shortcuts: run a shortcut";
     // Not a schedule's or a bot's chat (before anything is asked of Shortcuts).
     refused(app, thread, Action::ShortcutsRun, target, crate::asked::check_shortcuts_list(app, &thread.id))?;
     if app.mode(Action::ShortcutsRun) == crate::policy::Mode::Never {
         app.ledger(&thread.id, Action::ShortcutsRun, target, "blocked by settings", "");
-        return Err(format!("\"{}\" is turned off in Dune Bot's settings, so this was not done.", Action::ShortcutsRun.label()));
+        return Err(format!("\"{}\" is turned off in Hope's settings, so this was not done.", Action::ShortcutsRun.label()));
     }
     let all = all_shortcuts().await?;
     let s = pick(&all, name)?;
@@ -143,7 +143,7 @@ async fn run(app: &App, thread: &Thread, args: &Value) -> Result<String, String>
     let place = if s.folder.is_empty() { String::new() } else { format!(" (folder \"{}\")", one_line(&s.folder, 60)) };
     let card = format!("Shortcuts: run \"{}\"{place}", one_line(&s.name, 120));
     let shown = format!(
-        "{}\n\nDune Bot can't see what this shortcut does: it does whatever it was built to do.",
+        "{}\n\nHope can't see what this shortcut does: it does whatever it was built to do.",
         if input.trim().is_empty() { "No input.".to_string() } else { format!("Its input:\n{input}") }
     );
     app.gate(&thread.id, Action::ShortcutsRun, &card, &shown).await?;
@@ -154,7 +154,7 @@ async fn run(app: &App, thread: &Thread, args: &Value) -> Result<String, String>
         Ran::Done(out) => Ok(format!("Ran the shortcut \"{label}\". What it gave back:\n{}", fenced(MacApp::Shortcuts, out.trim_end()))),
         Ran::Failed(why) => Err(format!("The shortcut \"{label}\" stopped with an error:\n{}", fenced(MacApp::Shortcuts, &why))),
         Ran::TimedOut(secs) => Err(format!(
-            "The shortcut \"{label}\" didn't finish within {secs} s, so Dune Bot stopped waiting. It may be waiting for the user (a question or a choice from Shortcuts), or still be running: ask the user before trying again."
+            "The shortcut \"{label}\" didn't finish within {secs} s, so Hope stopped waiting. It may be waiting for the user (a question or a choice from Shortcuts), or still be running: ask the user before trying again."
         )),
         Ran::Couldnt(why) => Err(why),
     }
@@ -167,7 +167,7 @@ fn pick<'a>(all: &'a [Shortcut], name: &str) -> Result<&'a Shortcut, String> {
         0 => Err(format!("The user has no shortcut named \"{}\". list_shortcuts lists them; use the exact name.", one_line(name, 120))),
         1 => Ok(found[0]),
         _ => Err(format!(
-            "More than one shortcut is named \"{}\", so Dune Bot can't tell which is meant. The user can rename one in Shortcuts.",
+            "More than one shortcut is named \"{}\", so Hope can't tell which is meant. The user can rename one in Shortcuts.",
             one_line(name, 120)
         )),
     }
@@ -183,7 +183,7 @@ async fn shortcuts_cmd(args: &[&str]) -> Result<String, String> {
     cmd.args(args).kill_on_drop(true);
     let out = match tokio::time::timeout(Duration::from_secs(20), cmd.output()).await {
         Err(_) => return Err("Shortcuts didn't answer within 20 s. Try again in a moment.".into()),
-        Ok(Err(e)) => return Err(format!("Dune Bot couldn't run macOS's shortcuts command: {e}")),
+        Ok(Err(e)) => return Err(format!("Hope couldn't run macOS's shortcuts command: {e}")),
         Ok(Ok(out)) => out,
     };
     if !out.status.success() {
@@ -231,22 +231,22 @@ enum Ran {
 }
 
 fn wait_secs() -> u64 {
-    std::env::var("DUNEBOT_SHORTCUTS_WAIT_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(120)
+    std::env::var("HOPE_SHORTCUTS_WAIT_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(120)
 }
 
 /// Runs a shortcut by id. Its input (text) goes in a file of its own, and its output comes back
 /// as text through another; both are deleted after.
 async fn run_by_id(id: &str, input: &str) -> Ran {
-    let dir = std::env::temp_dir().join(format!("dunebot-shortcut-{}", crate::app::new_id()));
+    let dir = std::env::temp_dir().join(format!("hope-shortcut-{}", crate::app::new_id()));
     if let Err(e) = std::fs::create_dir(&dir) {
-        return Ran::Couldnt(format!("Dune Bot couldn't make a folder for the shortcut's input and output: {e}"));
+        return Ran::Couldnt(format!("Hope couldn't make a folder for the shortcut's input and output: {e}"));
     }
     let (inp, outp) = (dir.join("input.txt"), dir.join("output.txt"));
     let mut args: Vec<String> = vec!["run".into(), id.into()];
     if !input.trim().is_empty() {
         if let Err(e) = std::fs::write(&inp, input) {
             let _ = std::fs::remove_dir_all(&dir);
-            return Ran::Couldnt(format!("Dune Bot couldn't hand the shortcut its input: {e}"));
+            return Ran::Couldnt(format!("Hope couldn't hand the shortcut its input: {e}"));
         }
         args.extend(["--input-path".into(), inp.to_string_lossy().into_owned()]);
     }
@@ -256,7 +256,7 @@ async fn run_by_id(id: &str, input: &str) -> Ran {
     let secs = wait_secs();
     let ran = match tokio::time::timeout(Duration::from_secs(secs), cmd.output()).await {
         Err(_) => Ran::TimedOut(secs),
-        Ok(Err(e)) => Ran::Couldnt(format!("Dune Bot couldn't run macOS's shortcuts command: {e}")),
+        Ok(Err(e)) => Ran::Couldnt(format!("Hope couldn't run macOS's shortcuts command: {e}")),
         Ok(Ok(out)) if out.status.success() => {
             let text = std::fs::read(&outp).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
             Ran::Done(text.chars().take(MAX_ANSWER).collect())

@@ -42,7 +42,7 @@ export function createSelection(h) {
 
   async function read() {
     let a = await fromAddon();
-    // Dune Bot's bar may still be closing (the keyboard goes back to the user's app): once more.
+    // Hope's bar may still be closing (the keyboard goes back to the user's app): once more.
     if (a?.status === "own") {
       await sleep(400);
       a = await fromAddon();

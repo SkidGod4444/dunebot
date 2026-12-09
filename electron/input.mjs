@@ -1,7 +1,7 @@
 // The mouse and keyboard for agents (the core's click, scroll, drag, type_text and press_keys), at a
 // person's pace, on every system: the addon posts the events (Quartz, SendInput, XTest; on a Wayland
 // desktop, electron/wayland.mjs stands in for it with the same calls, answering promises). What may be
-// touched is decided by the hooks: main.mjs passes its checks (never Dune Bot's own windows or
+// touched is decided by the hooks: main.mjs passes its checks (never Hope's own windows or
 // keyboard); scripts/check_input_live.mjs drives a test window of its own on CI.
 
 /**
@@ -10,8 +10,8 @@
  * @param {Electron.Screen} h.screen
  * @param {string} [h.platform] "wayland" on a Wayland desktop: points stay in the desktop's logical
  *   points and keys are X keysyms
- * @param {(x: number, y: number, verb: string) => void} h.refuseOwn throws when a point is Dune Bot's own
- * @param {() => void} h.refuseKeyboard throws when Dune Bot has the keyboard
+ * @param {(x: number, y: number, verb: string) => void} h.refuseOwn throws when a point is Hope's own
+ * @param {() => void} h.refuseKeyboard throws when Hope has the keyboard
  * @param {() => void} h.needAccess throws when the system won't let it
  * @param {(requestId: string) => boolean} h.cancelled
  * @param {() => any} h.stub a stand-in run: log, don't touch anything
@@ -65,14 +65,14 @@ export function createInput(h) {
 
   const STOPPED = "Stopped: the chat stopped waiting for it.";
   const TAKEN =
-    "The user moved the mouse while Dune Bot was using it, so Dune Bot stopped. Don't do it again unless they ask.";
+    "The user moved the mouse while Hope was using it, so Hope stopped. Don't do it again unless they ask.";
   function check(r, what) {
     if (r === 2) throw new Error(TAKEN);
     if (r === 3) throw new Error(STOPPED);
-    if (r !== 0) throw new Error(`Dune Bot couldn't ${what}.`);
+    if (r !== 0) throw new Error(`Hope couldn't ${what}.`);
   }
 
-  /** The pointer glides to the point as a hand would; then, Dune Bot's windows checked again (one may
+  /** The pointer glides to the point as a hand would; then, Hope's windows checked again (one may
    * have come up meanwhile), the step itself. */
   async function glideTo(x, y, verb, requestId) {
     const at = nativePoint(x, y);
@@ -114,11 +114,11 @@ export function createInput(h) {
     h.needAccess();
     await glideTo(x1, y1, "drags", requestId);
     const from = nativePoint(x1, y1);
-    if (!(await h.addon().pointerButton(from.x, from.y, true))) throw new Error("Dune Bot couldn't press the mouse button.");
+    if (!(await h.addon().pointerButton(from.x, from.y, true))) throw new Error("Hope couldn't press the mouse button.");
     // From here on the button is let go whatever happens: never left held down. Dropped only at the
-    // end, once all is well; called off (stopped, the user took the mouse, a Dune Bot window came up
+    // end, once all is well; called off (stopped, the user took the mouse, a Hope window came up
     // there), it goes back to where it began and lets go there: the drag undone, never dropped
-    // wherever the pointer happens to be (another folder, the Trash, Dune Bot's own window).
+    // wherever the pointer happens to be (another folder, the Trash, Hope's own window).
     const to = nativePoint(x2, y2);
     let drop = false;
     try {
@@ -208,11 +208,11 @@ export function createInput(h) {
     const pressed = [];
     try {
       for (const m of held) {
-        if (!(await keyEvent(m, 0, true))) throw new Error("Dune Bot couldn't press that key.");
+        if (!(await keyEvent(m, 0, true))) throw new Error("Hope couldn't press that key.");
         pressed.push(m);
         await wait(between(20, 40));
       }
-      if (!(await keyEvent(code, flags, true))) throw new Error("Dune Bot couldn't press that key.");
+      if (!(await keyEvent(code, flags, true))) throw new Error("Hope couldn't press that key.");
       await wait(between(40, 80));
       await keyEvent(code, flags, false);
     } finally {
@@ -223,7 +223,7 @@ export function createInput(h) {
     }
   }
 
-  /** Before each key: not stopped, still not Dune Bot's keyboard, and the user hasn't taken the mouse. */
+  /** Before each key: not stopped, still not Hope's keyboard, and the user hasn't taken the mouse. */
   function stillOurs(start, requestId) {
     if (h.cancelled(requestId)) throw new Error(STOPPED);
     refuseKeys();
@@ -290,7 +290,7 @@ export function createInput(h) {
     // take up to 20 characters in one key event, a few milliseconds apart. Linux types a character a
     // key (X11 and Wayland have nothing else), each held 20 ms and a little apart, as IBus needs to
     // keep them in order (ibus#2486): about 30 a second. The words are yours: moving the mouse doesn't stop them (it stops
-    // an agent, as taking over); Dune Bot's own keyboard, an administrator's app or a stop does.
+    // an agent, as taking over); Hope's own keyboard, an administrator's app or a stop does.
     if (at_once) {
       const many = mac || platform === "win32";
       for (const piece of many ? pieces(chars) : chars) {
@@ -300,7 +300,7 @@ export function createInput(h) {
         if (piece === "\n") await tapKey(keyCodeOf("enter"));
         else if (piece === "\t") await tapKey(keyCodeOf("tab"));
         else {
-          if (!(await h.addon().keyText(piece, true))) throw new Error("Dune Bot couldn't type that.");
+          if (!(await h.addon().keyText(piece, true))) throw new Error("Hope couldn't type that.");
           await wait(many ? 2 : 20);
           await h.addon().keyText(piece, false);
         }
@@ -315,7 +315,7 @@ export function createInput(h) {
       if (ch === "\n") await tapKey(keyCodeOf("enter"));
       else if (ch === "\t") await tapKey(keyCodeOf("tab"));
       else {
-        if (!(await h.addon().keyText(ch, true))) throw new Error("Dune Bot couldn't type that.");
+        if (!(await h.addon().keyText(ch, true))) throw new Error("Hope couldn't type that.");
         await wait(between(8, 20));
         await h.addon().keyText(ch, false);
       }
@@ -328,7 +328,7 @@ export function createInput(h) {
 
   async function pressKeys({ key, mods, times, requestId }) {
     const code = keyCodeOf(key, Array.isArray(mods) && mods.includes("cmd"));
-    if (code === undefined) throw new Error(`Dune Bot doesn't know the key "${key}".`);
+    if (code === undefined) throw new Error(`Hope doesn't know the key "${key}".`);
     const held = (Array.isArray(mods) ? mods : []).filter((m) => ["ctrl", "option", "shift", "cmd", "win"].includes(m));
     const n = Math.max(1, Math.min(20, Math.round(times) || 1));
     const shown = `${(mods ?? []).join("+")}${mods?.length ? "+" : ""}${key}${n > 1 ? ` ×${n}` : ""}`;

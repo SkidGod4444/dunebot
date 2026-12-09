@@ -1,4 +1,4 @@
-# Developing Dune Bot
+# Developing Hope
 
 Building, running and packaging it, and how the parts fit. Tests: [testing.md](testing.md). Releases: [releasing.md](releasing.md).
 
@@ -13,18 +13,18 @@ Building, running and packaging it, and how the parts fit. Tests: [testing.md](t
 ```sh
 bun install
 bun run build     # Rust core + window
-bun run start     # opens Dune Bot
+bun run start     # opens Hope
 bun run dev       # same, with hot reload for the window
 ```
 
-On macOS, `dev` and `start` run Dune Bot as its own small app, `.dev/Dunebot Dev.app` (a copy of
-Electron with its own bundle id), started by macOS. So the microphone prompt names Dune Bot and the
-permission goes to Dune Bot only, not to your terminal. Its output is in
-`$TMPDIR/dunebot-dev/app.log`. If the repo is under ~/Desktop or ~/Documents, macOS asks once
-whether Dunebot Dev may read that folder (it loads its own code from there).
+On macOS, `dev` and `start` run Hope as its own small app, `.dev/Hope Dev.app` (a copy of
+Electron with its own bundle id), started by macOS. So the microphone prompt names Hope and the
+permission goes to Hope only, not to your terminal. Its output is in
+`$TMPDIR/hope-dev/app.log`. If the repo is under ~/Desktop or ~/Documents, macOS asks once
+whether Hope Dev may read that folder (it loads its own code from there).
 
-Agents run through `codemax serve`. In dev, Dune Bot uses `../codemax-cli/dist/codemax` if it
-exists; otherwise set `DUNEBOT_CODEMAX=/path/to/codemax`. The Homebrew `codemax` must be new enough
+Agents run through `codemax serve`. In dev, Hope uses `../codemax-cli/dist/codemax` if it
+exists; otherwise set `HOPE_CODEMAX=/path/to/codemax`. The Homebrew `codemax` must be new enough
 to have `serve`.
 
 ## How it fits together
@@ -34,11 +34,11 @@ to have `serve`.
 | `core/` | Rust | Owns everything: chats, approvals, permissions, the activity log, the tool endpoint, starting agents |
 | `electron/` | JS | Starts the core, passes calls and events to the window. No logic. |
 | `ui/` | React + Tailwind | Draws what the core says. Sends only ids and choices. |
-| `agent-host/` | JS (Vercel AI SDK) | Dune Bot's own agent for Claude and OpenAI API keys. The core asks for one per chat (`core/src/api_agent.rs`); the app starts it in an Electron utility process (`electron/api-agent.mjs`), hands it the key, and it connects back to the core on a one-time loopback port and token. It speaks the same lines as `codemax serve`, and its only tools are the chat's tool endpoint. |
+| `agent-host/` | JS (Vercel AI SDK) | Hope's own agent for Claude and OpenAI API keys. The core asks for one per chat (`core/src/api_agent.rs`); the app starts it in an Electron utility process (`electron/api-agent.mjs`), hands it the key, and it connects back to the core on a one-time loopback port and token. It speaks the same lines as `codemax serve`, and its only tools are the chat's tool endpoint. |
 | `native/` | Rust (napi) | The mouse and keyboard (Quartz on macOS, SendInput on Windows, XTest on Linux), and where the computer is (Location Services, Windows.Devices.Geolocation, the Linux desktop's Location portal). macOS also: notification permission, window appearance, the glass's corners, Screen Recording access |
 
 Agents run in codemax's `mcp-only` policy: their own file and shell tools are refused, so their only
-way to act is Dune Bot's tools (`tools::list_for` in `core/src/tools.rs`: commands, files, past
+way to act is Hope's tools (`tools::list_for` in `core/src/tools.rs`: commands, files, past
 chats, the screen, the mouse and keyboard, where the computer is, the clipboard and selection,
 quick reminders, the Mac's apps, and connected accounts), served on a loopback port with a separate
 token per chat (`core/src/mcp.rs`). Each call goes through the same gate (`core/src/policy.rs`). Agents are told to write one short line saying what they're doing before they use a tool
@@ -54,7 +54,7 @@ by default); cross-builds use `--no-default-features` (reading aloud by Sarvam s
 Chat history files are MDX: an `export const meta` line, what you said, the replies, and `<Tool>` /
 `<Approval>` lines for what the agent did. Rewritten when you send and when a turn ends, removed with
 the chat, backfilled at start. They're an export: memory comes from the database, agents can't open
-Dune Bot's folder, and editing a file changes nothing the agent sees. `node scripts/check_mdx.mjs
+Hope's folder, and editing a file changes nothing the agent sees. `node scripts/check_mdx.mjs
 <folder>` compiles them; the smoke test does it with a deliberately awkward message.
 
 **Look:** dark by default; Light or Match the system in Settings › Look (pref `look.theme`). On macOS 26+ the bar, setup and the history
@@ -69,7 +69,7 @@ it, which leaves the edge light on square-ish corners) and logs what macOS made 
 style that silently stopped working shows up in the log. It links with `-fixup_chains`, and
 `bun run native` checks the result: Xcode 27's linker can write a library dyld refuses
 ("mis-aligned LINKEDIT string pool") when the import count is odd, so it rebuilds with
-`--cfg dunebot_pad`, which adds one. It also replaces the file rather than writing over it (macOS
+`--cfg hope_pad`, which adds one. It also replaces the file rather than writing over it (macOS
 kills a process that loads changed bytes at a path a running app has loaded).
 
 ## Replies
@@ -89,32 +89,32 @@ the turn). Try it with the test agent: `stream` and `markdown`.
 ## Package it
 
 ```sh
-bun run package    # out/Dunebot-<os>-<arch>/ : an app folder, no installer
-DUNEBOT_SELFCHECK=1 out/Dunebot-darwin-arm64/Dunebot.app/Contents/MacOS/Dunebot   # checks it, opens nothing
-DUNEBOT_SNAPSHOT_APP=<that executable> node scripts/snapshots.mjs out/packaged-shots     # draws it hidden
+bun run package    # out/Hope-<os>-<arch>/ : an app folder, no installer
+HOPE_SELFCHECK=1 out/Hope-darwin-arm64/Hope.app/Contents/MacOS/Hope   # checks it, opens nothing
+HOPE_SNAPSHOT_APP=<that executable> node scripts/snapshots.mjs out/packaged-shots     # draws it hidden
 ```
 
 It packs only what the app loads (`electron/`, `dist/ui/`, the macOS addon and the glass package),
 with the release core in `Resources/core` and, when `../codemax-cli/dist` has a build for this
-system, codemax in `Resources/codemax` (`DUNEBOT_PACKAGE_CODEMAX=0` leaves it out, and agents are
-then looked for on PATH; `DUNEBOT_CODEMAX_BIN` bundles another build). macOS builds are signed ad hoc
-unless `DUNEBOT_SIGN_IDENTITY` names a Developer ID certificate: then every part is signed for the
-hardened runtime with only the entitlements it needs, and with `DUNEBOT_NOTARY_PROFILE` (a
+system, codemax in `Resources/codemax` (`HOPE_PACKAGE_CODEMAX=0` leaves it out, and agents are
+then looked for on PATH; `HOPE_CODEMAX_BIN` bundles another build). macOS builds are signed ad hoc
+unless `HOPE_SIGN_IDENTITY` names a Developer ID certificate: then every part is signed for the
+hardened runtime with only the entitlements it needs, and with `HOPE_NOTARY_PROFILE` (a
 `xcrun notarytool store-credentials` profile) notarized, stapled and checked with Gatekeeper.
 A Mac can sign every local build that way, so macOS keeps what it allowed (the microphone) from one
-rebuild to the next: `git config dunebot.signIdentity "Developer ID Application: …"` (this Mac only,
-never committed; `DUNEBOT_SIGN_IDENTITY` overrides it, `-` signs ad hoc).
-`DUNEBOT_ARCHIVE=1` also writes `out/Dunebot-<version>-<os>-<arch>.zip` (`.tar.gz` on Linux). The
+rebuild to the next: `git config hope.signIdentity "Developer ID Application: …"` (this Mac only,
+never committed; `HOPE_SIGN_IDENTITY` overrides it, `-` signs ad hoc).
+`HOPE_ARCHIVE=1` also writes `out/Hope-<version>-<os>-<arch>.zip` (`.tar.gz` on Linux). The
 self-check uses temp folders and never touches your chats.
 
-**Intel Macs:** any Mac builds the Intel app with `DUNEBOT_ARCH=x64 bun run package` (once:
-`rustup target add x86_64-apple-darwin`), to `out/Dunebot-darwin-x64/`. It runs on macOS 13 or
+**Intel Macs:** any Mac builds the Intel app with `HOPE_ARCH=x64 bun run package` (once:
+`rustup target add x86_64-apple-darwin`), to `out/Hope-darwin-x64/`. It runs on macOS 13 or
 later, like Electron itself, and whisper.cpp uses AVX2, which every Intel Mac on macOS 13 has.
-codemax for it is `codemax-darwin-x64` from codemax-cli's release (pass it as `DUNEBOT_CODEMAX_BIN`,
+codemax for it is `codemax-darwin-x64` from codemax-cli's release (pass it as `HOPE_CODEMAX_BIN`,
 or keep it at `../codemax-cli/dist/codemax-darwin-x64`). An Apple Silicon Mac checks the result
 under Rosetta: the self-check above, with `x64` for `arm64`.
 
-The icon is drawn once from `assets/icon/dunebot.svg`: `bun run icon` makes the macOS `.icns`, the
+The icon is drawn once from `assets/icon/hope.svg`: `bun run icon` makes the macOS `.icns`, the
 Windows `.ico`, the window icon Linux uses (`electron/assets/icon.png`) and the mark the app's pages
 show (`ui/src/mascot.svg`), and all four are kept in the repo.
 

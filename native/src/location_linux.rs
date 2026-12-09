@@ -83,7 +83,7 @@ async fn find(run: u64, session: &mut Option<(Connection, OwnedObjectPath)>) -> 
     let portal = Proxy::new(&conn, PORTAL, PORTAL_PATH, LOCATION).await?;
     // The portal names its request after this connection and a token of ours.
     let sender = conn.unique_name().map(|n| n.trim_start_matches(':').replace('.', "_")).unwrap_or_default();
-    let token = format!("dunebot{}_{run}", std::process::id());
+    let token = format!("hope{}_{run}", std::process::id());
 
     let mut options: HashMap<&str, Value> = HashMap::new();
     options.insert("session_handle_token", Value::from(token.as_str()));

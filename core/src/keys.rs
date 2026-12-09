@@ -107,7 +107,7 @@ fn clock() -> u64 {
     START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64 + 1
 }
 
-/// While Dune Bot clicks, types or presses keys for an agent (and a moment after), the chord
+/// While Hope clicks, types or presses keys for an agent (and a moment after), the chord
 /// doesn't fire: keys it posts never open the bar or start listening.
 pub fn input_started() {
     INPUTS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -249,7 +249,7 @@ pub(crate) mod win {
     const BUTTONS: [i32; 5] = [0x01, 0x02, 0x04, 0x05, 0x06];
 
     /// Not "another key": buttons, modifiers (both the either-side and the sided codes), and
-    /// VK_PACKET (characters typed by an app, Dune Bot's own included).
+    /// VK_PACKET (characters typed by an app, Hope's own included).
     fn counted(vk: i32) -> bool {
         !matches!(vk, 0x01..=0x07 | 0x10..=0x12 | 0xA0..=0xA5 | 0x5B | 0x5C | 0xE7 | 0xFF)
     }
@@ -466,13 +466,13 @@ pub(crate) mod mac {
 #[cfg(target_os = "macos")]
 pub fn watch(on_fire: impl Fn(Fire) + Send + 'static) -> bool {
     std::thread::Builder::new()
-        .name("dunebot-chord".into())
+        .name("hope-chord".into())
         .spawn(move || {
             let start = std::time::Instant::now();
             let mut state = State::default();
             loop {
                 let now = start.elapsed().as_millis() as u64;
-                // While Dune Bot types, nothing new starts: whatever is held is part of its keys, so it
+                // While Hope types, nothing new starts: whatever is held is part of its keys, so it
                 // waits for all of it to go. A hold to talk that was already going runs its course
                 // (its end or cancel still fires).
                 if input_busy() && !matches!(state, State::Down { holding: true, .. }) {

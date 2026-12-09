@@ -29,7 +29,7 @@ export function useDictation(onNote: (sentence: string) => void): boolean {
   const [typing, setTyping] = useState(false);
   useEffect(
     () =>
-      window.dunebot.onEvent((m) => {
+      window.hope.onEvent((m) => {
         if (m.event === "dictation.state") {
           setTyping(m.state === "typing");
           if (m.message) onNote(String(m.message));
@@ -44,9 +44,9 @@ export function useDictation(onNote: (sentence: string) => void): boolean {
 export function DictationSetting() {
   const on = useStore((s) => s.prefs.dictation) !== "off";
   const picked = useStore((s) => s.prefs["dictation.key"]);
-  const platform = window.dunebot.platform;
+  const platform = window.hope.platform;
   const mac = platform === "darwin";
-  const wayland = platform === "linux" && !!window.dunebot.wayland;
+  const wayland = platform === "linux" && !!window.hope.wayland;
   const choices = dictationKeys(mac);
   const chosen = choices.find((c) => c.name === picked) ?? choices[0];
   const twice = chosen.name === "ctrl-twice";
@@ -56,7 +56,7 @@ export function DictationSetting() {
   useEffect(() => {
     if (!mac || !twice) return setApple(false);
     let live = true;
-    window.dunebot.appleDictation?.().then((yes) => live && setApple(yes)).catch(() => {});
+    window.hope.appleDictation?.().then((yes) => live && setApple(yes)).catch(() => {});
     return () => {
       live = false;
     };
@@ -79,7 +79,7 @@ export function DictationSetting() {
       </div>
       <p className="mt-1.5 text-[13px] text-muted">
         {wayland
-          ? "Wayland doesn't let apps see which keys are held, so dictation uses a shortcut of GNOME's: press it and talk, press it again, and what you said is typed where your text cursor is, in English. Add it in Set up Dune Bot › Dictation key (GNOME; not yet on other Wayland desktops)."
+          ? "Wayland doesn't let apps see which keys are held, so dictation uses a shortcut of GNOME's: press it and talk, press it again, and what you said is typed where your text cursor is, in English. Add it in Set up Hope › Dictation key (GNOME; not yet on other Wayland desktops)."
           : `${twice ? `Tap ${ctrl} once, then press it again and hold it` : `Hold ${chosen.label} on its own`} and talk; let go, and what you said is typed where your text cursor is, in any app, in English (speak Hindi and it types the English). It isn't sent to an agent or read aloud. Another key or a click while you hold it cancels, so ${twice ? `${ctrl} shortcuts` : mac ? "⌥ shortcuts and special characters" : "Ctrl shortcuts"} still work.${mac ? " Typing asks for Accessibility the first time." : platform === "win32" ? " It never types into an app run as administrator." : ""}`}
       </p>
       {!wayland && (

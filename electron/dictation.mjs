@@ -84,7 +84,7 @@ export function createDictation(h) {
   }
 
   /**
-   * Wayland: the shortcut was pressed (GNOME runs Dune Bot with --dictate). Once starts listening;
+   * Wayland: the shortcut was pressed (GNOME runs Hope with --dictate). Once starts listening;
    * again types what was said. A press within half a second of the last is the same one (a double
    * tap); one while the words are being typed is ignored.
    */
@@ -158,7 +158,7 @@ export function createDictation(h) {
         // one before, let go a moment ago, arrive while the next is held: that hold carries on.
         if (hold && m.recording != null && m.recording === hold.recording) hold = null;
         typing = m.state === "typing";
-        // Lengths and Dune Bot's own sentences only, never the words.
+        // Lengths and Hope's own sentences only, never the words.
         h.log(`dictation ${m.state}${m.chars ? `, ${m.chars} characters` : ""}${m.message ? `: ${m.message}` : ""}`);
         return;
     }
