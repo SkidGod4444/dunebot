@@ -97,6 +97,7 @@ function UpdateSettings() {
 export function SettingsPage() {
   return (
     <PageShell title="Settings" intro="How Hope looks, its keys, your own AI keys, how it listens and talks, and new versions. What agents, bots, your accounts and your phone may do is in Permissions.">
+      <AccountSetting />
       <h2 className="mt-6 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Look</h2>
       <ThemeSettings />
       <CrewSettings />
@@ -110,6 +111,37 @@ export function SettingsPage() {
       <h2 className="mt-8 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Updates</h2>
       <UpdateSettings />
     </PageShell>
+  );
+}
+
+/** The Hope account: sign-in opens in its own window (Clerk's screen, kept apart from Hope's
+ *  pages). Shown only in builds that have it. */
+function AccountSetting() {
+  const [available, setAvailable] = useState(false);
+  useEffect(() => {
+    let live = true;
+    window.hope.account
+      ?.available()
+      .then((yes) => live && setAvailable(yes))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!available) return null;
+  return (
+    <>
+      <h2 className="mt-6 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Account</h2>
+      <div className="flex items-center gap-4 rounded-2xl border border-line px-4 py-3.5">
+        <div className="flex-1">
+          <span className="text-[15px] font-medium">Hope account</span>
+          <p className="mt-0.5 text-[13px] text-muted">Sign in with an email code or Google. It opens in its own window.</p>
+        </div>
+        <button onClick={() => window.hope.account?.open()} className="h-9 rounded-full bg-ink px-4 text-[13.5px] font-semibold text-white hover:bg-black">
+          Open
+        </button>
+      </div>
+    </>
   );
 }
 

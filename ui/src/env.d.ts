@@ -7,6 +7,8 @@ interface Window {
     wayland?: boolean;
     call: (method: string, params?: Record<string, unknown>) => Promise<any>;
     pickFolder: () => Promise<string | null>;
+    /** The Hope account (sign-in) window: only in builds that have one. */
+    account?: { available: () => Promise<boolean>; open: () => void };
     appleDictation: () => Promise<boolean>;
     openFullDiskAccess: () => void;
     onEvent: (fn: (msg: any) => void) => () => void;

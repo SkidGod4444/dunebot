@@ -34,6 +34,8 @@ import { watchCore } from "./core-process.mjs";
 import { answersNow, needsSetup as needsSetupFor } from "./setup-needed.mjs";
 import { checkApiAgent, startApiAgent, stopAllApiAgents, stopApiAgent } from "./api-agent.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
+import { setupAccount } from "./account.mjs";
+import { ACCOUNT_PAGE, isAccountLink } from "./account-config.mjs";
 import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
 import { place as placeCaption, corner as captionCorner, covers, inside, heading, WIN_W as CAPTION_W, WIN_H as CAPTION_H } from "./caption-place.mjs";
 
@@ -158,6 +160,17 @@ if (process.argv.includes("--stop") && !snapshot && !selfcheck) {
 }
 // Dictation's key (`hope --dictate`, GNOME on Wayland) with no Hope running: Hope starts as
 // usual, and the next press dictates.
+
+// Sign-in to a Hope account (Clerk), in its own window (account.mjs). Off without a publishable key.
+// Set up now: Clerk registers the hope:// scheme before the app is ready.
+const account = await setupAccount({
+  root,
+  devUrl,
+  log,
+  windowIcon: isMac ? {} : { icon: path.join(here, "assets", "icon.png") },
+  snapshot,
+  selfcheck,
+});
 
 function newest(files) {
   return files.filter((f) => fs.existsSync(f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
@@ -294,6 +307,8 @@ const ALLOWED = new Set([
 
 function fromOurPage(e) {
   const url = e.senderFrame?.url ?? "";
+  // The sign-in window runs Clerk's script from Clerk's servers: never one of ours.
+  if (account?.isWindow?.(e.sender) || url.split(/[?#]/)[0].endsWith(`/${ACCOUNT_PAGE}`)) return false;
   return devUrl ? url.startsWith(devUrl) : url.startsWith(pathToFileURL(path.join(root, "dist", "ui")).href);
 }
 
@@ -340,6 +355,12 @@ ipcMain.handle("core:call", (e, method, params) => {
       return r;
     });
   return call(method, params ?? {});
+});
+
+// The Hope account window (sign-in). Settings asks whether there is one, and opens it.
+ipcMain.handle("account:available", (e) => fromOurPage(e) && !!account?.open);
+ipcMain.on("account:open", (e) => {
+  if (fromOurPage(e)) account?.open?.();
 });
 
 ipcMain.handle("pick-folder", async (e) => {
@@ -2680,6 +2701,8 @@ async function takeSnapshot(win) {
 startLogFile();
 // Another launch: the GNOME shortcuts run `hope --bar` and `hope --stop`; anything else opens the bar.
 app.on("second-instance", (_e, argv) => {
+  // Google's sign-in coming back (Windows, Linux): Clerk's own listener takes it (account.mjs).
+  if (argv.some(isAccountLink)) return;
   if (argv.includes("--stop")) return void stopAgents("the stop key");
   // Before the bar: it would take the keyboard, and the words would be refused (never into Hope).
   if (argv.includes("--dictate")) return void dictation.press();
@@ -2698,6 +2721,7 @@ async function runSelfcheck() {
   const r = { packaged: app.isPackaged, platform: process.platform, arch: process.arch, electron: process.versions.electron };
   r.pages = fs.existsSync(pageFile) ? "found" : `missing: ${pageFile}`;
   r.core = coreBinary();
+  r.signIn = account?.selfcheck ?? (account ? "on" : "off");
   try {
     const hello = await Promise.race([call("hello"), timeout(15000)]);
     r.coreAnswered = `version ${hello.version} on ${hello.platform}`;
@@ -2733,7 +2757,9 @@ async function runSelfcheck() {
   r.dataDir = process.env.HOPE_DATA_DIR;
   const temp = (p) => !!p && path.resolve(p).startsWith(fs.realpathSync(os.tmpdir())) || !!p && path.resolve(p).startsWith(os.tmpdir());
   r.tempFolders = temp(r.userData) && temp(r.dataDir);
-  r.ok = r.pages === "found" && r.coreAnswered.startsWith("version") && r.trayIcons === "found" && r.tempFolders && r.clicks === "found" && r.apiAgent.startsWith("starts") && (!isMac || (!!addon && !!liquidGlass)) && (process.platform !== "linux" || !app.isPackaged || r.wayland === "found");
+  r.ok = r.pages === "found" && r.coreAnswered.startsWith("version") && r.trayIcons === "found" && r.tempFolders && r.clicks === "found" && r.apiAgent.startsWith("starts") && (!isMac || (!!addon && !!liquidGlass)) && (process.platform !== "linux" || !app.isPackaged || r.wayland === "found")
+    // Given a publishable key, Clerk's bundle must load (CI gives a made-up one).
+    && (!process.env.HOPE_CLERK_PUBLISHABLE_KEY || r.signIn.startsWith("bridge loaded"));
   console.log(`selfcheck ${JSON.stringify(r)}`);
   core?.stdin.end();
   app.exit(r.ok ? 0 : 1);

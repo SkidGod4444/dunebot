@@ -79,7 +79,13 @@ jobs:
           python3 -I scripts/core_browser_turn.py core/target/debug/hope-core "$(mktemp -d)"
           python3 -I scripts/core_quit_turn.py core/target/debug/hope-core "$(mktemp -d)"
       - name: Pages
-        run: bunx tsc --noEmit -p . && bunx vite build
+        run: bunx tsc --noEmit -p . && bun run account && bunx vite build
+      # Sign-in (Clerk): only Clerk's keys in its token file, Hope's page keeps its strict policy and no
+      # Clerk code, and Clerk's bundled preload works in a sandboxed window (a stand-in keystore).
+      - name: Sign-in, kept apart from Hope's pages
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node scripts/check_account.mjs
+          else node scripts/check_account.mjs; fi
       - name: New versions, the Dock icon and the agents' window on the screen's edge (stand-ins; no request, no windows)
         run: node scripts/check_updates.mjs && node scripts/check_old_app.mjs && node scripts/check_dock.mjs && node scripts/check_crew_window.mjs && node scripts/check_bar_window.mjs && node scripts/check_setup_needed.mjs && node scripts/check_core_process.mjs
       - name: The answer card follows the pointer (never on it, always on the screen, no flapping at an edge)
@@ -188,11 +194,16 @@ jobs:
         run: |
           bun run package
           APP=$(node -e 'const p={darwin:"out/Hope-darwin-%s/Hope.app/Contents/MacOS/Hope",win32:"out/Hope-win32-%s/Hope.exe",linux:"out/Hope-linux-%s/hope"}[process.platform]; console.log(require("path").resolve(p.replace("%s",process.arch)))')
+          # Sign-in: given a (made-up) publishable key, Clerk's bundle loads inside the packaged app.
+          # A self-check registers nothing with the system.
+          CLERK_PK="pk_test_$(printf 'made-up-slug-12.clerk.accounts.dev$' | base64 | tr -d '\r\n')"
           if [ "$RUNNER_OS" = Linux ]; then
             HOPE_SELFCHECK=1 xvfb-run -a "$APP" --no-sandbox
+            HOPE_SELFCHECK=1 HOPE_CLERK_PUBLISHABLE_KEY="$CLERK_PK" xvfb-run -a "$APP" --no-sandbox
             HOPE_SNAPSHOT_APP="$APP" xvfb-run -a -s "-screen 0 1440x900x24" node scripts/snapshots.mjs packaged
           else
             HOPE_SELFCHECK=1 "$APP"
+            HOPE_SELFCHECK=1 HOPE_CLERK_PUBLISHABLE_KEY="$CLERK_PK" "$APP"
             HOPE_SNAPSHOT_APP="$APP" node scripts/snapshots.mjs packaged
           fi
           python3 scripts/compare_snapshots.py snapshots "$(node -p process.platform)" packaged "$(node -p process.platform)" 6
