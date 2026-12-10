@@ -23,10 +23,7 @@ use crate::protocol::Out;
 
 /// How long a request waits for the app to hand over a token: more than the app's worst case (two
 /// calls to Clerk of 8 s each).
-#[cfg(not(test))]
 const TOKEN_WAIT: Duration = Duration::from_secs(20);
-#[cfg(test)]
-const TOKEN_WAIT: Duration = Duration::from_millis(300);
 /// How long a refusal from the server holds before voice asks it again.
 const REFUSAL_HOLDS: Duration = Duration::from_secs(60);
 
@@ -80,11 +77,20 @@ pub struct HopeVoice {
     signed_in: Mutex<Option<bool>>,
     waiting: Mutex<HashMap<String, mpsc::SyncSender<Answer>>>,
     refused: Mutex<Option<(Instant, String)>>,
+    /// TOKEN_WAIT (a test of the app not answering sets less).
+    token_wait: Duration,
 }
 
 impl HopeVoice {
     pub fn new(out: Out) -> Self {
-        HopeVoice { out, url: Mutex::new(None), signed_in: Mutex::new(None), waiting: Mutex::new(HashMap::new()), refused: Mutex::new(None) }
+        HopeVoice {
+            out,
+            url: Mutex::new(None),
+            signed_in: Mutex::new(None),
+            waiting: Mutex::new(HashMap::new()),
+            refused: Mutex::new(None),
+            token_wait: TOKEN_WAIT,
+        }
     }
 
     /// `hope.voice` from the app: {"url": "https://…" | null, "signedIn": true | false | null}. A new
@@ -143,7 +149,7 @@ impl HopeVoice {
         let (tx, rx) = mpsc::sync_channel(1);
         self.waiting.lock().unwrap().insert(id.clone(), tx);
         self.out.event("hope.token", json!({ "requestId": id }));
-        let answer = rx.recv_timeout(TOKEN_WAIT);
+        let answer = rx.recv_timeout(self.token_wait);
         self.waiting.lock().unwrap().remove(&id);
         match answer {
             Ok(Answer { token: Some(t), .. }) => Ok(t),
@@ -205,7 +211,8 @@ mod tests {
 
     fn hv() -> (std::sync::Arc<HopeVoice>, tokio::sync::mpsc::UnboundedReceiver<String>) {
         let (out, rx) = Out::capture();
-        (std::sync::Arc::new(HopeVoice::new(out)), rx)
+        // The app "not answering" test waits this long, not 20 s; every answer here comes at once.
+        (std::sync::Arc::new(HopeVoice { token_wait: Duration::from_millis(300), ..HopeVoice::new(out) }), rx)
     }
 
     #[test]
