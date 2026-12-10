@@ -13,10 +13,11 @@ points it at stand-ins for Anthropic's and OpenAI's APIs (made-up keys, made-up 
    goes on; the step cap stops a runaway and says so;
  - plain errors: no key saved, a refused key (401), an unknown model (404), a refusal;
  - a chat reopened after its agent was closed for being idle gets the conversation so far as text;
- - Hope's AI: listed, ready once the app says someone is signed in; Claude's API through hope-server,
-   a session token asked from the app before each request and sent as the key; Opus 5.5 whatever
-   Settings says, a bot on its own model; hope-server's own sentences (402) shown as they are;
-   signed out, nothing is sent and the chat says to sign in;
+ - Hope's AI: listed only once the app mentions it, ready once someone is signed in; Claude's API
+   through hope-server, a session token asked from the app at setup and before each request and
+   sent as the key; Opus 5.5 whatever Settings says, a bot on its own model; hope-server's own
+   sentences (402, a retried 503) shown as they are; signed out, or the sign-in service out of reach,
+   nothing is sent and the chat says which;
  - the key goes only to its provider, in its header: never in the core's log or answers, the
    agent's log, or anything in the data folder.
 Any system with Node. Usage: python3 -I core_api_agent_turn.py <core> <dist/agent-host/host.mjs> <data-dir>"""
@@ -131,6 +132,7 @@ class App:
         self.q = queue.Queue(); self.n = 0
         self.keys = dict(KEYS); self.decision = "once"; self.cards = []; self.hosts = []; self.stops = []
         self.sessions = 0  # session tokens Hope's AI asked for
+        self.session_answers = []  # the next answers, as (token, reason); then the saved one
         self.wrong_token = None  # on the next start: connect with a wrong token first, and say whether it was dropped
         def read():
             for line in self.p.stdout:
@@ -166,7 +168,9 @@ class App:
             ask = json.loads(line)
             if ask.get("type") != "session": continue
             self.sessions += 1
-            try: h.stdin.write((json.dumps({"type": "session", "id": ask["id"], "value": self.keys.get("hope")}) + "\n").encode()); h.stdin.flush()
+            value, reason = self.session_answers.pop(0) if self.session_answers else (self.keys.get("hope"), None)
+            reply = {"type": "session", "id": ask["id"], "value": value, "reason": reason or (None if value else "signed-out")}
+            try: h.stdin.write((json.dumps(reply) + "\n").encode()); h.stdin.flush()
             except (BrokenPipeError, OSError): break
     def wait(self, pred, timeout):
         end = time.time() + timeout
@@ -339,12 +343,23 @@ check("hope's ai: hope-server's own sentence (402), as it is", end.get("status")
 fake.plan("hope", ("status", 401))
 end = app.turn(app.call("threads.create", agent="hope-ai", cwd=cwd)["id"], "hello")
 check("hope's ai: a token hope-server refuses (401) says to sign in", end.get("error") == "Sign in to Hope (Settings › Account) to use Hope's AI.", json.dumps(end))
-app.keys["hope"] = None
+CANT = "Hope couldn't reach its sign-in service to check your account. Check your connection and try again."
+SIGN = "Sign in to Hope (Settings › Account) to use Hope's AI."
+fake.plan("hope", *[("status", 503, "Hope can't check your credits right now. Try again in a minute.")] * 3)
 before = len(fake.requests)
-end = app.turn(app.call("threads.create", agent="hope-ai", cwd=cwd)["id"], "hello")
-check("hope's ai: signed out, nothing is sent and it says to sign in", end.get("status") == "error" and end.get("error") == "Sign in to Hope (Settings › Account) to use Hope's AI."
-      and len(fake.requests) == before, json.dumps(end))
-app.keys["hope"] = KEYS["hope"]
+end = app.turn(app.call("threads.create", agent="hope-ai", cwd=cwd)["id"], "hello", timeout=90)
+check("hope's ai: a 503 is tried three times, then hope-server's own sentence", end.get("error") == "Hope can't check your credits right now. Try again in a minute." and len(fake.requests) - before == 3,
+      f"{json.dumps(end)} requests {len(fake.requests) - before}")
+def no_token(name, answers, want):
+    app.session_answers = list(answers)
+    before = len(fake.requests)
+    end = app.turn(app.call("threads.create", agent="hope-ai", cwd=cwd)["id"], "hello")
+    app.session_answers = []
+    check(f"hope's ai: {name}: nothing is sent and the chat says so", end.get("status") == "error" and want in (end.get("error") or "") and len(fake.requests) == before, json.dumps(end))
+no_token("signed out", [(None, "signed-out")], SIGN)
+no_token("sign-in service out of reach (not 'sign in')", [(None, "unreachable")], CANT)
+no_token("signed out after the chat was set up", [(KEYS["hope"], None), (None, "signed-out")], SIGN)
+no_token("sign-in service lost after the chat was set up", [(KEYS["hope"], None), (None, "unreachable")], CANT)
 
 # A bot on Claude with the key: its role reaches the model, its chat runs like any other.
 bot = app.call("bots.save", name="Helper", role="Answers in one short line, Lime-2290.", engine="anthropic-api")

@@ -68,13 +68,17 @@ export async function startApiAgent(m, { keyFor, log, hope = null }) {
   if (provider === "hope") {
     child.on("message", (msg) => {
       if (msg?.type !== "session") return;
+      // None: signed out, or (reason "unreachable") Clerk couldn't be asked; the agent says which.
       Promise.resolve()
         .then(() => (hope ? hope.token() : null))
-        .catch((e) => {
-          log(`api-agent: no Hope session token (${e?.message ?? "error"})`);
-          return null;
-        })
-        .then((value) => child.postMessage({ type: "session", id: msg.id, value: value ?? null }));
+        .then(
+          (value) => ({ value: value ?? null, reason: value ? null : "signed-out" }),
+          (e) => {
+            log(`api-agent: no Hope session token (${e?.message ?? "error"})`);
+            return { value: null, reason: "unreachable" };
+          },
+        )
+        .then((r) => child.postMessage({ type: "session", id: msg.id, ...r }));
     });
   }
   child.once("exit", (code) => {

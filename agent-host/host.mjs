@@ -28,8 +28,17 @@ import { isStepCount, streamText } from "ai";
 export const MAX_STEPS = 40;
 const NAMES = { anthropic: "Anthropic", openai: "OpenAI", hope: "Hope's AI" };
 const SIGN_IN = "Sign in to Hope (Settings › Account) to use Hope's AI.";
-/** How long a request waits for the app to hand over a session token. */
-const SESSION_WAIT_MS = 10_000;
+const UNREACHABLE = "Hope couldn't reach its sign-in service to check your account. Check your connection and try again.";
+/**
+ * How long a request waits for the app to hand over a session token: more than the app's worst case
+ * (two calls to Clerk of 8 s each, electron/hope-server.mjs).
+ */
+const SESSION_WAIT_MS = 20_000;
+
+/** A sentence for the user, said by this agent itself (no request went out). */
+class HopeSaid extends Error {}
+/** The sentence for no session token: signed out, or the app couldn't reach Clerk to tell. */
+const noSession = (reason) => (reason === "unreachable" ? UNREACHABLE : SIGN_IN);
 
 const log = (s) => process.stderr.write(`api-agent: ${s}\n`);
 // The app keeps this process's stderr in its log file. The AI libraries print a failed request
@@ -76,10 +85,14 @@ export function plainError(provider, e) {
   const status = e?.statusCode ?? e?.lastError?.statusCode;
   const said = String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 200);
   if (provider === "hope") {
-    // hope-server's own sentences are written for the user (out of credits, card refused...).
+    if (e instanceof HopeSaid) return e.message;
     if (status === 401) return SIGN_IN;
-    if (status >= 500 && status !== 503) return `Hope's AI had a problem on its side (${status}). Try again in a minute.`;
-    if (status) return said;
+    // hope-server's own sentences are written for the user (out of credits, can't check them now...):
+    // as they are, after any retries (the last one's).
+    const fromServer = (e?.lastError ?? e)?.data?.error?.message;
+    if (typeof fromServer === "string" && fromServer.trim()) return fromServer.replace(/\s+/g, " ").trim().slice(0, 300);
+    if (status >= 500) return `Hope's AI had a problem on its side (${status}). Try again in a minute.`;
+    if (status) return `Hope's AI refused the request (${status}).`;
     return `Hope couldn't reach its server: ${said}`;
   }
   if (status === 401 || status === 403) return `${name} refused the API key (${status}). Check it in Settings › AI.`;
@@ -94,22 +107,20 @@ const EFFORTS = ["low", "medium", "high"];
 
 /**
  * fetch for Hope's AI: each request carries a fresh session token as its key. With none (signed
- * out, or the app didn't answer) it doesn't go out: it's answered here as hope-server would.
+ * out, or the app couldn't reach Clerk) it doesn't go out, and the chat says which.
+ * `askSession()` resolves to {token, reason}.
  */
 export function hopeFetch(askSession, inner = fetch) {
   return async (url, init = {}) => {
-    const token = await askSession();
-    if (!token) {
-      const body = { type: "error", error: { type: "authentication_error", message: "Sign in to Hope to use Hope's AI." } };
-      return new Response(JSON.stringify(body), { status: 401, headers: { "content-type": "application/json" } });
-    }
+    const { token, reason } = await askSession();
+    if (!token) throw new HopeSaid(noSession(reason));
     const headers = new Headers(init.headers);
     headers.set("x-api-key", token);
     return inner(url, { ...init, headers });
   };
 }
 
-export function createHost({ send, key, baseURL, askSession = async () => null }) {
+export function createHost({ send, key, baseURL, askSession = async () => ({ token: null, reason: "signed-out" }) }) {
   let config = null;
   let provider = null;
   let mcp = null;
@@ -131,7 +142,8 @@ export function createHost({ send, key, baseURL, askSession = async () => null }
     if (provider === "hope") {
       if (!baseURL) throw new Error("Hope's AI isn't set up in this build of Hope.");
       // Signed out: said now, not after the user's first message has gone nowhere.
-      if (!(await askSession())) throw new Error(SIGN_IN);
+      const s = await askSession();
+      if (!s.token) throw new Error(noSession(s.reason));
     } else if (!key) throw new Error(`No ${NAMES[provider]} API key is saved. Add one in Settings › AI.`);
     if (typeof p.model !== "string" || !p.model) throw new Error("No model is set. Pick one in Settings › AI.");
     config = p;
@@ -249,7 +261,10 @@ export function createHost({ send, key, baseURL, askSession = async () => null }
   };
 }
 
-/** Asks the app for session tokens: `ask()` resolves to one, or null after 10 s with no answer. */
+/**
+ * Asks the app for session tokens: `ask()` resolves to {token, reason} (reason, with no token:
+ * "signed-out", or "unreachable" when the app couldn't reach Clerk or didn't answer in 20 s).
+ */
 function sessionAsker(post) {
   const waiting = new Map();
   let n = 0;
@@ -260,7 +275,7 @@ function sessionAsker(post) {
         waiting.set(id, resolve);
         post({ type: "session", id });
         setTimeout(() => {
-          if (waiting.delete(id)) resolve(null);
+          if (waiting.delete(id)) resolve({ token: null, reason: "unreachable" });
         }, SESSION_WAIT_MS).unref?.();
       });
     },
@@ -268,7 +283,8 @@ function sessionAsker(post) {
       const resolve = waiting.get(m.id);
       if (!resolve) return;
       waiting.delete(m.id);
-      resolve(typeof m.value === "string" && m.value ? m.value : null);
+      const token = typeof m.value === "string" && m.value ? m.value : null;
+      resolve({ token, reason: token ? null : m.reason === "unreachable" ? "unreachable" : "signed-out" });
     },
   };
 }
