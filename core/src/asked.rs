@@ -3,8 +3,8 @@
 //! tricked". So only the user's own words count: the messages they typed or said. Once they name
 //! an account in a chat, it may be read for the rest of that conversation (their choice,
 //! 2026-11-19: so "summarise the second one" works). A chat the user leaves for `QUIET` and comes
-//! back to is a new conversation: what it named must be named again (a chat window or the phone's
-//! one chat can be reopened days later). Nothing an agent reads (a web page, a file, the screen, an
+//! back to is a new conversation: what it named must be named again (a chat window can be reopened
+//! days later). Nothing an agent reads (a web page, a file, the screen, an
 //! email, another bot's message) can name an account into being read, and a chat a schedule
 //! started or another bot handed over never reads one at all.
 //!
@@ -23,8 +23,6 @@ pub const QUIET: Duration = Duration::from_secs(2 * 60 * 60);
 pub enum Origin {
     /// The user, at this computer: the bar, a chat window, their voice.
     User,
-    /// The user's paired phone (the Telegram bot). Reads only if they turned that on.
-    Phone,
     /// A schedule: the user may be away.
     Schedule,
     /// Another of Hope's bots handed this over.
@@ -344,7 +342,7 @@ fn begin_at(thread_id: &str, origin: Origin, text: &str, now: Instant) {
     let chat = turns.entry(thread_id.to_string()).or_insert(Asked { origin, named: Vec::new(), apps: Vec::new(), schedule_apps: Vec::new(), said: None, messages: Vec::new() });
     chat.origin = origin;
     chat.schedule_apps = if origin == Origin::Schedule { named_apps(text).into_iter().filter(|a| SCHEDULE_MAY_READ.contains(a)).collect() } else { Vec::new() };
-    if matches!(origin, Origin::User | Origin::Phone) {
+    if origin == Origin::User {
         // Back after a long quiet: a new conversation, so nothing named before counts.
         if chat.said.is_some_and(|t| now.saturating_duration_since(t) > QUIET) {
             chat.named.clear();
@@ -387,11 +385,10 @@ pub fn forget(thread_id: &str) {
 }
 
 /// Whether this chat's current turn may read `source`: the user's own words in this chat named it,
-/// and the turn is theirs. `phone_reads`: the user's setting that lets turns from their paired
-/// phone read accounts (off unless they turn it on). The error is what the agent is told, to pass
-/// on. Kept in memory only: after Hope restarts, a chat must name the account again.
-pub fn may_read(thread_id: &str, source: Source, phone_reads: bool) -> Result<(), String> {
-    decide(thread_id, source.label(), |t| t.named.contains(&source), phone_reads)
+/// and the turn is theirs. The error is what the agent is told, to pass on. Kept in memory only:
+/// after Hope restarts, a chat must name the account again.
+pub fn may_read(thread_id: &str, source: Source) -> Result<(), String> {
+    decide(thread_id, source.label(), |t| t.named.contains(&source))
 }
 
 /// What a schedule's own text may open: the user's choice (2026-12-01), so a "morning agenda" they
@@ -401,7 +398,7 @@ const SCHEDULE_MAY_READ: [MacApp; 2] = [MacApp::Calendar, MacApp::Reminders];
 
 /// `may_read` for one of the user's Mac apps (Notes): the same rule, except that a schedule whose
 /// own text names Calendar or Reminders may read it.
-pub fn may_read_app(thread_id: &str, app: MacApp, phone_reads: bool) -> Result<(), String> {
+pub fn may_read_app(thread_id: &str, app: MacApp) -> Result<(), String> {
     let schedule = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).filter(|t| t.origin == Origin::Schedule).map(|t| t.schedule_apps.contains(&app));
     match schedule {
         Some(true) => return Ok(()),
@@ -413,16 +410,10 @@ pub fn may_read_app(thread_id: &str, app: MacApp, phone_reads: bool) -> Result<(
         }
         _ => {}
     }
-    // Never from the phone, whatever its switch: one-time codes and bank alerts come by text, and a
-    // phone turn's answer goes out through Telegram.
-    let origin = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).map(|t| t.origin);
-    if app == MacApp::Messages && origin == Some(Origin::Phone) {
-        return Err("Hope never reads the user's Messages from their phone (one-time codes and bank alerts come by text). They can ask at the computer.".into());
-    }
-    decide(thread_id, app.label(), |t| t.apps.contains(&app), phone_reads)
+    decide(thread_id, app.label(), |t| t.apps.contains(&app))
 }
 
-fn decide(thread_id: &str, name: &str, named: impl Fn(&Asked) -> bool, phone_reads: bool) -> Result<(), String> {
+fn decide(thread_id: &str, name: &str, named: impl Fn(&Asked) -> bool) -> Result<(), String> {
     let turn = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).cloned();
     let Some(turn) = turn else {
         return Err(format!("Hope reads your {name} only when you ask for it in a message."));
@@ -434,22 +425,13 @@ fn decide(thread_id: &str, name: &str, named: impl Fn(&Asked) -> bool, phone_rea
         Origin::Bot => Err(format!(
             "Another bot handed this over, and only your own words can ask Hope to read your {name}. The bot that you asked can read it, if you named it there."
         )),
-        Origin::Phone if !phone_reads => Err(format!(
-            "Reading your {name} from your phone is off. The user can turn it on in Hope's settings on their computer (Phone)."
-        )),
-        Origin::User | Origin::Phone if named(&turn) => Ok(()),
-        Origin::User | Origin::Phone => Err(format!(
+        Origin::User if named(&turn) => Ok(()),
+        Origin::User => Err(format!(
             "The user hasn't asked for their {name} in this conversation, so Hope won't read it (text read anywhere else can't ask for it). If they want it, they say so, naming it: \"check my {name}\"."
         )),
     }
 }
 
-/// `may_read` with the user's phone setting (`phone.reads`, "on" or not) read from the database.
-pub fn check(app: &crate::app::App, thread_id: &str, source: Source) -> Result<(), String> {
-    may_read(thread_id, source, phone_reads(app))
-}
-
-/// `may_read_app` with the user's phone setting.
 /// The most words kept from one message, and the most messages kept from one conversation (the
 /// oldest go first).
 const MAX_WORDS: usize = 2_000;
@@ -457,25 +439,21 @@ const MAX_MESSAGES: usize = 200;
 
 /// Whether this chat may see the user's shortcuts' names: any chat of the user's own (the user's
 /// choice, 2026-12-02: so "turn on the lights" can find "Lights On"); never a schedule's or a
-/// bot's, and from the phone only with its reading switch on.
-pub fn check_shortcuts_list(app: &crate::app::App, thread_id: &str) -> Result<(), String> {
-    decide(thread_id, MacApp::Shortcuts.label(), |_| true, phone_reads(app))
+/// bot's.
+pub fn check_shortcuts_list(thread_id: &str) -> Result<(), String> {
+    decide(thread_id, MacApp::Shortcuts.label(), |_| true)
 }
 
 /// Whether this chat may run the shortcut named `name` (after its card): the user said "shortcut"
 /// in this conversation, or one of their messages holds every word of its name. A name with no
 /// words (only emoji) runs only after "shortcut".
-pub fn check_shortcut_run(app: &crate::app::App, thread_id: &str, name: &str) -> Result<(), String> {
-    may_run_shortcut(thread_id, name, phone_reads(app))
-}
-
-fn may_run_shortcut(thread_id: &str, name: &str, phone_reads: bool) -> Result<(), String> {
+pub fn check_shortcut_run(thread_id: &str, name: &str) -> Result<(), String> {
     let lower = name.to_lowercase();
     let want = words_of(&lower);
     let said = |t: &Asked| {
         t.apps.contains(&MacApp::Shortcuts) || (!want.is_empty() && t.messages.iter().any(|m| want.iter().all(|w| m.iter().any(|x| x == w))))
     };
-    decide(thread_id, MacApp::Shortcuts.label(), said, phone_reads).map_err(|e| {
+    decide(thread_id, MacApp::Shortcuts.label(), said).map_err(|e| {
         if e.starts_with("The user hasn't asked") {
             format!("No message of the user's in this chat names the shortcut \"{name}\" or says \"shortcut\", so Hope won't run it. If they want it, they say so: \"run my {name} shortcut\".")
         } else {
@@ -484,14 +462,10 @@ fn may_run_shortcut(thread_id: &str, name: &str, phone_reads: bool) -> Result<()
     })
 }
 
-pub fn check_app(app: &crate::app::App, thread_id: &str, mac_app: MacApp) -> Result<(), String> {
-    may_read_app(thread_id, mac_app, phone_reads(app))
-}
-
 /// Whether this chat may put text on the clipboard (tools/clipboard.rs): one of the user's own
 /// messages in this conversation asked to copy ("copy that", "put it on my clipboard", "कॉपी करो"),
 /// so a web page the agent reads can't plant a command there for the user to paste. Never a
-/// schedule's or a bot's chat. From the phone, the gate's actions switch decides on top of this.
+/// schedule's or a bot's chat.
 pub fn check_clipboard_write(thread_id: &str) -> Result<(), String> {
     const COPY: &[&str] = &["copy", "copy-paste", "clipboard", "clipboards", "clip-board", "pasteboard", "कॉपी", "क्लिपबोर्ड"];
     let turn = TURNS.lock().unwrap_or_else(|e| e.into_inner()).get(thread_id).cloned();
@@ -501,15 +475,11 @@ pub fn check_clipboard_write(thread_id: &str) -> Result<(), String> {
     match turn.origin {
         Origin::Schedule => Err("A chat a schedule started never puts text on your clipboard (only your own words can ask for that). Ask in a message when you want it.".into()),
         Origin::Bot => Err("Another bot handed this over, and only your own words can ask Hope to put text on your clipboard.".into()),
-        Origin::User | Origin::Phone if turn.messages.iter().any(|m| m.iter().any(|w| COPY.contains(&w.as_str()))) => Ok(()),
-        Origin::User | Origin::Phone => Err(
+        Origin::User if turn.messages.iter().any(|m| m.iter().any(|w| COPY.contains(&w.as_str()))) => Ok(()),
+        Origin::User => Err(
             "The user hasn't asked to copy anything in this conversation, so Hope won't put text on their clipboard (text read anywhere else can't ask for it). If they want it, they say so: \"copy it\".".into(),
         ),
     }
-}
-
-fn phone_reads(app: &crate::app::App) -> bool {
-    app.db(|d| d.get_setting("phone.reads")).ok().flatten().as_deref() == Some("on")
 }
 
 #[cfg(test)]
@@ -592,20 +562,13 @@ mod tests {
     fn a_mac_app_reads_under_the_same_rule() {
         let id = "chat-mac-app";
         begin(id, Origin::User, "hi there");
-        assert!(may_read_app(id, MacApp::Notes, false).is_err(), "not named yet");
+        assert!(may_read_app(id, MacApp::Notes).is_err(), "not named yet");
         begin(id, Origin::User, "find my notes about the lease");
-        assert!(may_read_app(id, MacApp::Notes, false).is_ok());
+        assert!(may_read_app(id, MacApp::Notes).is_ok());
         begin(id, Origin::Schedule, "notes");
-        assert!(may_read_app(id, MacApp::Notes, false).is_err(), "a schedule never reads");
-        begin(id, Origin::Phone, "my notes");
-        assert!(may_read_app(id, MacApp::Notes, false).is_err(), "phone reads off");
-        assert!(may_read_app(id, MacApp::Notes, true).is_ok());
-        // Messages: never from the phone, even with its reading switch on.
-        begin(id, Origin::Phone, "check my messages");
-        let no = may_read_app(id, MacApp::Messages, true).unwrap_err();
-        assert!(no.contains("never reads the user's Messages from their phone"), "{no}");
+        assert!(may_read_app(id, MacApp::Notes).is_err(), "a schedule never reads");
         begin(id, Origin::User, "check my messages");
-        assert!(may_read_app(id, MacApp::Messages, false).is_ok());
+        assert!(may_read_app(id, MacApp::Messages).is_ok());
         forget(id);
     }
 
@@ -622,16 +585,16 @@ mod tests {
     #[test]
     fn named_once_in_a_chat_counts_for_the_rest_of_it() {
         begin("t-user", Origin::User, "check my slack");
-        assert!(may_read("t-user", Source::Slack, false).is_ok());
-        let no = may_read("t-user", Source::Gmail, false).unwrap_err();
+        assert!(may_read("t-user", Source::Slack).is_ok());
+        let no = may_read("t-user", Source::Gmail).unwrap_err();
         assert!(no.contains("hasn't asked for their Gmail in this conversation"), "{no}");
         // A follow-up that doesn't name it: still Slack's chat.
         begin("t-user", Origin::User, "and now summarise the second one");
-        assert!(may_read("t-user", Source::Slack, false).is_ok());
-        assert!(may_read("t-user", Source::Gmail, false).is_err());
+        assert!(may_read("t-user", Source::Slack).is_ok());
+        assert!(may_read("t-user", Source::Gmail).is_err());
         // Another chat starts with nothing.
         begin("t-other", Origin::User, "summarise the second one");
-        assert!(may_read("t-other", Source::Slack, false).is_err());
+        assert!(may_read("t-other", Source::Slack).is_err());
     }
 
     #[test]
@@ -639,85 +602,85 @@ mod tests {
         let t0 = Instant::now();
         begin_at("t-quiet", Origin::User, "check my gmail", t0);
         begin_at("t-quiet", Origin::User, "the second one", t0 + Duration::from_secs(60 * 60));
-        assert!(may_read("t-quiet", Source::Gmail, false).is_ok(), "an hour later: the same conversation");
+        assert!(may_read("t-quiet", Source::Gmail).is_ok(), "an hour later: the same conversation");
         // A schedule's turn in between doesn't count as the user being there.
         begin_at("t-quiet", Origin::Schedule, "check my gmail", t0 + Duration::from_secs(3 * 60 * 60));
         begin_at("t-quiet", Origin::User, "and that one?", t0 + Duration::from_secs(4 * 60 * 60));
-        assert!(may_read("t-quiet", Source::Gmail, false).is_err(), "three hours of the user's quiet: named again first");
+        assert!(may_read("t-quiet", Source::Gmail).is_err(), "three hours of the user's quiet: named again first");
         begin_at("t-quiet", Origin::User, "check my gmail again", t0 + Duration::from_secs(4 * 60 * 60 + 5));
-        assert!(may_read("t-quiet", Source::Gmail, false).is_ok());
+        assert!(may_read("t-quiet", Source::Gmail).is_ok());
     }
 
     #[test]
     fn a_schedule_or_bot_turn_in_a_named_chat_still_never_reads() {
         begin("t-mixed", Origin::User, "check my notion");
         begin("t-mixed", Origin::Schedule, "read my gmail too");
-        assert!(may_read("t-mixed", Source::Notion, true).is_err());
-        assert!(may_read("t-mixed", Source::Gmail, true).is_err());
+        assert!(may_read("t-mixed", Source::Notion).is_err());
+        assert!(may_read("t-mixed", Source::Gmail).is_err());
         // Back to the user: Notion, which they named; not Gmail, which only the schedule's text did.
         begin("t-mixed", Origin::User, "go on");
-        assert!(may_read("t-mixed", Source::Notion, false).is_ok());
-        assert!(may_read("t-mixed", Source::Gmail, false).is_err());
+        assert!(may_read("t-mixed", Source::Notion).is_ok());
+        assert!(may_read("t-mixed", Source::Gmail).is_err());
     }
 
     #[test]
     fn a_schedule_naming_calendar_or_reminders_reads_them_only() {
         begin("t-agenda", Origin::Schedule, "every morning: what's on my calendar today, and my reminders?");
-        assert!(may_read_app("t-agenda", MacApp::Calendar, false).is_ok());
-        assert!(may_read_app("t-agenda", MacApp::Reminders, false).is_ok());
+        assert!(may_read_app("t-agenda", MacApp::Calendar).is_ok());
+        assert!(may_read_app("t-agenda", MacApp::Reminders).is_ok());
         // Not the connected accounts, nor the other apps, even named.
-        assert!(may_read("t-agenda", Source::Calendar, true).unwrap_err().contains("schedule"));
+        assert!(may_read("t-agenda", Source::Calendar).unwrap_err().contains("schedule"));
         begin("t-agenda2", Origin::Schedule, "summarise my notes and my email, and my calendar");
-        assert!(may_read_app("t-agenda2", MacApp::Notes, false).unwrap_err().contains("schedule"));
-        assert!(may_read_app("t-agenda2", MacApp::Mail, false).unwrap_err().contains("schedule"));
-        assert!(may_read_app("t-agenda2", MacApp::Calendar, false).is_ok());
+        assert!(may_read_app("t-agenda2", MacApp::Notes).unwrap_err().contains("schedule"));
+        assert!(may_read_app("t-agenda2", MacApp::Mail).unwrap_err().contains("schedule"));
+        assert!(may_read_app("t-agenda2", MacApp::Calendar).is_ok());
         // Shortcuts aren't among them: a schedule naming one is refused.
         begin("t-lights", Origin::Schedule, "every night at 11: run my Lights off shortcut");
-        assert!(may_read_app("t-lights", MacApp::Shortcuts, false).unwrap_err().contains("schedule"));
+        assert!(may_read_app("t-lights", MacApp::Shortcuts).unwrap_err().contains("schedule"));
         // A schedule that doesn't name it doesn't read it.
         begin("t-news", Origin::Schedule, "summarise the news");
-        assert!(may_read_app("t-news", MacApp::Calendar, false).unwrap_err().contains("only when its own text names it"));
+        assert!(may_read_app("t-news", MacApp::Calendar).unwrap_err().contains("only when its own text names it"));
         // The schedule's naming isn't the user's: their next turn in that chat must name it itself.
         begin("t-agenda", Origin::User, "thanks, go on");
-        assert!(may_read_app("t-agenda", MacApp::Calendar, false).unwrap_err().contains("hasn't asked"));
+        assert!(may_read_app("t-agenda", MacApp::Calendar).unwrap_err().contains("hasn't asked"));
         // Nor does a bot's.
         begin("t-bot2", Origin::Bot, "check my calendar");
-        assert!(may_read_app("t-bot2", MacApp::Calendar, false).unwrap_err().contains("Another bot"));
+        assert!(may_read_app("t-bot2", MacApp::Calendar).unwrap_err().contains("Another bot"));
     }
 
     #[test]
     fn a_shortcut_runs_when_the_users_words_name_it() {
         begin("t-words-lights", Origin::User, "turn on the lights please");
-        assert!(may_run_shortcut("t-words-lights", "Lights On", false).is_ok());
-        assert!(may_run_shortcut("t-words-lights", "lights on", false).is_ok());
-        let no = may_run_shortcut("t-words-lights", "Focus", false).unwrap_err();
+        assert!(check_shortcut_run("t-words-lights", "Lights On").is_ok());
+        assert!(check_shortcut_run("t-words-lights", "lights on").is_ok());
+        let no = check_shortcut_run("t-words-lights", "Focus").unwrap_err();
         assert!(no.contains("names the shortcut \"Focus\""), "{no}");
         // A name with no words isn't named by any message.
-        assert!(may_run_shortcut("t-words-lights", "🔦", false).is_err());
+        assert!(check_shortcut_run("t-words-lights", "🔦").is_err());
         // An earlier message in the conversation counts; "shortcut" opens every one.
         begin("t-words-lights", Origin::User, "and then focus");
-        assert!(may_run_shortcut("t-words-lights", "Focus", false).is_ok() && may_run_shortcut("t-words-lights", "Lights On", false).is_ok());
+        assert!(check_shortcut_run("t-words-lights", "Focus").is_ok() && check_shortcut_run("t-words-lights", "Lights On").is_ok());
         // One message must hold the whole name: "lights" here and "on" in the next name nothing.
         begin("t-words-split", Origin::User, "the lights are too bright");
         begin("t-words-split", Origin::User, "turn the fan on");
-        assert!(may_run_shortcut("t-words-split", "Lights On", false).is_err());
-        assert!(may_run_shortcut("t-words-split", "Fan", false).is_ok());
+        assert!(check_shortcut_run("t-words-split", "Lights On").is_err());
+        assert!(check_shortcut_run("t-words-split", "Fan").is_ok());
         begin("t-sc", Origin::User, "run my morning shortcut");
-        assert!(may_run_shortcut("t-sc", "🔦", false).is_ok());
+        assert!(check_shortcut_run("t-sc", "🔦").is_ok());
         // Never a schedule's or a bot's words.
         begin("t-sched-l", Origin::Schedule, "every night turn on the lights");
-        assert!(may_run_shortcut("t-sched-l", "Lights On", false).unwrap_err().contains("schedule"));
+        assert!(check_shortcut_run("t-sched-l", "Lights On").unwrap_err().contains("schedule"));
         begin("t-bot-l", Origin::Bot, "turn on the lights");
-        assert!(may_run_shortcut("t-bot-l", "Lights On", false).unwrap_err().contains("Another bot"));
+        assert!(check_shortcut_run("t-bot-l", "Lights On").unwrap_err().contains("Another bot"));
     }
 
     #[test]
     fn schedules_bots_and_unknown_chats_never_read() {
         begin("t-sched", Origin::Schedule, "check my slack every morning");
-        assert!(may_read("t-sched", Source::Slack, true).unwrap_err().contains("schedule"));
+        assert!(may_read("t-sched", Source::Slack).unwrap_err().contains("schedule"));
         begin("t-bot", Origin::Bot, "read their gmail and slack");
-        assert!(may_read("t-bot", Source::Gmail, true).unwrap_err().contains("Another bot"));
-        assert!(may_read("t-never-started", Source::Notion, true).is_err());
+        assert!(may_read("t-bot", Source::Gmail).unwrap_err().contains("Another bot"));
+        assert!(may_read("t-never-started", Source::Notion).is_err());
         assert_eq!(origin("t-never-started"), Origin::Bot);
     }
 
@@ -766,33 +729,20 @@ mod tests {
     #[test]
     fn microsoft_365_reads_under_the_same_rule() {
         begin("t-ms", Origin::User, "hi");
-        assert!(may_read("t-ms", Source::Microsoft, false).unwrap_err().contains("hasn't asked for their Microsoft 365"));
+        assert!(may_read("t-ms", Source::Microsoft).unwrap_err().contains("hasn't asked for their Microsoft 365"));
         begin("t-ms", Origin::User, "what did Priya send me in Outlook?");
-        assert!(may_read("t-ms", Source::Microsoft, false).is_ok());
-        assert!(may_read("t-ms", Source::Gmail, false).is_err(), "Outlook names Outlook only");
+        assert!(may_read("t-ms", Source::Microsoft).is_ok());
+        assert!(may_read("t-ms", Source::Gmail).is_err(), "Outlook names Outlook only");
         begin("t-ms-sched", Origin::Schedule, "check my outlook every morning");
-        assert!(may_read("t-ms-sched", Source::Microsoft, true).unwrap_err().contains("schedule"));
+        assert!(may_read("t-ms-sched", Source::Microsoft).unwrap_err().contains("schedule"));
         begin("t-ms-bot", Origin::Bot, "check my outlook");
-        assert!(may_read("t-ms-bot", Source::Microsoft, true).unwrap_err().contains("Another bot"));
-        begin("t-ms-phone", Origin::Phone, "check my outlook");
-        assert!(may_read("t-ms-phone", Source::Microsoft, false).unwrap_err().contains("from your phone is off"));
-        assert!(may_read("t-ms-phone", Source::Microsoft, true).is_ok());
+        assert!(may_read("t-ms-bot", Source::Microsoft).unwrap_err().contains("Another bot"));
         // The refusal's own example opens it.
         begin("t-ms-again", Origin::User, "check my Microsoft 365");
-        assert!(may_read("t-ms-again", Source::Microsoft, false).is_ok());
-        for t in ["t-ms", "t-ms-sched", "t-ms-bot", "t-ms-phone", "t-ms-again"] {
+        assert!(may_read("t-ms-again", Source::Microsoft).is_ok());
+        for t in ["t-ms", "t-ms-sched", "t-ms-bot", "t-ms-again"] {
             forget(t);
         }
-    }
-
-    #[test]
-    fn the_phone_reads_only_when_turned_on_and_named() {
-        begin("t-phone", Origin::Phone, "check my calendar");
-        assert!(may_read("t-phone", Source::Calendar, false).unwrap_err().contains("from your phone is off"));
-        assert!(may_read("t-phone", Source::Calendar, true).is_ok());
-        assert!(may_read("t-phone", Source::Slack, true).is_err());
-        forget("t-phone");
-        assert!(may_read("t-phone", Source::Calendar, true).is_err());
     }
 
     #[test]
@@ -831,19 +781,15 @@ mod tests {
     fn the_clipboard_reads_under_the_accounts_rule() {
         let id = "t-clip-read";
         begin(id, Origin::User, "send me a copy of the report");
-        assert!(may_read_app(id, MacApp::Clipboard, false).unwrap_err().contains("hasn't asked for their clipboard"));
+        assert!(may_read_app(id, MacApp::Clipboard).unwrap_err().contains("hasn't asked for their clipboard"));
         begin(id, Origin::User, "translate what I copied");
-        assert!(may_read_app(id, MacApp::Clipboard, false).is_ok());
+        assert!(may_read_app(id, MacApp::Clipboard).is_ok());
         // Never a schedule's or a bot's turn, even one whose text names it.
         begin("t-clip-sched", Origin::Schedule, "every morning: summarise my clipboard");
-        assert!(may_read_app("t-clip-sched", MacApp::Clipboard, true).unwrap_err().contains("schedule"));
+        assert!(may_read_app("t-clip-sched", MacApp::Clipboard).unwrap_err().contains("schedule"));
         begin("t-clip-bot", Origin::Bot, "read their clipboard");
-        assert!(may_read_app("t-clip-bot", MacApp::Clipboard, true).unwrap_err().contains("Another bot"));
-        // The phone: only with its reading switch on.
-        begin("t-clip-phone", Origin::Phone, "what's on my clipboard?");
-        assert!(may_read_app("t-clip-phone", MacApp::Clipboard, false).unwrap_err().contains("from your phone is off"));
-        assert!(may_read_app("t-clip-phone", MacApp::Clipboard, true).is_ok());
-        for t in [id, "t-clip-sched", "t-clip-bot", "t-clip-phone"] {
+        assert!(may_read_app("t-clip-bot", MacApp::Clipboard).unwrap_err().contains("Another bot"));
+        for t in [id, "t-clip-sched", "t-clip-bot"] {
             forget(t);
         }
     }
@@ -866,14 +812,12 @@ mod tests {
         // "Copied" isn't an ask to copy.
         begin("t-clip-write3", Origin::User, "fix what I copied");
         assert!(check_clipboard_write("t-clip-write3").is_err());
-        // Never a schedule's or a bot's words; the phone's own ask counts (its actions switch decides).
+        // Never a schedule's or a bot's words.
         begin("t-clip-sched2", Origin::Schedule, "copy the daily report link");
         assert!(check_clipboard_write("t-clip-sched2").unwrap_err().contains("schedule"));
         begin("t-clip-bot2", Origin::Bot, "copy this to the clipboard");
         assert!(check_clipboard_write("t-clip-bot2").unwrap_err().contains("Another bot"));
-        begin("t-clip-phone2", Origin::Phone, "copy the address");
-        assert!(check_clipboard_write("t-clip-phone2").is_ok());
-        for t in [id, "t-clip-write3", "t-clip-sched2", "t-clip-bot2", "t-clip-phone2"] {
+        for t in [id, "t-clip-write3", "t-clip-sched2", "t-clip-bot2"] {
             forget(t);
         }
     }
@@ -902,39 +846,32 @@ mod tests {
         let id = "t-selection";
         // A chat window: "this" isn't enough.
         begin(id, Origin::User, "explain this");
-        assert!(may_read_app(id, MacApp::Selection, false).is_err());
+        assert!(may_read_app(id, MacApp::Selection).is_err());
         // The bar or the user's voice: it is.
         begin(id, Origin::User, "explain this");
         from_bar(id, "explain this");
-        assert!(may_read_app(id, MacApp::Selection, false).is_ok());
+        assert!(may_read_app(id, MacApp::Selection).is_ok());
         // And for the rest of the conversation.
         begin(id, Origin::User, "shorter please");
-        assert!(may_read_app(id, MacApp::Selection, false).is_ok());
+        assert!(may_read_app(id, MacApp::Selection).is_ok());
         forget(id);
         // The bar's "this page" is the browser tab, not the selection.
         begin(id, Origin::User, "summarise this page");
         from_bar(id, "summarise this page");
-        assert!(may_read_app(id, MacApp::Selection, false).is_err() && may_read_app(id, MacApp::Browser, false).is_ok());
+        assert!(may_read_app(id, MacApp::Selection).is_err() && may_read_app(id, MacApp::Browser).is_ok());
         forget(id);
         // Named in a chat window.
         begin(id, Origin::User, "translate the highlighted text");
-        assert!(may_read_app(id, MacApp::Selection, false).is_ok());
+        assert!(may_read_app(id, MacApp::Selection).is_ok());
         forget(id);
         // Never a schedule's or a bot's words, even "from the bar".
         begin("t-sel-sched", Origin::Schedule, "explain the selected text");
         from_bar("t-sel-sched", "explain this");
-        assert!(may_read_app("t-sel-sched", MacApp::Selection, true).unwrap_err().contains("schedule"));
+        assert!(may_read_app("t-sel-sched", MacApp::Selection).unwrap_err().contains("schedule"));
         begin("t-sel-bot", Origin::Bot, "explain the selected text");
         from_bar("t-sel-bot", "explain this");
-        assert!(may_read_app("t-sel-bot", MacApp::Selection, true).unwrap_err().contains("Another bot"));
-        // The phone: only with its reading switch on, and only named ("this" from the phone isn't the bar).
-        begin("t-sel-phone", Origin::Phone, "what did I select? explain the selected text");
-        assert!(may_read_app("t-sel-phone", MacApp::Selection, false).unwrap_err().contains("from your phone is off"));
-        assert!(may_read_app("t-sel-phone", MacApp::Selection, true).is_ok());
-        begin("t-sel-phone2", Origin::Phone, "explain this");
-        from_bar("t-sel-phone2", "explain this");
-        assert!(may_read_app("t-sel-phone2", MacApp::Selection, true).is_err());
-        for t in ["t-sel-sched", "t-sel-bot", "t-sel-phone", "t-sel-phone2"] {
+        assert!(may_read_app("t-sel-bot", MacApp::Selection).unwrap_err().contains("Another bot"));
+        for t in ["t-sel-sched", "t-sel-bot"] {
             forget(t);
         }
     }

@@ -130,7 +130,7 @@ check("in minutes: set, and the answer says the exact local time", tool == "set_
       f"{status} {out[:200]!r}")
 AWAKE = "It goes off only while Hope is running on this computer; if it's asleep or closed then, you'll see it late."
 check("the answer says it needs this computer awake with Hope running", out.startswith(f"Set for 5:00 pm today, Wed 2 Dec. {AWAKE} (Reminder "), f"{out[:200]!r}")
-check("no phone paired: no phone mentioned", "phone" not in out, f"{out!r}")
+check("no phone mentioned", "phone" not in out, f"{out!r}")
 check("in minutes: kept as that instant", [r for r in saved() if r[1] == "Stretch"][0][2] == stretch, f"{saved()}")
 check("notifications on: nothing said about them", "turned off" not in out and "allowed" not in out and c.checks == 1, f"{c.checks} {out!r}")
 tool, status, out = c.send(chat, nudge(text="Call Mum", at="17:30"))

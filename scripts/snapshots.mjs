@@ -130,10 +130,6 @@ const SHOTS = [
   ["bar-bots", "bar", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "bar-bots.js") }],
   // New bot: all 15 actions in two groups; it starts with this computer's, none of your accounts'.
   ["bots-new", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "bots-new.js") }],
-  // Permissions › Phone (the Telegram bot): no token; then drawn with a pairing code, and paired.
-  ["permissions-phone", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-phone.js") }],
-  ["permissions-phone-code", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-phone-code.js") }],
-  ["permissions-phone-paired", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-phone-paired.js") }],
   ["permissions-connectors", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-connectors.js") }],
   // Microsoft 365's form: not set up yet (no Microsoft app built in), the client ID of the user's own
   // app registration and its redirect URI, no secret box (a public client), and the Beta mark.
@@ -356,13 +352,13 @@ for (const theme of ["light", "dark"])
       const ok =
         res?.byKey === "Settings" &&
         res.permissions.title === "Permissions" &&
-        res.permissions.sections.join() === "Connectors,Phone,Bots,Off limits to file tools" &&
+        res.permissions.sections.join() === "Connectors,Bots,Off limits to file tools" &&
         !res.permissions.theme &&
         res.settings.title === "Settings" &&
         res.settings.sections.join() === want &&
         res.settings.active;
       if (!ok) problems.push(`${name} ${theme}: pages ${JSON.stringify(res)}`);
-      else note += ` ⌘, opens it; Settings: ${want}; Permissions: actions, Connectors, Phone, Bots, off limits`;
+      else note += ` ⌘, opens it; Settings: ${want}; Permissions: actions, Connectors, Bots, off limits`;
     }
     if (name === "settings-dictation-key") {
       // Picking the second key saves it, and the row says what to do with it now. macOS (drawn with
@@ -493,16 +489,6 @@ for (const theme of ["light", "dark"])
         res.pref === want[1];
       if (!ok) problems.push(`${name} ${theme}: Theme ${JSON.stringify(res)}`);
       else note += ` ${want[0]} picked: ${res.before.body} → ${res.after.body}`;
-    }
-    if (name.startsWith("permissions-phone")) {
-      // { found, code, paired, switches }: the section is there with its three switches, and the state asked for.
-      let res = null;
-      try {
-        res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
-      } catch {}
-      const want = { "permissions-phone": [false, false], "permissions-phone-code": [true, false], "permissions-phone-paired": [false, true] }[name];
-      if (!res?.found || res.switches !== 3 || res.code !== want[0] || res.paired !== want[1]) problems.push(`${name} ${theme}: Phone section ${JSON.stringify(res)}`);
-      else note += res.code ? " pairing code shown" : res.paired ? " paired, Unpair shown" : " token box and three switches";
     }
     if (name === "crew") {
       // The main agent and the four that aren't idle, in order; a name beside the one under the

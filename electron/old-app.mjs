@@ -1,7 +1,6 @@
 // Hope was called "Dune Bot" until 2026-12-09, and the two are separate apps: both running would
-// both answer ⌥⌘ and the dictation key, and fight over the same Telegram bot (Telegram hands a bot's
-// messages to one app at a time). So at start Hope looks, once, whether Dune Bot is running: only
-// the system's list of programs, never Dune Bot's folder. Then the user is asked to quit it.
+// both answer ⌥⌘ and the dictation key. So at start Hope looks, once, whether Dune Bot is running:
+// only the system's list of programs, never Dune Bot's folder. Then the user is asked to quit it.
 import { execFile } from "node:child_process";
 
 /** The system's command that lists the old app's process, and how to read its answer. */
@@ -30,7 +29,7 @@ export function oldAppRunning({ platform = process.platform, run = execFile } = 
 export const OLD_APP_MESSAGE = {
   title: "Dune Bot is still running",
   detail:
-    "Hope is Dune Bot's new name. With both running, each would answer your keys and your Telegram bot. Quit Dune Bot (its icon in the menu bar or tray › Quit), then delete it.",
+    "Hope is Dune Bot's new name. With both running, each would answer your keys. Quit Dune Bot (its icon in the menu bar or tray › Quit), then delete it.",
 };
 
 /** Settings still under the old name (DUNEBOT_…). Since the rename nothing reads them, so a copied

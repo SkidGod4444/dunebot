@@ -35,7 +35,7 @@ Hope sends data only where the README's "What goes out" section says
 
 - What you ask goes to the agent you picked, and from there to its provider.
 - Speech goes to a voice service only after you save a key for one.
-- Bots, connected accounts and the phone link carry what you set them up for.
+- Bots and connected accounts carry what you set them up for.
 
 Signing changes none of this: SignPath receives the release's program files to sign, and nothing
 from the people who run them.

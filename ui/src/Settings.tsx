@@ -94,10 +94,10 @@ function UpdateSettings() {
 }
 
 /** Settings: Hope's own choices (the look, keys, voice, updates). Everything about what may be done
- *  (agents, connected accounts, the phone, bots) stays on Permissions, in one place. */
+ *  (agents, connected accounts, bots) stays on Permissions, in one place. */
 export function SettingsPage() {
   return (
-    <PageShell title="Settings" intro="How Hope looks, its keys, your own AI keys, how it listens and talks, and new versions. What agents, bots, your accounts and your phone may do is in Permissions.">
+    <PageShell title="Settings" intro="How Hope looks, its keys, your own AI keys, how it listens and talks, and new versions. What agents, bots and your accounts may do is in Permissions.">
       <AccountSetting />
       <h2 className="mt-6 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Look</h2>
       <ThemeSettings />

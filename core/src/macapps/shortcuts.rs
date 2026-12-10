@@ -97,7 +97,7 @@ async fn list(app: &App, thread: &Thread, args: &Value) -> Result<String, String
         (false, _) => format!("shortcuts named with \"{}\"", words.join(" ")),
         (true, false) => "one folder's shortcuts".to_string(),
     };
-    refused(app, thread, Action::ShortcutsRead, "Shortcuts: list", crate::asked::check_shortcuts_list(app, &thread.id))?;
+    refused(app, thread, Action::ShortcutsRead, "Shortcuts: list", crate::asked::check_shortcuts_list(&thread.id))?;
     app.gate(&thread.id, Action::ShortcutsRead, "Shortcuts: list", &what).await?;
     let all = all_shortcuts().await?;
     let total = all.len();
@@ -132,14 +132,14 @@ async fn run(app: &App, thread: &Thread, args: &Value) -> Result<String, String>
     }
     let target = "Shortcuts: run a shortcut";
     // Not a schedule's or a bot's chat (before anything is asked of Shortcuts).
-    refused(app, thread, Action::ShortcutsRun, target, crate::asked::check_shortcuts_list(app, &thread.id))?;
+    refused(app, thread, Action::ShortcutsRun, target, crate::asked::check_shortcuts_list(&thread.id))?;
     if app.mode(Action::ShortcutsRun) == crate::policy::Mode::Never {
         app.ledger(&thread.id, Action::ShortcutsRun, target, "blocked by settings", "");
         return Err(format!("\"{}\" is turned off in Hope's settings, so this was not done.", Action::ShortcutsRun.label()));
     }
     let all = all_shortcuts().await?;
     let s = pick(&all, name)?;
-    refused(app, thread, Action::ShortcutsRun, target, crate::asked::check_shortcut_run(app, &thread.id, &s.name))?;
+    refused(app, thread, Action::ShortcutsRun, target, crate::asked::check_shortcut_run(&thread.id, &s.name))?;
     let place = if s.folder.is_empty() { String::new() } else { format!(" (folder \"{}\")", one_line(&s.folder, 60)) };
     let card = format!("Shortcuts: run \"{}\"{place}", one_line(&s.name, 120));
     let shown = format!(

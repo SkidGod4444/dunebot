@@ -7,7 +7,7 @@
 //! no rule of their own: a caller applies its rule first (the tools here: asked.rs).
 //!
 //! Reading: only once the user's own words in this conversation name the clipboard ("what I
-//! copied"); never a schedule's or a bot's chat; from the phone only with its reading switch on.
+//! copied"); never a schedule's or a bot's chat.
 //! Anything a password manager marked hidden is refused without its text being read (the app checks
 //! the marks first). An image or files: only their kind and size. Text: at most `MAX_TEXT`
 //! characters, fenced as data. Writing: only once the user asked to copy, so a web page the agent
@@ -287,7 +287,7 @@ fn told(r: &Read, os: &str) -> Result<String, String> {
 
 async fn read_tool(app: &App, thread: &Thread) -> Result<String, String> {
     let target = "Your clipboard";
-    if let Err(why) = crate::asked::check_app(app, &thread.id, MacApp::Clipboard) {
+    if let Err(why) = crate::asked::may_read_app(&thread.id, MacApp::Clipboard) {
         app.ledger(&thread.id, Action::ClipboardRead, target, "blocked (not asked)", &why);
         return Err(why);
     }
@@ -435,8 +435,6 @@ mod tests {
         let names: Vec<String> = list().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
         assert_eq!(names, [READ, WRITE]);
         assert!(names.iter().all(|n| owns(n) && !crate::connectors::owns(n) && !crate::macapps::owns(n)));
-        assert_eq!(crate::telegram::switch_for(Action::ClipboardRead), None, "the phone's reading switch, in asked.rs");
-        assert!(crate::telegram::switch_for(Action::ClipboardWrite).is_some(), "the phone's actions switch");
         for a in [Action::ClipboardRead, Action::ClipboardWrite] {
             assert!(!a.mac_only() && a.offered() && !a.new_bots_lack() && a.beta(), "on every system, a new bot has it, Beta for now");
             assert_eq!(a.default_mode(), crate::policy::Mode::Always);
