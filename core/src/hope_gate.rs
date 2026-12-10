@@ -34,6 +34,10 @@ const SELECTED_ONCE: &str = "hope.selectedHopeAi";
 
 /// How long the app's last answer stands for schedules, bots and reading aloud. Older, they ask again.
 const FRESH: Duration = Duration::from_secs(90);
+/// How long it stands for the microphone to open at once: longer than the app's own look (every 5
+/// minutes), so a hold to talk doesn't wait for the server; the recording becomes text only if the
+/// answer the start asks for meanwhile allows it.
+const FRESH_FOR_RECORDING: Duration = Duration::from_secs(360);
 /// How long it stands for turning a recording into text, which follows a start that just asked.
 const FRESH_FOR_LISTENING: Duration = Duration::from_secs(600);
 
@@ -212,7 +216,7 @@ impl HopeGate {
         if !self.on() {
             return Ok(());
         }
-        if self.fresh(FRESH).is_some_and(|k| k.allows(need).is_ok()) {
+        if self.fresh(FRESH_FOR_RECORDING).is_some_and(|k| k.allows(need).is_ok()) {
             let me = self.clone();
             tokio::spawn(async move {
                 me.ask(true).await;
@@ -401,6 +405,8 @@ mod tests {
         // The server now says no voice (the credits ran out), but the last word allowed it.
         let asked = app_answers(g.clone(), rx, access(true, false, false, "none"));
         g.answer(&access(true, true, true, "none")).unwrap();
+        // Four minutes old (the app looks every five): still at once.
+        *g.last.lock().unwrap() = Some((Instant::now() - Duration::from_secs(240), Known::from(&access(true, true, true, "none"))));
         assert_eq!(g.check_recording(Need::Voice).await, Ok(()), "starts at once");
         for _ in 0..50 {
             if asked.lock().unwrap().0 == 1 {
@@ -577,6 +583,28 @@ mod through_the_core {
         // This computer's model isn't used either.
         let (text, note) = crate::voice::transcribe(&r.app, &vec![0.3; 16_000], 16_000, crate::sarvam::Words::AsSaid).unwrap();
         assert_eq!((text.as_str(), note), ("", Some(Refusal::NoVoice.sentence())));
+    }
+
+    #[tokio::test]
+    async fn a_refused_handoff_leaves_no_chat_and_never_uses() {
+        let mut r = Rig::new();
+        r.plan(true, false);
+        r.call("bots.save", json!({ "name": "Ops", "role": "Runs commands", "engine": crate::api_agent::HOPE_ENGINE })).await.unwrap();
+        r.app.set_mode("run-command", "always").unwrap();
+        let chat = r.app.create_thread(agent::ECHO, "t", None).unwrap();
+        r.call("threads.send", json!({ "id": chat.id, "text": "ask Ops run echo hi" })).await.unwrap();
+        let asked = |r: &Rig| r.app.db(|d| d.messages(&chat.id)).unwrap().iter().any(|m| m.role == "tool" && m.meta["output"].as_str().unwrap_or("").contains("Ops couldn't start"));
+        for _ in 0..200 {
+            if asked(&r) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(asked(&r), "the handoff says why it didn't start");
+        let bots_chats = r.app.db(|d| d.list_threads()).unwrap().into_iter().filter(|t| crate::team::is_bot(&t.agent)).count();
+        assert_eq!(bots_chats, 0, "no chat for the bot");
+        assert_eq!(*r.asked.lock().unwrap(), (1, 0), "only the user's own message asked with use");
+        assert!(r.refused().contains(&("needs-hope-ai".to_string(), "bot".to_string())));
     }
 
     #[tokio::test]

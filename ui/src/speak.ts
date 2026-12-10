@@ -106,14 +106,15 @@ const fetchSarvam: SarvamFetch = (words) =>
 /** With Hope's server: what the account allows, as last heard (null: no server; undefined: not
  * heard yet). Voice comes with Hope's AI there, so without it nothing is read aloud, and this
  * computer's voice doesn't stand in (core/src/hope_gate.rs refuses Hope's voices). */
-let account: HopeKnown | null | undefined = window.hope?.server ? undefined : null;
-window.hope?.server
+const bridge = typeof window === "undefined" ? undefined : window.hope;
+let account: HopeKnown | null | undefined = bridge?.server ? undefined : null;
+bridge?.server
   ?.known()
   .then((k) => {
     if (account === undefined || k === null) account = k;
   })
   .catch(() => {});
-window.hope?.onEvent?.((m) => {
+bridge?.onEvent?.((m) => {
   if (m.event === "hope.account") account = { access: m.access, reason: m.reason };
   // Any refusal (no plan, no credits, signed out, out of reach) means no voice until news comes.
   else if (m.event === "hope.refused" && account) account = { ...account, access: account.access && { ...account.access, voice: false } };

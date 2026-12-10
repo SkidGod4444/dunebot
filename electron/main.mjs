@@ -199,6 +199,16 @@ function hopeTokenForCore(requestId) {
   );
 }
 
+/** Snapshots (scripts/snap/account.js): Settings › Account drawn from a made-up answer
+ *  (HOPE_SNAPSHOT_ACCOUNT: {known, account}), with no server or sign-in, and no page opened. */
+const snapshotAccount = (() => {
+  if (!snapshot || !process.env.HOPE_SNAPSHOT_ACCOUNT) return null;
+  try {
+    return JSON.parse(process.env.HOPE_SNAPSHOT_ACCOUNT);
+  } catch {
+    return null;
+  }
+})();
 /** Hope's server for the account: the gate's answers and Settings › Account (hope-server.mjs). */
 const hopeAccount = hopeServerUrl ? hopeServer({ url: hopeServerUrl, token: () => account.tokens.token() }) : null;
 /** What the account allowed when last asked ({access} or {reason}), as the windows were told. */
@@ -448,13 +458,19 @@ ipcMain.handle("core:call", (e, method, params) => {
 });
 
 // The Hope account window (sign-in). Settings asks whether there is one, and opens it.
-ipcMain.handle("account:available", (e) => fromOurPage(e) && !!account?.open);
+ipcMain.handle("account:available", (e) => fromOurPage(e) && (!!account?.open || !!snapshotAccount));
 // What the account allows as last heard ({} until then), for a window that just opened; null
 // without a server.
-ipcMain.handle("hope:known", (e) => (fromOurPage(e) && hopeAccount ? (hopeKnown ?? {}) : null));
+ipcMain.handle("hope:known", (e) => {
+  if (!fromOurPage(e)) return null;
+  if (snapshotAccount) return snapshotAccount.known ?? {};
+  return hopeAccount ? (hopeKnown ?? {}) : null;
+});
 // Settings › Account with Hope's server: plan, credits, prices; null without a server.
 ipcMain.handle("hope:account", async (e) => {
-  if (!fromOurPage(e) || !hopeAccount) return null;
+  if (!fromOurPage(e)) return null;
+  if (snapshotAccount) return snapshotAccount.account ?? null;
+  if (!hopeAccount) return null;
   const a = await hopeAccount.account();
   if (a.access) tellWindows({ access: a.access });
   return a;
@@ -462,6 +478,7 @@ ipcMain.handle("hope:account", async (e) => {
 // A billing page (checkout, a new card, receipts), opened in the browser: https only, and only
 // the address Hope's server gave. Then Hope looks for the payment until the account changes.
 ipcMain.handle("hope:open", async (e, kind) => {
+  if (fromOurPage(e) && snapshotAccount) return { ok: true };
   if (!fromOurPage(e) || !hopeAccount) return { error: "This build has no Hope account." };
   const r = await hopeAccount.page(String(kind));
   if (!r.url) return r;

@@ -125,6 +125,8 @@ export function clerkSession({ storage, fapiHost, fapiBase = `https://${fapiHost
 
 /** How long one call to Hope's server may take. */
 const SERVER_WAIT_MS = 15_000;
+/** The most one answer about the account may take, whatever happens: less than the core waits (75 s). */
+const ACCESS_DEADLINE_MS = 60_000;
 /** After a start tops up expired credits from the card: how long it waits for them, and how often it looks. */
 const TOP_UP_WAIT_MS = 30_000;
 const TOP_UP_LOOK_MS = 2_500;
@@ -182,6 +184,15 @@ export function hopeServer({ url, token, fetch = globalThis.fetch, sleep = (ms) 
      * Only those starts may pass `use`: schedules, bots and the account page look.
      */
     async access(use) {
+      let timer;
+      const late = new Promise((done) => {
+        timer = setTimeout(() => done({ reason: "unreachable" }), ACCESS_DEADLINE_MS);
+        timer.unref?.();
+      });
+      return Promise.race([this.accessNow(use), late]).finally(() => clearTimeout(timer));
+    },
+
+    async accessNow(use) {
       try {
         let r = await request(use ? "POST" : "GET", use ? "/billing/use" : "/billing/access");
         if (r.signedOut || r.status === 401) return { reason: "signed-out" };

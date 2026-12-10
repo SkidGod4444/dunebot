@@ -168,6 +168,7 @@ jobs:
         run: |
           bun scripts/check_reply.tsx
           bun scripts/check_speech.ts
+          bun scripts/check_speech_account.ts
           bun scripts/check_steps.ts
           bun scripts/check_store_events.ts
           bun scripts/check_bar_chat.ts

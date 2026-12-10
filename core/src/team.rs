@@ -567,6 +567,9 @@ async fn ask_bot_within(app: &Arc<App>, thread: &Thread, args: &Value, limit: Du
         return Err("The user stopped this chat.".into());
     }
 
+    // Refused by the user's Hope account (the bot's engine needs Hope's AI, say): no empty chat.
+    agent::gate(app, &bot.engine, crate::asked::Origin::Bot, Some(&thread.id)).await.map_err(|e| format!("{} couldn't start: {e}", bot.name))?;
+
     // A new chat of the teammate's own, in this chat's folder: nothing approved anywhere carries over.
     let from = who(app, thread);
     let title: String = match get(app, &thread.agent) {

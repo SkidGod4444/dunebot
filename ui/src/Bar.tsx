@@ -406,7 +406,8 @@ export function Bar() {
               {voice.message}
             </span>
           ) : null}
-          <span className="ml-auto shrink-0">{hint}</span>
+          {/* A refusal needs the room more than the keys do. */}
+          {!refusal && <span className="ml-auto shrink-0">{hint}</span>}
         </div>
         )}
       </div>
