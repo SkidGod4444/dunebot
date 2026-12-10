@@ -14,9 +14,14 @@ import { clerkStorage } from "../electron/account-store.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let failed = 0;
+// Inside Electron the lines are kept and written to a file at the end: Electron's stdout can lose
+// its last lines when the app exits.
+const electronLines = [];
 const check = (name, got, want) => {
   const ok = JSON.stringify(got) === JSON.stringify(want);
-  console.log(`${ok ? "PASS" : "FAIL"} ${name}${ok ? "" : `: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`}`);
+  const line = `${ok ? "PASS" : "FAIL"} ${name}${ok ? "" : `: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`}`;
+  if (process.versions.electron) electronLines.push(line);
+  else console.log(line);
   if (!ok) failed++;
 };
 const pk = (kind, text) => `pk_${kind}_${Buffer.from(text).toString("base64")}`;
@@ -128,11 +133,16 @@ if (!process.versions.electron) {
       timeout: 60_000,
       env: { ...process.env, ELECTRON_ENABLE_LOGGING: "", HOPE_ACCOUNT_CHECK_DIR: edir },
     });
+    let result = null;
+    try {
+      result = JSON.parse(fs.readFileSync(path.join(edir, "result.json"), "utf8"));
+    } catch {}
     fs.rmSync(edir, { recursive: true, force: true, maxRetries: 5 });
-    if (r.status !== 0) {
-      console.log(`FAIL the Electron part ended with ${r.status ?? r.signal}`);
+    for (const line of result?.lines ?? []) console.log(line);
+    if (!result) {
+      console.log(`FAIL the Electron part didn't finish (ended with ${r.status ?? r.signal})`);
       failed++;
-    }
+    } else if (result.failed || r.status !== 0) failed += result.failed || 1;
   }
   console.log(failed ? `${failed} failed` : "all passed");
   process.exit(failed ? 1 : 0);
@@ -144,6 +154,8 @@ const { app, BrowserWindow, protocol, session } = await import("electron");
 protocol.registerSchemesAsPrivileged([{ scheme: "hope", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
 const { accountPages } = await import("../electron/account.mjs");
 const { pathToFileURL } = await import("node:url");
+// Closing the first window must not end the run (Electron quits when no window is left, with 0).
+app.on("window-all-closed", () => {});
 const dir = process.env.HOPE_ACCOUNT_CHECK_DIR;
 if (!dir) throw new Error("run as node scripts/check_account.mjs");
 app.setPath("userData", dir);
@@ -208,5 +220,6 @@ check("the sign-in page's own script runs under its policy (Clerk unreachable: l
 check("…and its title", await pageWin.webContents.executeJavaScript("document.title"), "Hope account");
 pageWin.destroy();
 bridge.cleanup();
+fs.writeFileSync(path.join(dir, "result.json"), JSON.stringify({ lines: electronLines, failed }));
 app.exit(failed ? 1 : 0);
 });
