@@ -317,6 +317,9 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
         // The app says which API keys are saved (never the keys: they stay in the app).
         "apiAgents.status" => crate::api_agent::set_status(p),
         // The user's bots (team.rs): picked like agents, each with a role and the engine it runs on.
+        // Each chat's and bot's mascot, as first drawn (ui/src/mascot/saved.ts).
+        "looks.list" => app.looks()?,
+        "looks.keep" => app.keep_look(s(p, "id")?, p.get("look"))?,
         "bots.list" => crate::team::list(app),
         "bots.save" => json!(crate::team::save(app, p)?),
         "bots.delete" => {

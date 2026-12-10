@@ -285,7 +285,7 @@ const ALLOWED = new Set([
   "threads.seen", "threads.rename", "threads.fresh", "threads.engine", "threads.main",
   "threads.cancel", "threads.changes", "threads.undo", "agents.stopAll", "fixes.list", "fixes.add", "fixes.set", "fixes.delete",
   "schedules.list", "schedules.add", "schedules.set", "schedules.delete", "schedules.run", "approvals.respond", "settings.get", "settings.set", "prefs.set", "agents.list", "ledger.list",
-  "bots.list", "bots.save", "bots.delete",
+  "bots.list", "bots.save", "bots.delete", "looks.list", "looks.keep",
   "phone.status", "phone.set", "phone.unpair",
   "voice.status", "voice.start", "voice.stop", "voice.cancel", "voice.say",
   "voice.streamOpen", "voice.streamSay", "voice.streamClose",
@@ -2276,7 +2276,11 @@ function onCoreEvent(m) {
     case "turn.started":
       busy.add(m.threadId);
       firstWords.add(m.threadId);
-      log("turn started");
+      // Which AI each agent ran on: the Agents list shows its mascot, the log keeps the engine (and
+      // the chat by the start of its id, never its title or words).
+      log(/^[a-z0-9-]{1,40}$/.test(m.engine ?? "") && /^[A-Za-z0-9-]{8,64}$/.test(m.threadId ?? "")
+        ? `turn started: chat ${m.threadId.slice(0, 8)} on ${m.engine}`
+        : "turn started");
       break;
     case "message.delta":
       if (firstWords.delete(m.threadId)) log("answer: first words");
