@@ -193,11 +193,16 @@ jobs:
         run: |
           bun run package
           APP=$(node -e 'const p={darwin:"out/Hope-darwin-%s/Hope.app/Contents/MacOS/Hope",win32:"out/Hope-win32-%s/Hope.exe",linux:"out/Hope-linux-%s/hope"}[process.platform]; console.log(require("path").resolve(p.replace("%s",process.arch)))')
+          # Sign-in: given a (made-up) publishable key, Clerk's bundle loads inside the packaged app.
+          # A self-check registers nothing with the system.
+          CLERK_PK="pk_test_$(printf 'made-up-slug-12.clerk.accounts.dev$' | base64 | tr -d '\r\n')"
           if [ "$RUNNER_OS" = Linux ]; then
             HOPE_SELFCHECK=1 xvfb-run -a "$APP" --no-sandbox
+            HOPE_SELFCHECK=1 HOPE_CLERK_PUBLISHABLE_KEY="$CLERK_PK" xvfb-run -a "$APP" --no-sandbox
             HOPE_SNAPSHOT_APP="$APP" xvfb-run -a -s "-screen 0 1440x900x24" node scripts/snapshots.mjs packaged
           else
             HOPE_SELFCHECK=1 "$APP"
+            HOPE_SELFCHECK=1 HOPE_CLERK_PUBLISHABLE_KEY="$CLERK_PK" "$APP"
             HOPE_SNAPSHOT_APP="$APP" node scripts/snapshots.mjs packaged
           fi
           python3 scripts/compare_snapshots.py snapshots "$(node -p process.platform)" packaged "$(node -p process.platform)" 6

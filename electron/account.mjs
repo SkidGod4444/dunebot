@@ -11,10 +11,37 @@ import { clerkStorage } from "./account-store.mjs";
 // reach the computer (clicks, typing, Messages, Mail). So this window:
 //   - has its own session (cookies, storage, the hope:// pages, its security policy),
 //   - has its own preload, which carries only Clerk's bridge (token storage, Google's hand-off),
-//   - is refused by every Hope message handler (main.mjs fromOurPage),
+//   - can't send Hope's messages (its preload has none of them), and the handlers that check a
+//     page's origin (main.mjs fromOurPage) refuse it as well,
 //   - opens no other window, navigates nowhere, and is granted no permission.
 
 const PARTITION = "persist:hope-account";
+
+/**
+ * Serves hope://renderer: the sign-in page and its files from dist/ui, the page with its policy
+ * (Clerk's hosts only). Never Hope's own page (index.html), never anything outside dist/ui.
+ */
+export function accountPages({ pages, fapiHost }) {
+  const notFound = () => new Response(null, { status: 404 });
+  return async (request) => {
+    let url, rel;
+    try {
+      url = new URL(request.url);
+      // Google's sign-in comes back to "/": that is the sign-in page too.
+      rel = url.pathname === "/" ? ACCOUNT_PAGE : decodeURIComponent(url.pathname.slice(1));
+    } catch {
+      return notFound();
+    }
+    if (url.host !== ACCOUNT_HOST) return notFound();
+    const file = path.resolve(pages, rel);
+    if (!file.startsWith(pages + path.sep) || path.basename(file) === "index.html" || !fs.existsSync(file)) return notFound();
+    const res = await net.fetch(pathToFileURL(file).href);
+    if (!res.ok || !file.endsWith(".html")) return res;
+    const headers = new Headers(res.headers);
+    headers.set("Content-Security-Policy", accountCsp(fapiHost));
+    return new Response(res.body, { status: res.status, headers });
+  };
+}
 
 /**
  * Called before the app is ready (Clerk registers the hope:// scheme then). Null when sign-in is
@@ -66,21 +93,7 @@ export async function setupAccount({ root, devUrl, log, windowIcon, snapshot, se
     ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
     ses.setPermissionCheckHandler(() => false);
     if (!packaged) return;
-    const pages = path.join(root, "dist", "ui");
-    ses.protocol.handle(ACCOUNT_SCHEME, async (request) => {
-      const url = new URL(request.url);
-      if (url.host !== ACCOUNT_HOST) return new Response(null, { status: 404 });
-      // Google's sign-in comes back to "/": that is the sign-in page too.
-      const rel = url.pathname === "/" ? ACCOUNT_PAGE : decodeURIComponent(url.pathname.slice(1));
-      const file = path.resolve(pages, rel);
-      // Only the sign-in page and its files: never Hope's own pages, never outside dist/ui.
-      if (!file.startsWith(pages + path.sep) || path.basename(file) === "index.html") return new Response(null, { status: 404 });
-      const res = await net.fetch(pathToFileURL(file).href);
-      if (!res.ok || !file.endsWith(".html")) return res;
-      const headers = new Headers(res.headers);
-      headers.set("Content-Security-Policy", accountCsp(config.fapiHost));
-      return new Response(res.body, { status: res.status, headers });
-    });
+    ses.protocol.handle(ACCOUNT_SCHEME, accountPages({ pages: path.join(root, "dist", "ui"), fapiHost: config.fapiHost }));
   });
 
   let win = null;

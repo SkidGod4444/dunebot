@@ -2753,7 +2753,9 @@ async function runSelfcheck() {
   r.dataDir = process.env.HOPE_DATA_DIR;
   const temp = (p) => !!p && path.resolve(p).startsWith(fs.realpathSync(os.tmpdir())) || !!p && path.resolve(p).startsWith(os.tmpdir());
   r.tempFolders = temp(r.userData) && temp(r.dataDir);
-  r.ok = r.pages === "found" && r.coreAnswered.startsWith("version") && r.trayIcons === "found" && r.tempFolders && r.clicks === "found" && r.apiAgent.startsWith("starts") && (!isMac || (!!addon && !!liquidGlass)) && (process.platform !== "linux" || !app.isPackaged || r.wayland === "found");
+  r.ok = r.pages === "found" && r.coreAnswered.startsWith("version") && r.trayIcons === "found" && r.tempFolders && r.clicks === "found" && r.apiAgent.startsWith("starts") && (!isMac || (!!addon && !!liquidGlass)) && (process.platform !== "linux" || !app.isPackaged || r.wayland === "found")
+    // Given a publishable key, Clerk's bundle must load (CI gives a made-up one).
+    && (!process.env.HOPE_CLERK_PUBLISHABLE_KEY || r.signIn.startsWith("bridge loaded"));
   console.log(`selfcheck ${JSON.stringify(r)}`);
   core?.stdin.end();
   app.exit(r.ok ? 0 : 1);

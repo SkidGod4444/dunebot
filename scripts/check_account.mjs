@@ -135,7 +135,10 @@ if (!process.versions.electron) {
 }
 
 // ---------- inside Electron ----------
-const { app, BrowserWindow } = await import("electron");
+const { app, BrowserWindow, protocol, session } = await import("electron");
+// hope:// for this run only, as Clerk registers it (no system registration: Clerk isn't given it).
+protocol.registerSchemesAsPrivileged([{ scheme: "hope", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
+const { accountPages } = await import("../electron/account.mjs");
 const { pathToFileURL } = await import("node:url");
 const dir = process.env.HOPE_ACCOUNT_CHECK_DIR;
 if (!dir) throw new Error("run as node scripts/check_account.mjs");
@@ -170,7 +173,36 @@ check("it carries Clerk's token storage and Google's hand-off, nothing else", go
 check("Clerk's token goes to the guarded store and back", got.clerk, "made-up-client-token");
 check("a key that isn't Clerk's is refused, even from Clerk's bridge", got.other, null);
 check("no Node and no Hope bridge in the sign-in window", [got.node, got.hope], ["undefined", "undefined"]);
-bridge.cleanup();
 win.destroy();
+
+// The packaged sign-in page, served from hope://renderer (made-up key: every outside request is
+// cancelled, so Clerk is never reached).
+const ses = session.fromPartition("hope-account-pages-check");
+ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] }, (_d, cb) => cb({ cancel: true }));
+ses.protocol.handle("hope", accountPages({ pages: path.join(root, "dist", "ui"), fapiHost: HOST }));
+const status = async (url) => (await ses.fetch(url)).status;
+const page = await ses.fetch("hope://renderer/account.html");
+check("hope://renderer serves the sign-in page", page.status, 200);
+check("…with its policy: Clerk's host for scripts", (page.headers.get("content-security-policy") ?? "").includes(`https://${HOST}`), true);
+check("Google's sign-in coming back to / gets the sign-in page", await status("hope://renderer/"), 200);
+check(
+  "never Hope's own page, nothing outside dist/ui, no other host",
+  [await status("hope://renderer/index.html"), await status("hope://renderer/%2e%2e%2f%2e%2e%2fpackage.json"), await status("hope://renderer/..%2Findex.html"), await status("hope://elsewhere/account.html")],
+  [404, 404, 404, 404],
+);
+const pageWin = new BrowserWindow({
+  show: false,
+  webPreferences: { preload: path.join(root, "dist", "account", "preload.cjs"), partition: "hope-account-pages-check", contextIsolation: true, sandbox: true, nodeIntegration: false },
+});
+await pageWin.loadURL(`hope://renderer/account.html?pk=${encodeURIComponent(pk("test", `${HOST}$`))}`);
+let text = "";
+for (let i = 0; i < 50 && !/Loading|Couldn't reach/.test(text); i++) {
+  await new Promise((r) => setTimeout(r, 100));
+  text = await pageWin.webContents.executeJavaScript("document.body.innerText");
+}
+check("the sign-in page's own script runs under its policy (Clerk unreachable: loading or can't reach)", /Loading|Couldn't reach/.test(text), true);
+check("…and its title", await pageWin.webContents.executeJavaScript("document.title"), "Hope account");
+pageWin.destroy();
+bridge.cleanup();
 app.exit(failed ? 1 : 0);
 });

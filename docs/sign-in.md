@@ -12,8 +12,8 @@ Clerk's sign-in screen is a script from Clerk's servers. Hope's pages run no out
 - its own session: cookies, storage, the `hope://renderer` pages, and a security policy that allows
   Clerk's hosts only;
 - its own preload, carrying only Clerk's bridge (Clerk's tokens, Google's hand-off), and no `window.hope`;
-- no other windows, no navigation, and no permissions. Every Hope message handler refuses it
-  (`fromOurPage`).
+- no other windows, no navigation, and no permissions. It can't send Hope's messages (its preload
+  has none), and the handlers that check a page's origin (`fromOurPage`) refuse it as well.
 
 Clerk's tokens go to a file of their own (`<userData>/account/clerk-session.json`), encrypted with
 the system keystore. It keeps only Clerk's own keys (`__clerk_…`). With no keystore, or with Linux's
