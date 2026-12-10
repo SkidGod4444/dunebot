@@ -55,6 +55,20 @@ def still_running(unix_pattern):
 t = send("threads.create", agent="echo")["result"]
 tid = t["id"]
 
+# Each chat's mascot (ui/src/mascot/saved.ts), kept with it: the first one drawn stays, and only for a
+# chat or bot that exists. The core keeps it whole; the windows check it before drawing it.
+look = {"v": 1, "seed": tid, "body": {"d": "M1 1Z"}}
+ok(tid not in send("looks.list")["result"], "a new chat has no mascot kept yet")
+ok(send("looks.keep", id=tid, look=look).get("result") == look, "a chat's mascot is kept")
+ok(send("looks.keep", id=tid, look={**look, "v": 2}).get("result") == look, "a second one for the same chat keeps the first")
+ok(send("looks.keep", id=tid, look={**look, "body": {"d": "M2 2Z"}}, replace=True).get("result") == look, "nothing replaces a kept one (an older Hope that can't draw it included)")
+ok("error" in send("looks.keep", id="no-such-chat", look=look), "a mascot for no chat or bot is refused")
+echo_look = {"v": 1, "seed": "echo"}
+ok(send("looks.keep", id="echo", look=echo_look).get("result") == echo_look, "the engine a chat runs on keeps one too (a filed chat's row shows it)")
+ok("error" in send("looks.keep", id=tid, look="<svg/>"), "a look that isn't an object is refused")
+ok("error" in send("looks.keep", id=tid, look={"d": "M" + "1" * 20000}), "a look too big is refused")
+ok(send("looks.list")["result"].get(tid) == look, "the kept mascots are listed by chat")
+
 def turn(text, answer=None):
     send("threads.send", id=tid, text=text)
     appr = None
@@ -289,6 +303,8 @@ send("settings.set", action="run-command", mode="ask")
 t2 = send("threads.create", agent="echo")["result"]["id"]
 send("threads.send", id=t2, text="run echo left-open")
 wait(lambda m: m.get("event") == "approval.request")
+started = [m for m in seen if m.get("event") == "turn.started" and m.get("threadId") == tid]
+ok(started and all(m.get("engine") == "echo" for m in started), "a turn's start names the engine it runs on (for the app's log)")
 p.stdin.close(); p.wait(timeout=5)
 ok(p.returncode == 0, "core exits when stdin closes")
 p2 = subprocess.Popen([core], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env, text=True, encoding="utf-8", bufsize=1)
@@ -321,8 +337,11 @@ ok(main_file and "<Tool name=" in open(os.path.join(hist, main_file[0]), encodin
 here = os.path.dirname(os.path.abspath(__file__))
 r = subprocess.run(["node", os.path.join(here, "check_mdx.mjs"), hist], capture_output=True, text=True)
 ok(r.returncode == 0, "history files compile as MDX: " + (r.stdout.strip() or r.stderr.strip()[-300:]))
+ok(send("looks.list")["result"].get(tid) == look, "a kept mascot is still there after Hope restarts")
+send("looks.keep", id=t3, look={"v": 1, "seed": t3})
 send("threads.delete", id=t3)
 ok(not os.path.exists(os.path.join(hist, mine[0])), "deleting a chat deletes its history file")
+ok(t3 not in send("looks.list")["result"], "…and its mascot")
 
 # long-term memory: agents search past chats (yours and the replies), read-only, no approval by default
 t4 = send("threads.create", agent="echo")["result"]["id"]

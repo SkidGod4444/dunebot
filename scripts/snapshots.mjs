@@ -609,7 +609,7 @@ for (const theme of ["light", "dark"])
       const missing = printed.filter((l) => !kept.has(l));
       const why = [];
       if (!/^=== Hope \S+ started /m.test(text)) why.push("no start line in the file");
-      if (!/^\d\d:\d\d:\d\d\.\d{3} hope: turn started$/m.test(text)) why.push("no app line (turn started) in the file");
+      if (!/^\d\d:\d\d:\d\d\.\d{3} hope: turn started: chat [0-9a-f]{8} on echo$/m.test(text)) why.push("no app line (turn started: its chat and engine) in the file");
       if (!/^hope-core: a turn crashed/m.test(text)) why.push("no core line (a turn crashed) in the file");
       if (!/hope-core: a turn crashed/.test(log)) why.push("the core's line no longer reaches the app's output");
       let res = null;

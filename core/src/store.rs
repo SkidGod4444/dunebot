@@ -151,6 +151,9 @@ CREATE TABLE IF NOT EXISTS fixes(
 CREATE TABLE IF NOT EXISTS bots(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, engine TEXT NOT NULL, may TEXT NOT NULL,
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+-- Each agent's (or bot's) mascot as a window first drew it (ui/src/mascot): kept, so a later change to
+-- the designs reaches new agents only. Kept whole; the core never reads inside it.
+CREATE TABLE IF NOT EXISTS looks(id TEXT PRIMARY KEY, look TEXT NOT NULL, created_at INTEGER NOT NULL);
 ";
 
 /// Whatever was in flight when Hope last closed can't finish now; say so instead of spinning.
@@ -284,7 +287,34 @@ impl Store {
     pub fn delete_thread(&self, id: &str) -> rusqlite::Result<()> {
         self.conn.execute("DELETE FROM messages WHERE thread_id = ?1", [id])?;
         self.conn.execute("DELETE FROM threads WHERE id = ?1", [id])?;
+        self.conn.execute("DELETE FROM looks WHERE id = ?1", [id])?;
         Ok(())
+    }
+
+    /// Every mascot kept, by its agent's or bot's id.
+    pub fn looks(&self) -> rusqlite::Result<Vec<(String, String)>> {
+        let mut st = self.conn.prepare("SELECT id, look FROM looks")?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect()
+    }
+
+    /// Keeps `look` for `id` unless one is kept already: the first drawn stays, and nothing replaces it
+    /// (a window that can't draw it, an older Hope among them, draws its own without saving it). The
+    /// one kept.
+    pub fn keep_look(&self, id: &str, look: &str) -> rusqlite::Result<String> {
+        self.conn
+            .execute("INSERT OR IGNORE INTO looks(id, look, created_at) VALUES (?1, ?2, ?3)", params![id, look, now_ms()])?;
+        self.conn.query_row("SELECT look FROM looks WHERE id = ?1", [id], |r| r.get(0))
+    }
+
+    /// Whether a mascot may be kept for `id`: a chat, a bot, or what a chat runs on (a filed chat's
+    /// row shows its agent's: a bot's id, or an engine such as "claude").
+    pub fn has_mascot(&self, id: &str) -> rusqlite::Result<bool> {
+        self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM threads WHERE id = ?1 OR agent = ?1) OR EXISTS(SELECT 1 FROM bots WHERE id = ?1)",
+            [id],
+            |r| r.get(0),
+        )
     }
 
     pub fn add_message(&self, m: &Message) -> rusqlite::Result<()> {
@@ -553,6 +583,7 @@ impl Store {
 
     pub fn bot_delete(&self, id: &str) -> rusqlite::Result<()> {
         self.conn.execute("DELETE FROM bots WHERE id = ?1", [id])?;
+        self.conn.execute("DELETE FROM looks WHERE id = ?1", [id])?;
         Ok(())
     }
 
@@ -664,6 +695,31 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mascot_is_kept_as_first_drawn_and_goes_with_its_chat_or_bot() {
+        let dir = std::env::temp_dir().join(format!("hope-store-looks-{}-{}", std::process::id(), now_ms()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let s = Store::open(&dir.join("looks.db")).unwrap();
+        let t = Thread { id: "chat-1".into(), title: "A chat".into(), agent: "echo".into(), cwd: "/tmp".into(), created_at: 1, updated_at: 1, ..Default::default() };
+        s.create_thread(&t).unwrap();
+        assert!(s.has_mascot("chat-1").unwrap());
+        assert!(s.has_mascot("echo").unwrap(), "what a chat runs on");
+        assert!(!s.has_mascot("nobody").unwrap());
+        assert_eq!(s.keep_look("chat-1", r#"{"v":1,"a":1}"#).unwrap(), r#"{"v":1,"a":1}"#);
+        // a second window drawing it again, a later design, or an older Hope: the first one stays
+        assert_eq!(s.keep_look("chat-1", r#"{"v":1,"a":2}"#).unwrap(), r#"{"v":1,"a":1}"#);
+        assert_eq!(s.looks().unwrap(), vec![("chat-1".to_string(), r#"{"v":1,"a":1}"#.to_string())]);
+        // and it survives Hope closing
+        drop(s);
+        let s = Store::open(&dir.join("looks.db")).unwrap();
+        assert_eq!(s.looks().unwrap().len(), 1);
+        s.delete_thread("chat-1").unwrap();
+        assert!(s.looks().unwrap().is_empty());
+        s.keep_look("bot-1", "{}").unwrap();
+        s.bot_delete("bot-1").unwrap();
+        assert!(s.looks().unwrap().is_empty());
+    }
 
     #[test]
     fn a_bot_on_claudes_api_from_before_moves_to_a_working_model() {

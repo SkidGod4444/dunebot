@@ -522,7 +522,8 @@ pub async fn send(app: Arc<App>, thread_id: &str, text: &str, spoken: bool, orig
     let _ = app.db(|d| d.update_thread(&thread.id, title.as_deref(), Some(text)));
     app.thread_changed(&thread.id);
     crate::history::save(&app, &thread.id);
-    app.out.event("turn.started", json!({ "threadId": thread.id }));
+    // The engine it runs on (a bot's own: claude, codex, anthropic-api…), for the app's log.
+    app.out.event("turn.started", json!({ "threadId": thread.id, "engine": engine }));
     // Native Wayland: a message of the user's that names the clipboard has it read now, before the
     // bar closes and another app comes to the front (tools/clipboard.rs). At most 2 s, then the turn.
     crate::tools::clipboard::forget_early(&thread.id);

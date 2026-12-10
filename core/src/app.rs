@@ -135,6 +135,9 @@ pub fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
+/// A mascot's look (ui/src/mascot): about 1 to 3 KB; anything this big isn't one.
+pub const LOOK_MAX: usize = 16 * 1024;
+
 impl App {
     pub fn new(out: Out, store: Store, data_dir: PathBuf) -> Self {
         Self {
@@ -688,6 +691,34 @@ impl App {
     /// Settings › Voice on "This computer": nothing goes to Sarvam or Deepgram.
     fn voice_local(&self) -> bool {
         self.db(|d| d.get_setting("pref.voice.engine")).ok().flatten().as_deref() == Some("local")
+    }
+
+    /// The mascots kept so far (ui/src/mascot/saved.ts), by id: what the windows draw from.
+    pub fn looks(&self) -> anyhow::Result<Value> {
+        let rows = self.db(|d| d.looks())?;
+        let mut all = serde_json::Map::new();
+        for (id, look) in rows {
+            if let Ok(v) = serde_json::from_str::<Value>(&look) {
+                all.insert(id, v);
+            }
+        }
+        Ok(Value::Object(all))
+    }
+
+    /// Keeps a chat's or bot's mascot the first time a window draws it; a later one for the same id
+    /// changes nothing, so the face people know stays. The windows check a look before drawing it;
+    /// here, only that it's a small object, for a chat, a bot or an engine a chat runs on. Returns the one kept.
+    pub fn keep_look(&self, id: &str, look: Option<&Value>) -> anyhow::Result<Value> {
+        let look = look.filter(|v| v.is_object()).ok_or_else(|| anyhow!("a look is an object"))?;
+        let text = look.to_string();
+        if text.len() > LOOK_MAX {
+            bail!("look too big");
+        }
+        if !self.db(|d| d.has_mascot(id))? {
+            bail!("no chat, bot or engine \"{id}\"");
+        }
+        let kept = self.db(|d| d.keep_look(id, &text))?;
+        Ok(serde_json::from_str(&kept)?)
     }
 
     pub fn set_pref(&self, key: &str, value: &str) -> anyhow::Result<()> {

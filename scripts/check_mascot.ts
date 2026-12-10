@@ -2,14 +2,14 @@
 // every state draws a sound SVG; the face stays inside the body; the ink on it stays readable.
 // Runs bare, with no window or DOM, which is itself a check: the module needs neither.
 // `bun scripts/check_mascot.ts`
-import { mascotSvg, traitsOf, faceOf, mouthOf, onTile, STATES, lookOf, isLook, type Look } from "../ui/src/mascot/mascot";
-import { savedLook, forgetKept } from "../ui/src/mascot/saved";
+import { mascotSvg, traitsOf, faceOf, mouthOf, onTile, STATES, lookOf, isLook, repairLook, type Look } from "../ui/src/mascot/mascot";
+import { savedLook, forgetKept, keptLooks } from "../ui/src/mascot/saved";
 import { gazeStep, blinkStep } from "../ui/src/mascot/live";
 import { rng } from "../ui/src/mascot/rng";
 import { bodyOf, circle, lookalike, outlineOf, roundBox, SHAPES, union } from "../ui/src/mascot/shape";
 import { hash } from "../ui/src/mascot/rng";
 import { coloursOf, contrast, HUES, INK, WHITE } from "../ui/src/mascot/palette";
-import { drawEyes, EYE_FAMILIES, FACE_BOX, MOUTHS, MOUTHS_FOR } from "../ui/src/mascot/parts";
+import { drawEyes, EYE_FAMILIES, EYES_DRAWN, FACE_BOX, MOUTHS, MOUTHS_FOR } from "../ui/src/mascot/parts";
 
 let failed = 0;
 const check = (name: string, got: unknown, want: unknown) => {
@@ -281,27 +281,128 @@ check(
   ],
   [false, false, false, false, false, false, false, true],
 );
-const memory = () => {
-  const m = new Map<string, string>();
-  return { m, store: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } };
-};
+
+// Agents keep their faces for good, so every part that ever shipped stays drawn. To retire one, take it
+// out of what new mascots pick from (EYE_FAMILIES, MOUTHS_FOR) only. Add to these lists, never take away.
+const SHIPPED_EYES = ["lidded", "pie", "googly", "bean", "brow", "cheeky", "spark"] as const;
+const SHIPPED_MOUTHS = ["smile", "soft", "cat", "content", "tongue", "purse", "hmm", "flat", "oh", "ah", "o", "grin", "laugh", "beam", "wobble", "oops"];
+check(
+  "every eye and mouth that ever shipped is still drawn (kept faces wear them)",
+  [SHIPPED_EYES.filter((f) => !EYES_DRAWN.includes(f)), SHIPPED_MOUTHS.filter((m) => !MOUTHS[m])],
+  [[], []],
+);
+every("…in every state, at both sizes", [...SHIPPED_EYES], (f) =>
+  STATES.flatMap((st) => [false, true].map((small) => drawEyes(f, st, { small, lid: "#123456", body: "#654321", look: { x: 0, y: 0 } }).svg)).every((svg) => svg.length > 20) ? null : f,
+);
+check(
+  "what new mascots pick from is all drawn",
+  [EYE_FAMILIES.every(([f]) => EYES_DRAWN.includes(f)), Object.values(MOUTHS_FOR).flat().every((m) => !!MOUTHS[m])],
+  [true, true],
+);
+check(
+  "a kept look wearing a part out of today's mix (a mouth from another state, a colour no longer offered) is drawn as kept",
+  [bent((l) => (l.mouths.idle = "tongue")), bent((l) => (l.colours.hue = "retired-hue"))],
+  [true, true],
+);
 {
-  const { m, store } = memory();
+  // a part gone from the code (forbidden above, but if it happens): only that part chosen anew
+  const old = JSON.parse(JSON.stringify(good));
+  old.eyeFamily = "dots";
+  old.mouths.failed = "grimace";
+  const fixed = repairLook(old, "guarded");
+  check(
+    "a kept look missing a part: repaired, its shape, colours and other parts kept",
+    fixed && [fixed.body.d === good.body.d, fixed.colours.body === good.colours.body, fixed.eyeFamily, fixed.mouths.failed, fixed.mouths.idle, isLook(fixed, "guarded")],
+    [true, true, good.eyeFamily, good.mouths.failed, good.mouths.idle, true],
+  );
+  check(
+    "a record broken past that (markup in the outline, another agent's) isn't repaired",
+    [repairLook({ ...old, body: { ...old.body, d: "M0 0Z<script>" } }, "guarded"), repairLook(old, "someone-else"), repairLook("{not a look", "guarded")],
+    [null, null, null],
+  );
+}
+// The core keeps looks (core/src/store.rs looks; its own test checks the first drawn stays): here, a
+// stand-in for it, and a window's own storage holding a look from before the core kept them.
+const core = () => {
+  const kept = new Map<string, string>();
+  const asked: string[] = [];
+  const keep = async (id: string, look: Look) => {
+    asked.push(id);
+    if (id.startsWith("gone")) throw new Error(`no chat or bot "${id}"`);
+    if (!kept.has(id)) kept.set(id, JSON.stringify(look)); // the first stays (store.rs keep_look)
+    return JSON.parse(kept.get(id)!);
+  };
+  return { kept, asked, keep, all: () => Object.fromEntries([...kept].map(([k, v]) => [k, JSON.parse(v)])) };
+};
+const page = (items: Record<string, string> = {}) => {
+  const m = new Map(Object.entries(items));
+  return { m, store: { getItem: (k: string) => m.get(k) ?? null, removeItem: (k: string) => void m.delete(k) } };
+};
+const settle = () => new Promise((r) => setTimeout(r, 0));
+{
+  const c = core();
   forgetKept();
-  const first = savedLook("agent-a", store);
-  check("first drawn: its look is saved", m.has("hope.mascot.agent-a"), true);
-  // what an older design chose, saved before a change here: it stays
-  const older = { ...first, colours: { ...first.colours, body: "#123456" }, eyeFamily: "pie" as const };
-  m.set("hope.mascot.agent-a", JSON.stringify(older));
+  keptLooks({}, c.keep);
+  savedLook("agent-a", null);
+  await settle();
+  check("first drawn: the core keeps its look", c.kept.has("agent-a"), true);
+  // what an older design chose, kept before a change here: it stays, in every window from then on
+  const older = { ...lookOf("agent-a"), colours: { ...lookOf("agent-a").colours, body: "#123456" }, eyeFamily: "pie" as const };
+  c.kept.set("agent-a", JSON.stringify(older));
   forgetKept();
-  check("drawn later: as saved, not as today's design would grow it", [savedLook("agent-a", store).colours.body, savedLook("agent-a", store).eyeFamily], ["#123456", "pie"]);
-  m.set("hope.mascot.agent-b", "{not json");
+  keptLooks(c.all(), c.keep);
+  check("drawn later: as kept, not as today's design would grow it", [savedLook("agent-a", null).colours.body, savedLook("agent-a", null).eyeFamily], ["#123456", "pie"]);
+  check("…without asking the core to keep it again", c.asked.filter((id) => id === "agent-a").length, 1);
+
+  // a look from before the core kept them, in a window's own storage: handed over, then dropped there
+  const legacy = { ...lookOf("agent-b"), colours: { ...lookOf("agent-b").colours, body: "#654321" } };
+  const p = page({ "hope.mascot.agent-b": JSON.stringify(legacy) });
+  const handed = savedLook("agent-b", p.store);
+  await settle();
+  check("an old window's look: drawn, kept by the core, dropped from the window", [handed.colours.body, JSON.parse(c.kept.get("agent-b")!).colours.body, p.m.has("hope.mascot.agent-b")], ["#654321", "#654321", false]);
+
+  // two windows drawing a new agent at once: the core's first one is what both end with
+  const other = { ...lookOf("agent-c"), colours: { ...lookOf("agent-c").colours, body: "#0A0B0C" } };
+  c.kept.set("agent-c", JSON.stringify(other));
+  savedLook("agent-c", null);
+  await settle();
+  check("another window kept it first: its look is the one drawn from then on", savedLook("agent-c", null).colours.body, "#0A0B0C");
+
+  savedLook("gone-1", null);
+  await settle();
+  check("not kept (no such chat or bot): still a mascot, grown from its id", savedLook("gone-1", null).body.d, lookOf("gone-1").body.d);
   forgetKept();
-  check("a broken record: grown afresh and saved again", [savedLook("agent-b", store).seed, isLook(JSON.parse(m.get("hope.mascot.agent-b")!), "agent-b")], ["agent-b", true]);
+  keptLooks({ "agent-d": { ...lookOf("agent-d"), seed: "someone-else" }, "agent-e": "{not a look" }, c.keep);
+  check("a kept record that isn't this agent's look: grown afresh", [savedLook("agent-d", null).seed, savedLook("agent-e", null).seed], ["agent-d", "agent-e"]);
+  // Kept looks this Hope can't fully draw: a part it doesn't know (taken out of the code, or added by
+  // a newer Hope), or a record it can't read (a newer format). Drawn as best it can, never saved: the
+  // kept one must still be there for the Hope that can draw it.
+  const newer = { ...lookOf("agent-h"), eyeFamily: "laser", colours: { ...lookOf("agent-h").colours, body: "#ABCDEF" } };
+  const newerFormat = { ...lookOf("agent-i"), v: 2, body: { ...lookOf("agent-i").body, d: "M0 0Z", extra: [1] } };
+  c.kept.set("agent-h", JSON.stringify(newer));
+  c.kept.set("agent-i", JSON.stringify(newerFormat));
+  const before = new Map(c.kept);
   forgetKept();
-  const refusing = { getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("no"); } };
-  check("storage refused: still a mascot, grown from the id", savedLook("agent-c", refusing).seed, "agent-c");
-  check("no storage at all: the same", savedLook("agent-d", null).body.d, lookOf("agent-d").body.d);
+  keptLooks(c.all(), c.keep);
+  c.asked.length = 0;
+  const h = savedLook("agent-h", null);
+  const i = savedLook("agent-i", null);
+  await settle();
+  check(
+    "a kept look with an eye style this Hope doesn't know: drawn with its own shape and colour, a known eye in its place",
+    [h.colours.body, h.body.d === lookOf("agent-h").body.d, h.eyeFamily],
+    ["#ABCDEF", true, lookOf("agent-h").eyeFamily],
+  );
+  check("a kept look in a format this Hope can't read: drawn from its id", i.body.d === lookOf("agent-i").body.d, true);
+  check(
+    "…and neither is saved over: a newer Hope opened again finds them as it kept them",
+    [c.kept.get("agent-h") === before.get("agent-h"), c.kept.get("agent-i") === before.get("agent-i"), c.asked],
+    [true, true, []],
+  );
+  forgetKept();
+  check("no core at all (before it's asked): grown from the id", savedLook("agent-f", null).body.d, lookOf("agent-f").body.d);
+  const refusing = { getItem: () => { throw new Error("no"); }, removeItem: () => { throw new Error("no"); } };
+  check("a window's storage refused: the same", savedLook("agent-g", refusing).seed, "agent-g");
 }
 
 // ---- a live face: what it can move, and how ----------------------------------------------------

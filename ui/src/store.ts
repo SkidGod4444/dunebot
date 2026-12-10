@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { botOf, loadBots } from "./bots";
+import { keptLooks } from "./mascot/saved";
 
 /** "needs-you": waiting for an OK; "done"/"failed": finished and not looked at yet. */
 export type AgentState = "working" | "needs-you" | "failed" | "done" | "idle";
@@ -267,13 +268,20 @@ function onEvent(m: any) {
 
 type Settings = { modes: ModeRow[]; prefs: Record<string, string | null> };
 
+/** The mascots the core keeps (ui/src/mascot/saved.ts), before anything draws one. A core that
+ * doesn't keep them yet: each is drawn from its id. */
+async function loadLooks() {
+  const all = await call<Record<string, unknown>>("looks.list").catch(() => ({}));
+  keptLooks(all, (id, look) => call("looks.keep", { id, look }));
+}
+
 export async function boot() {
   window.hope.onEvent(onEvent);
   window.hope.onNav((view) => {
     if (view.startsWith("thread:")) openThread(view.slice(7));
     else set({ view: view as View });
   });
-  const [threads, settings] = await Promise.all([loadThreads(), call<Settings>("settings.get"), loadBots()]);
+  const [threads, settings] = await Promise.all([loadThreads(), call<Settings>("settings.get"), loadBots(), loadLooks()]);
   set({ ready: true, threads, modes: settings.modes, prefs: settings.prefs });
   const asked = location.hash.match(/^#main:(.+)$/)?.[1];
   if (asked?.startsWith("thread:")) await openThread(asked.slice(7));
@@ -303,7 +311,7 @@ export async function openMain(): Promise<string> {
 /** Your agents on the screen's edge: the list and its events, nothing else (no engine scan). */
 export async function bootCrew() {
   window.hope.onEvent(onEvent);
-  const threads = await loadThreads();
+  const [threads] = await Promise.all([loadThreads(), loadLooks()]);
   set({ ready: true, threads, view: "chat", activeId: null });
 }
 
