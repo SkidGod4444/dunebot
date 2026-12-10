@@ -184,6 +184,18 @@ const hopeServerUrl = (() => {
 if (account?.tokens) log(`hope-server: ${hopeServerUrl ? `on (${new URL(hopeServerUrl).host})` : "off (no address)"}`);
 /** Hope's AI for the API agent: the server and fresh session tokens, or null when it's off. */
 const hopeForAgent = hopeServerUrl ? { url: hopeServerUrl, token: () => account.tokens.token() } : null;
+/** The core asked for a session token for a voice request: one, or why there's none. */
+function hopeTokenForCore(requestId) {
+  const answer = (r) => call("hope.tokenResult", { requestId, ...r }).catch(() => {});
+  if (!hopeForAgent) return answer({ reason: "signed-out" });
+  account.tokens.token().then(
+    (token) => answer(token ? { token } : { reason: "signed-out" }),
+    (e) => {
+      log(`hope-server: no session token for voice (${e?.message ?? "error"})`);
+      answer({ reason: "unreachable" });
+    },
+  );
+}
 
 function newest(files) {
   return files.filter((f) => fs.existsSync(f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
@@ -267,6 +279,10 @@ function startCore() {
     } else if (m.event === "clipboard.request") {
       // What to copy: for this process only, never a window.
       clipboardForCore(m);
+    } else if (m.event === "hope.token") {
+      // A session token for one voice request (core/src/hope_voice.rs): for this process only,
+      // never a window or the log.
+      hopeTokenForCore(m.requestId);
     } else if (m.event === "apiAgent.start" || m.event === "apiAgent.stop") {
       // A one-time token for the API agent's connection: for this process only, never a window.
       if (m.event === "apiAgent.stop") stopApiAgent(m);
@@ -1259,11 +1275,13 @@ function sendApiStatus() {
   if (!core) return;
   call("apiAgents.status", { anthropic: anthropicKey.saved(), openai: openaiKey.saved() }).catch((e) => log(`api-agent: status not sent (${e.message})`));
   // Hope's AI is ready once someone is signed in (minting a token says so; it's kept a minute).
+  // Voice goes through the server from now on; whether anyone is signed in follows.
   if (!hopeForAgent) return;
+  call("hope.voice", { url: hopeServerUrl, signedIn: null }).catch((e) => log(`hope-server: voice not told (${e.message})`));
   account.tokens
     .signedIn()
     .catch(() => false)
-    .then((hope) => core && call("apiAgents.status", { hope }))
+    .then((hope) => core && Promise.all([call("apiAgents.status", { hope }), call("hope.voice", { url: hopeServerUrl, signedIn: hope })]))
     .catch((e) => log(`api-agent: status not sent (${e.message})`));
 }
 async function apiKeyFor(provider) {

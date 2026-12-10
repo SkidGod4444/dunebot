@@ -98,6 +98,8 @@ pub struct App {
     /// The Sarvam key, in memory only (sarvam.rs).
     pub sarvam: crate::sarvam::Sarvam,
     pub deepgram: crate::deepgram::Deepgram,
+    /// Voice through hope-server (hope_voice.rs), shared with Sarvam's and Deepgram's clients.
+    pub hope_voice: Arc<crate::hope_voice::HopeVoice>,
     pub cancelled: Mutex<HashSet<String>>,
     pub sessions: tokio::sync::Mutex<HashMap<String, Arc<Codemax>>>,
     /// The newest fix each chat's agent has been given, so a fix made mid-chat reaches it once.
@@ -138,7 +140,8 @@ pub const LOOK_MAX: usize = 16 * 1024;
 
 impl App {
     pub fn new(out: Out, store: Store, data_dir: PathBuf) -> Self {
-        Self {
+        let hope_voice = Arc::new(crate::hope_voice::HopeVoice::new(out.clone()));
+        let app = Self {
             out,
             store: Mutex::new(store),
             data_dir,
@@ -152,6 +155,7 @@ impl App {
             voice: Default::default(),
             sarvam: Default::default(),
             deepgram: Default::default(),
+            hope_voice,
             busy: Mutex::new(HashSet::new()),
             cancelled: Mutex::new(HashSet::new()),
             sessions: tokio::sync::Mutex::new(HashMap::new()),
@@ -164,7 +168,10 @@ impl App {
             shots: Mutex::new(HashMap::new()),
             connectors: Default::default(),
             clipboards: Mutex::new(HashMap::new()),
-        }
+        };
+        let _ = app.sarvam.hope.set(app.hope_voice.clone());
+        let _ = app.deepgram.hope.set(app.hope_voice.clone());
+        app
     }
 
     /// Asks the app for a picture of the screen under the pointer. The core can't take one itself:
@@ -671,18 +678,18 @@ impl App {
 
     /// Whether voice goes through Sarvam: a key was handed over and Settings doesn't say "local".
     pub fn sarvam_on(&self) -> bool {
-        self.sarvam.has_key() && !self.voice_local()
+        self.sarvam.usable() && !self.voice_local()
     }
 
     /// Sarvam will listen: its key is in, or the app is still unlocking it (sarvam.rs), and the user
     /// didn't pick this computer's voice.
     pub fn sarvam_may_listen(&self) -> bool {
-        (self.sarvam.has_key() || self.sarvam.keys_pending()) && !self.voice_local()
+        (self.sarvam.usable() || (!self.sarvam.via_hope() && self.sarvam.keys_pending())) && !self.voice_local()
     }
 
     /// Deepgram's American voice reads English answers (deepgram.rs).
     pub fn deepgram_on(&self) -> bool {
-        self.deepgram.has_key() && !self.voice_local()
+        self.deepgram.usable() && !self.voice_local()
     }
 
     /// Settings › Voice on "This computer": nothing goes to Sarvam or Deepgram.
