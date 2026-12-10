@@ -1,7 +1,8 @@
 // The crew (your agents on the screen's edge): who's there, in what order, and where the window goes.
 // `bun scripts/check_crew.ts`
 (globalThis as any).window = { hope: { platform: "darwin", onEvent() {}, call: async () => ({}) } };
-const { crewOf, hueOf } = await import("../ui/src/crew-list");
+const { crewOf } = await import("../ui/src/crew-list");
+const { mascotSvg, traitsOf } = await import("../ui/src/mascot/mascot");
 const { placeCrew, slotAt, SIZE, REST, PAD, GAP, MORE, MAX, WIDE } = await import("../electron/crew-place.mjs");
 
 let failed = 0;
@@ -44,11 +45,11 @@ check("needs you and failed always kept", ["n1", "f1"].every((id) => ids(r).incl
 check("the rest counted", r.more, 2);
 check("done goes before working", ids(r).includes("d1"), false);
 
-check("its colour is the same every time", hueOf("abc"), hueOf("abc"));
-const hues = new Set(["crew1", "crew2", "crew3", "crew4", "crew5"].map(hueOf));
-check("ids made one after another: told apart (4+ colours of 5)", hues.size >= 4, true);
-const random = new Set(Array.from({ length: 40 }, (_, i) => hueOf(`${i}f3a9c${i * 7919}`)));
-check("every colour gets used", random.size, 8);
+// Each character is its agent's own mascot (ui/src/mascot; scripts/check_mascot.ts checks it whole).
+check("its mascot is the same every time", mascotSvg("abc", "working", { size: 48 }), mascotSvg("abc", "working", { size: 48 }));
+const looks = new Set(["crew1", "crew2", "crew3", "crew4", "crew5"].map((id) => { const t = traitsOf(id); return `${t.shape} ${t.colour}`; }));
+check("ids made one after another: five different mascots", looks.size, 5);
+check("the main agent wears its sprout", mascotSvg("abc", "idle", { size: 48, main: true }).includes("hm-sprout"), true);
 
 // Where the window goes: on the work area's edge, only as big as the characters.
 const wa = { x: 0, y: 25, width: 1440, height: 875 };

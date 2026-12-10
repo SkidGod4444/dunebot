@@ -92,6 +92,7 @@ const SUITES = [
   ["store-events", "standin", ["bun", "scripts/check_store_events.ts"], 120],
   ["bar-chat", "standin", ["bun", "scripts/check_bar_chat.ts"], 120],
   ["crew", "standin", ["bun", "scripts/check_crew.ts"], 120],
+  ["mascot", "standin", ["bun", "scripts/check_mascot.ts"], 120],
   ["crew-window", "standin", ["node", "scripts/check_crew_window.mjs"], 60],
   ["early-messages", "windows", ["node", "scripts/check_early_messages.mjs"], 180],
   ["reply-windows", "windows", ["bun", "scripts/check_reply_live.ts"], 300],

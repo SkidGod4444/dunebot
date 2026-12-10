@@ -42,17 +42,3 @@ export function crewOf(
 export function crewState(shown: Member[]): AgentState {
   return shown.reduce<AgentState>((a, m) => morePressing(a, m.state), "idle");
 }
-
-/** Hues far enough apart to tell side by side (sand, coral, rose, violet, sky, teal, leaf, lime). */
-const HUES = [34, 8, 338, 268, 205, 175, 135, 75];
-
-/** A colour of its own for each agent (from its id, well mixed: ids made one after another differ in
- * their last letter only), the same on every start. */
-export function hueOf(id: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193) >>> 0;
-  h = (h ^ (h >>> 15)) >>> 0;
-  h = Math.imul(h, 0x2c1b3c6d) >>> 0;
-  h = (h ^ (h >>> 12)) >>> 0; // (XOR gives a signed number: back to 0..2³²)
-  return HUES[h % HUES.length];
-}

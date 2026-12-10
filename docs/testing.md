@@ -68,6 +68,7 @@ bun scripts/check_speech.ts        # what is read aloud: words only, a sentence 
 bun scripts/check_speech_sarvam.ts # streamed and fetched whole, in order, stop stays quiet, falls back; Hindi refused mid-answer waits
 bun scripts/check_bar_chat.ts      # the bar talks to the main agent (kept, replaced if deleted), agent states, questions said mid-answer
 bun scripts/check_crew.ts          # the agents on the screen's edge: who's there, in what order, where the window goes
+bun scripts/check_mascot.ts        # each agent's own mascot (ui/src/mascot): same id, same look; a saved look drawn as saved (and guarded); sound SVG in every state; face inside the body; ink contrast; live glances inside the eye
 node scripts/check_crew_window.mjs # their window: hidden for pictures, click-through but for them (everywhere while Hope clicks), off on Wayland
 python3 -I scripts/check_sarvam_live.py core/target/debug/hope-core <.env with SARVAM_API_KEY> <out dir>
                                    # real Sarvam through the core's stdin (streaming too); the key in no reply or log

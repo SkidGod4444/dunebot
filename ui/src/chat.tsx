@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, FolderOpen, FolderPlus, Monitor, RotateCcw, Square, Star, Trash2, Undo2 } from "lucide-react";
 import { agentName, call, errorText, isOwnAgent, loadAgents, openThread, send, startChat, startFresh, toast, useStore, type Message, type Thread } from "./store";
 import { when } from "./format";
-import { AgentAvatar, ApprovalCard, AssistantBubble, Confirm, Mascot, TeachFix, ThinkingBubble, UserBubble, failureOf } from "./parts";
+import { AgentAvatar, ApprovalCard, MascotAvatar, AssistantBubble, Confirm, Mascot, TeachFix, ThinkingBubble, UserBubble, failureOf } from "./parts";
 import { useStickToBottom } from "./stick";
 import { isSendKey } from "./ui";
 
@@ -217,7 +217,7 @@ export function ThreadView() {
   return (
     <>
       <header className="dm-top drag flex h-[56px] shrink-0 items-center gap-3 border-b border-line px-5">
-        <AgentAvatar id={thread.agent} size={30} />
+        <MascotAvatar id={thread.id} main={thread.main} size={30} />
         <div className="min-w-0">
           <AgentName t={thread} />
           <div className="truncate text-[12px] text-muted">
