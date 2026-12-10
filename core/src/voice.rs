@@ -534,6 +534,9 @@ mod engine {
                     let note = if text.is_empty() { Some("Didn't catch that.") } else { None };
                     return Ok((text, note));
                 }
+                // Refused by Hope's server (no credits, no plan, signed out): this computer's model
+                // doesn't listen instead; voice comes with Hope's AI. The server's words say why.
+                Err(e) if crate::hope_voice::is_refusal(&e) => return Ok((String::new(), Some(refusal_note(&e)))),
                 Err(e) if model_path(app).exists() => eprintln!("hope-core: sarvam: {e}; this computer's model listened instead"),
                 Err(e) => bail!("{e}"),
             }
@@ -557,6 +560,22 @@ mod engine {
         let text = clean(&text);
         let note = if text.is_empty() { Some("Didn't catch that.") } else { None };
         Ok((text, note))
+    }
+
+    /// The note for a refusal from Hope's server: its own words. Notes live for the run, so each
+    /// different sentence is kept once (the server has a handful).
+    fn refusal_note(e: &anyhow::Error) -> &'static str {
+        static SAID: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+        let text = e.to_string();
+        let mut said = SAID.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(s) = said.iter().find(|s| **s == text) {
+            return s;
+        }
+        let s: &'static str = Box::leak(text.into_boxed_str());
+        if said.len() < 32 {
+            said.push(s);
+        }
+        s
     }
 
     /// `hope-core --transcribe <file.wav>`: the same path as push-to-talk, from a file (tests).

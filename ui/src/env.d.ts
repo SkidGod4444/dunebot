@@ -1,6 +1,27 @@
 /// <reference types="vite/client" />
 /** Whether a voice key (Sarvam, Deepgram) is saved (pages never see the key itself). */
 type SarvamStatus = { saved: boolean; canSave: boolean };
+/** What the user's Hope account allows (Hope's server; electron/hope-server.mjs). */
+type HopeAccess = { ownAgent: boolean; hopeAI: boolean; voice: boolean; selected: "hope_ai" | "own_agent" | null; topUp: "none" | "pending" | "card_failed" };
+/** As last heard: {access}, {reason: "signed-out" | "unreachable"}, or {} before the first answer. */
+type HopeKnown = { access?: HopeAccess; reason?: "signed-out" | "unreachable" };
+type HopePrices = {
+  currency: string;
+  taxOnTop: boolean;
+  start: { cents: number; credits: number };
+  topUp: { cents: number; credits: number };
+  ownAgent: { cents: number; every: string };
+};
+/** Settings › Account: everything about the plans, read together. */
+type HopeAccount = {
+  signedIn?: boolean;
+  unreachable?: boolean;
+  access?: HopeAccess;
+  credits?: { available: number } | null;
+  prices?: HopePrices;
+  ownAgent?: { status: string | null; access: boolean; paidThrough: string | null; renews: boolean } | null;
+};
+type HopePage = "start" | "card" | "portal" | "ownAgent" | "ownAgentCard";
 interface Window {
   hope: {
     platform: string;
@@ -9,6 +30,12 @@ interface Window {
     pickFolder: () => Promise<string | null>;
     /** The Hope account (sign-in) window: only in builds that have one. */
     account?: { available: () => Promise<boolean>; open: () => void };
+    /** Hope's server: null from `known()` in a build without one. */
+    server?: {
+      known: () => Promise<HopeKnown | null>;
+      account: () => Promise<HopeAccount | null>;
+      open: (kind: HopePage) => Promise<{ ok?: true; error?: string }>;
+    };
     appleDictation: () => Promise<boolean>;
     openFullDiskAccess: () => void;
     onEvent: (fn: (msg: any) => void) => () => void;

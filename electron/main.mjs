@@ -449,6 +449,9 @@ ipcMain.handle("core:call", (e, method, params) => {
 
 // The Hope account window (sign-in). Settings asks whether there is one, and opens it.
 ipcMain.handle("account:available", (e) => fromOurPage(e) && !!account?.open);
+// What the account allows as last heard ({} until then), for a window that just opened; null
+// without a server.
+ipcMain.handle("hope:known", (e) => (fromOurPage(e) && hopeAccount ? (hopeKnown ?? {}) : null));
 // Settings › Account with Hope's server: plan, credits, prices; null without a server.
 ipcMain.handle("hope:account", async (e) => {
   if (!fromOurPage(e) || !hopeAccount) return null;
