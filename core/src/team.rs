@@ -1234,7 +1234,7 @@ mod tests {
         r.app.set_mode("run-command", "always").unwrap();
         let ops = r.bot("Ops", "Runs commands carefully").await;
         let chat = r.chat(agent::ECHO); // any chat may hand work to a bot
-        r.say(&chat, "ask Ops run sleep 32").await;
+        r.say(&chat, if cfg!(windows) { "ask Ops run ping -n 33 127.0.0.1" } else { "ask Ops run sleep 32" }).await;
         until("Ops's chat to work", 10, || r.chats_of(&ops).first().is_some_and(|t| busy(&r.app, &t.id))).await;
         let o = r.chats_of(&ops).remove(0);
         assert_eq!(o.title, "Ops · for “Plan the launch post”");
@@ -1251,7 +1251,7 @@ mod tests {
         let ops = save(&r.app, &json!({ "name": "Ops", "role": "Runs commands", "engine": "echo" })).unwrap();
         let chat = r.chat(agent::ECHO);
         let t0 = Instant::now();
-        let e = ask_bot_within(&r.app, &chat, &json!({ "bot": "Ops", "task": "run sleep 33" }), Duration::from_millis(600)).await.unwrap_err();
+        let e = ask_bot_within(&r.app, &chat, &json!({ "bot": "Ops", "task": if cfg!(windows) { "run ping -n 34 127.0.0.1" } else { "run sleep 33" } }), Duration::from_millis(600)).await.unwrap_err();
         assert!(e.contains("Ops took longer than 0 seconds") && t0.elapsed() < Duration::from_secs(5), "{e} after {:?}", t0.elapsed());
         let o = &r.chats_of(&ops)[0];
         assert!(!busy(&r.app, &o.id));
