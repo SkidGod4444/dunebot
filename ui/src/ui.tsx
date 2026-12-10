@@ -1,7 +1,7 @@
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
 /**
- * The pill of choices (Theme, Keys, each permission, an account's changes, a phone switch): one is
+ * The pill of choices (Theme, Keys, each permission, an account's changes): one is
  * picked. To a screen reader it's a radio group with a name, and each choice says whether it's
  * picked. Tab reaches the picked one; the arrow keys move between choices and Space or Enter picks
  * (arrows alone never save: on Permissions, going from Always to Ask me never passes through a

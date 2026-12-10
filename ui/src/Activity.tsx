@@ -25,6 +25,7 @@ const DONE_WHAT: Record<string, string> = {
   "outlook-mail-write": "Outlook mail",
   "outlook-calendar-write": "Outlook calendar",
   bot: "Bot",
+  // The phone (Telegram) was removed; its rows stay in older activity.
   phone: "Phone",
   schedule: "Schedule",
   settings: "Setting",
@@ -40,7 +41,7 @@ const DECIDED: Record<string, string> = {
   declined: "You said no",
   "no answer": "No answer",
   "blocked by settings": "Blocked: Never",
-  "blocked (from your phone)": "Blocked: phone",
+  "blocked (from your phone)": "Blocked: phone", // older activity, from before the phone was removed
 };
 const decided = (d: string) => DECIDED[d] ?? (d ? d[0].toUpperCase() + d.slice(1) : "");
 

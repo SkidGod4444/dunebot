@@ -109,7 +109,7 @@ screen shares and recordings do show them. Not under Wayland yet.
 
 (bottom of that window's sidebar, **Settings…** in the menu bar, or ⌘, / Ctrl+,):
 the look, keys and dictation, voice, and updates. **Permissions**, beside it, keeps everything about what
-may be done: each action, your connected accounts, your phone, your bots, and what's off limits.
+may be done: each action, your connected accounts, your bots, and what's off limits.
 
 With your own Anthropic key, **Settings › AI › Claude model** is what your main agent and your own
 chats run on (Opus 5.5 unless you change it). A bot on Claude runs on its own, cheaper model,

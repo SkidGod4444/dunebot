@@ -3,7 +3,7 @@
 //! opened read-only for each request and never copied. macOS keeps that file from any app without
 //! Full Disk Access, which the user gives Hope in System Settings, and "Read your Messages" starts
 //! off (Never). Read under the accounts' rule (asked.rs: only when the user names their own
-//! messages in this chat), and never from the phone: one-time codes and bank alerts come by text.
+//! messages in this chat).
 //!
 //! HOPE_MESSAGES_DB: another database with Messages' tables (tests, on any system).
 
@@ -91,7 +91,7 @@ async fn may_read(app: &App, thread: &Thread, target: &str, detail: &str) -> Res
     if app.mode(Action::MessagesRead) == crate::policy::Mode::Never {
         return app.gate(&thread.id, Action::MessagesRead, target, detail).await;
     }
-    if let Err(why) = crate::asked::check_app(app, &thread.id, MacApp::Messages) {
+    if let Err(why) = crate::asked::may_read_app(&thread.id, MacApp::Messages) {
         app.ledger(&thread.id, Action::MessagesRead, target, "blocked (not asked)", &why);
         return Err(why);
     }

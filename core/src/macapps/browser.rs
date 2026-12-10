@@ -14,7 +14,7 @@
 //! window is private (unmeasured), which Permissions tells the user.
 //!
 //! The address can carry a sign-in token, so it reaches only the agent: never the activity log,
-//! the core's log or a phone card.
+//! the core's log.
 
 use serde_json::{json, Value};
 
@@ -91,7 +91,7 @@ fn pick(named: Option<&'static str>, running: &[String], front: Option<&str>) ->
 async fn tab(app: &App, thread: &Thread, args: &Value) -> Result<String, String> {
     let named = key_of(args.get("browser").and_then(Value::as_str).unwrap_or(""))?;
     let target = "Browser: the front tab";
-    if let Err(why) = crate::asked::check_app(app, &thread.id, MacApp::Browser) {
+    if let Err(why) = crate::asked::may_read_app(&thread.id, MacApp::Browser) {
         app.ledger(&thread.id, Action::BrowserRead, target, "blocked (not asked)", &why);
         return Err(why);
     }

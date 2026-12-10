@@ -4,7 +4,7 @@ Through the test agent (`rsel`):
  - the read rule: a chat that hasn't pointed at the selection is refused and the app isn't asked; "this"
    counts only from the bar (spoken), never typed in a chat window; "this page" from the bar is the
    browser tab's; "the text I selected" counts anywhere; a schedule's own words and another bot's never
-   do (the phone's switch is core/src/tools/selection.rs's Rust test: there's no phone stand-in);
+   do;
  - a selection comes back fenced as data, with the app's name and its length; a very long one is cut at
    20,000 characters and says so; one holding instructions stays inside the fence;
  - a password field, a field the system can't say isn't one (fails closed), a password's dots in

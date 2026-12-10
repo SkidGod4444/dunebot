@@ -594,7 +594,6 @@ async fn the_same_read_is_refused_unless_the_users_own_words_asked() {
         ("what's the weather", Origin::User, "hasn't asked for their Notion in this conversation"),
         ("check my notion", Origin::Schedule, "schedule"),
         ("check my notion", Origin::Bot, "Another bot"),
-        ("check my notion", Origin::Phone, "from your phone is off"),
     ];
     for (words, origin, says) in cases {
         let t = chat(&app, words, origin);
@@ -613,7 +612,7 @@ async fn the_same_read_is_refused_unless_the_users_own_words_asked() {
     // Not one request reached the account: no token used, no refresh, no MCP call.
     assert_eq!(requests(&m), before, "a refused read touched the account");
     let ledger = app.db(|d| d.ledger_list(50)).unwrap();
-    assert!(ledger.iter().filter(|r| r.decision == "blocked (not asked)").count() >= 9);
+    assert!(ledger.iter().filter(|r| r.decision == "blocked (not asked)").count() >= 7);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1079,7 +1078,6 @@ async fn microsoft_365_is_read_only_when_the_users_own_words_asked() {
         ("what's the outlook for Q3?", Origin::User, "hasn't asked for their Microsoft 365 in this conversation"),
         ("check my outlook", Origin::Schedule, "schedule"),
         ("check my outlook", Origin::Bot, "Another bot"),
-        ("check my outlook", Origin::Phone, "from your phone is off"),
     ];
     for (words, origin, says) in cases {
         let t = chat(&app, words, origin);
@@ -1090,13 +1088,9 @@ async fn microsoft_365_is_read_only_when_the_users_own_words_asked() {
         assert!(app.db(|d| d.messages(&t.id)).unwrap().iter().all(|x| x.role != "approval"));
     }
     assert_eq!(requests(&m), before, "a refused read touched the account");
-    // The phone may read once the user turned that on.
-    app.db(|d| d.set_setting("phone.reads", "on")).unwrap();
-    let t = chat(&app, "check my outlook", Origin::Phone);
+    // The user's own words open it.
+    let t = chat(&app, "check my outlook", Origin::User);
     assert!(call(&app, &t, "outlook_search_mail", &json!({})).await.is_ok());
-    // But a draft from the phone needs "Let my phone run actions" too.
-    let e = call(&app, &t, "outlook_draft", &json!({ "to": ["a@b.example"], "body": "x" })).await.unwrap_err();
-    assert!(!e.is_empty() && m.lock().unwrap().graph_writes.is_empty(), "{e}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
