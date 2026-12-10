@@ -115,6 +115,14 @@ const SHOTS = [
   ["permissions-theme", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "permissions-theme.js") }],
   // Settings › Keys: the dictation key picker, "Ctrl twice" picked (for keyboards with no right-hand key).
   ["settings-dictation-key", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "settings-dictation-key.js"), HOPE_SNAPSHOT_APPLE_DICTATION: "1" }],
+  // Settings › Account with Hope's server (made-up answers, no server): nothing bought, credits, a refused card, out of reach.
+  ["account-start", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "account.js"), HOPE_SNAPSHOT_ACCOUNT: "{\"known\": {\"access\": {\"ownAgent\": false, \"hopeAI\": false, \"voice\": false, \"selected\": null, \"topUp\": \"none\"}}, \"account\": {\"signedIn\": true, \"access\": {\"ownAgent\": false, \"hopeAI\": false, \"voice\": false, \"selected\": null, \"topUp\": \"none\"}, \"credits\": null, \"prices\": {\"currency\": \"USD\", \"taxOnTop\": true, \"start\": {\"cents\": 2000, \"credits\": 25}, \"topUp\": {\"cents\": 1000, \"credits\": 10}, \"ownAgent\": {\"cents\": 599, \"every\": \"month\"}}, \"ownAgent\": {\"status\": null, \"access\": false, \"paidThrough\": null, \"renews\": false}}}" }],
+  ["account-credits", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "account.js"), HOPE_SNAPSHOT_ACCOUNT: "{\"known\": {\"access\": {\"ownAgent\": true, \"hopeAI\": true, \"voice\": true, \"selected\": \"hope_ai\", \"topUp\": \"none\"}}, \"account\": {\"signedIn\": true, \"access\": {\"ownAgent\": true, \"hopeAI\": true, \"voice\": true, \"selected\": \"hope_ai\", \"topUp\": \"none\"}, \"credits\": {\"available\": 12.5}, \"prices\": {\"currency\": \"USD\", \"taxOnTop\": true, \"start\": {\"cents\": 2000, \"credits\": 25}, \"topUp\": {\"cents\": 1000, \"credits\": 10}, \"ownAgent\": {\"cents\": 599, \"every\": \"month\"}}, \"ownAgent\": {\"status\": null, \"access\": false, \"paidThrough\": null, \"renews\": false}}}" }],
+  ["account-card", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "account.js"), HOPE_SNAPSHOT_ACCOUNT: "{\"known\": {\"access\": {\"ownAgent\": true, \"hopeAI\": false, \"voice\": false, \"selected\": null, \"topUp\": \"card_failed\"}}, \"account\": {\"signedIn\": true, \"access\": {\"ownAgent\": true, \"hopeAI\": false, \"voice\": false, \"selected\": null, \"topUp\": \"card_failed\"}, \"credits\": {\"available\": 0}, \"prices\": {\"currency\": \"USD\", \"taxOnTop\": true, \"start\": {\"cents\": 2000, \"credits\": 25}, \"topUp\": {\"cents\": 1000, \"credits\": 10}, \"ownAgent\": {\"cents\": 599, \"every\": \"month\"}}, \"ownAgent\": {\"status\": \"active\", \"access\": true, \"paidThrough\": \"2027-01-09T00:00:00.000Z\", \"renews\": true}}}" }],
+  ["account-unreachable", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "account.js"), HOPE_SNAPSHOT_ACCOUNT: "{\"known\": {\"reason\": \"unreachable\"}, \"account\": {\"unreachable\": true}}" }],
+  // A start the Hope account refused: the card in the main window, the line in the bar.
+  ["refusal", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "refusal.js") }],
+  ["bar-refusal", "bar", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "refusal.js") }],
   // Settings › Updates: the new-version check turned off and on, and the line once a newer version is known.
   ["settings-updates", "main", { HOPE_SNAPSHOT_SCRIPT: path.join(root, "scripts", "snap", "settings-updates.js") }],
   // Permissions › Bots (three bots, one open in the editor), and the bar's picker with them in it.
@@ -426,6 +434,24 @@ for (const theme of ["light", "dark"])
       const ok = res?.found && res.form && !res.secretBox && res.notSetUp && res.redirect === "http://localhost/callback" && res.beta && res.betaNote && res.opened;
       if (!ok) problems.push(`${name} ${theme}: Microsoft 365's form should say it isn't set up, ask for a client ID with no secret box, show http://localhost/callback and the Beta mark (${JSON.stringify(res)})`);
       else note += " not set up yet; client ID, no secret box; http://localhost/callback; Beta";
+    }
+    if (name.startsWith("account-") || name === "refusal" || name === "bar-refusal") {
+      // What each made-up account shows (scripts/snap/account.js, refusal.js).
+      let res = null;
+      try {
+        res = JSON.parse(fs.readFileSync(file.replace(/\.png$/, "") + ".script.json", "utf8"));
+      } catch {}
+      const want = {
+        "account-start": { buttons: ["Open", "Start", "Start"], says: ["$20 plus tax for 25 credits", "$5.99 a month plus tax"] },
+        "account-credits": { buttons: ["Open", "Billing"], says: ["12.5 credits left", "10 for $10 plus tax"] },
+        "account-card": { buttons: ["Open", "Update card", "Manage"], says: ["Your card was refused", "and renews then"] },
+        "account-unreachable": { buttons: ["Open", "Try again"], says: ["can't reach its server"] },
+        refusal: { buttons: ["Open Account", "✕"], says: ["Talking to Hope comes with Hope's AI"] },
+        "bar-refusal": { buttons: ["Open Account"], says: ["Talking to Hope comes with Hope's AI"] },
+      }[name];
+      const ok = res?.found && JSON.stringify(res.buttons) === JSON.stringify(want.buttons) && want.says.every((w) => res.text.includes(w));
+      if (!ok) problems.push(`${name} ${theme}: should show ${JSON.stringify(want)} (${JSON.stringify(res)})`);
+      else note += ` ${want.buttons.join(", ")}`;
     }
     if (name === "settings-updates") {
       // The switch saves "off" and "on"; a newer version shows with a link to the releases page; and

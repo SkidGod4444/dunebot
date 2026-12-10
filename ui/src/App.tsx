@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { CalendarClock, History, Search, Settings, ShieldCheck, Square, SquarePen, Wrench } from "lucide-react";
 import { agentName, call, errorText, get, isOwnAgent, markSeen, openThread, set, shownState, STATE_TEXT, toast, useStore, type AgentState, type Thread } from "./store";
+import { RefusalCard } from "./HopeAccount";
 import { MascotAvatar, type Dot } from "./parts";
 import { plainPreview } from "./reply";
 import { Activity } from "./Activity";
@@ -59,6 +60,8 @@ export function App() {
         {view === "activity" && <Activity />}
         {view === "fixes" && <Fixes />}
         {view === "schedules" && <Schedules />}
+        {/* Refused by the Hope account: why, and the way to the account page. */}
+        <RefusalCard className="absolute bottom-40 left-1/2 z-20 w-[min(560px,calc(100%-48px))] -translate-x-1/2" />
         {/* Always there, so a screen reader hears each toast as it comes. */}
         <div role="status" aria-live="polite">
           {toastText && (

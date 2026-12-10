@@ -80,6 +80,13 @@ pub async fn dispatch(app: Arc<App>, line: String) {
     }
 }
 
+/// Voice refused by the user's Hope account: the windows are told (no falling back to this
+/// computer's voice then), and the call fails in words that say why.
+fn voice_refused(app: &App, r: crate::hope_gate::Refusal) -> anyhow::Error {
+    app.hope_gate.tell(r, "user", None);
+    anyhow!(r.sentence())
+}
+
 fn s<'a>(p: &'a Value, k: &str) -> anyhow::Result<&'a str> {
     p.get(k).and_then(Value::as_str).ok_or_else(|| anyhow!("missing \"{k}\""))
 }
@@ -209,6 +216,10 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
             tokio::task::spawn_blocking(move || crate::voice::test(&app)).await??
         }
         "voice.start" => {
+            // The bar, the hold keys and dictation: voice comes with Hope's AI (hope_gate.rs).
+            if let Err(r) = app.hope_gate.check_recording(crate::hope_gate::Need::Voice).await {
+                return Err(voice_refused(app, r));
+            }
             let n = crate::voice::start(app, p.get("source").and_then(Value::as_str).unwrap_or("button"))?;
             json!({ "ok": true, "recording": n })
         }
@@ -252,6 +263,9 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
         // A sentence or two of an answer, read aloud whole: base64 MP3. English by Deepgram's American
         // voice when its key is saved (Sarvam if Deepgram fails), anything else by Sarvam.
         "voice.say" => {
+            if let Err(r) = app.hope_gate.check(crate::hope_gate::Need::Voice, crate::hope_gate::How::Look).await {
+                return Err(voice_refused(app, r));
+            }
             let text = s(p, "text")?.to_string();
             let sarvam = app.sarvam_on();
             // An answer to a Hindi or Hinglish question: English on the card, Hinglish aloud.
@@ -289,7 +303,15 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
         // and the session tokens the core asked for (for this process only, never a window).
         "hope.voice" => app.hope_voice.set(p)?,
         "hope.tokenResult" => app.hope_voice.answer(p)?,
+        "hope.accessResult" => {
+            let r = app.hope_gate.answer(p);
+            crate::hope_gate::select_at_first(app, p).await;
+            r?
+        }
         "voice.streamOpen" => {
+            if let Err(r) = app.hope_gate.check(crate::hope_gate::Need::Voice, crate::hope_gate::How::Look).await {
+                return Err(voice_refused(app, r));
+            }
             if !app.sarvam_on() && !app.deepgram_on() {
                 anyhow::bail!("Sarvam is off");
             }
@@ -308,6 +330,9 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
         }
         // The app only, for tests: a WAV file through the same path as push-to-talk.
         "voice.transcribeFile" => {
+            if let Err(r) = app.hope_gate.check(crate::hope_gate::Need::Voice, crate::hope_gate::How::Use).await {
+                return Err(voice_refused(app, r));
+            }
             let file = s(p, "path")?.to_string();
             let words = crate::dictation::words_for(p.get("source").and_then(Value::as_str).unwrap_or(""));
             let app = app.clone();

@@ -99,6 +99,10 @@ type State = {
   voice: Voice;
   query: string;
   toast?: string;
+  /** What the Hope account allows, as last heard (Hope's server); null: a build without one. */
+  hopeKnown?: HopeKnown | null;
+  /** A start the account refused (core/src/hope_gate.rs), until dismissed or the account changes. */
+  refusal?: { kind: string; message: string; origin: string } | null;
 };
 
 let state: State = {
@@ -182,9 +186,24 @@ export async function loadThreads(): Promise<Thread[]> {
   return list;
 }
 
+/** A build with Hope's server (Settings › Account shows plans; voice goes through it). */
+export const hopeServerBuild = (s: State) => s.hopeKnown != null;
+
+window.hope?.server
+  ?.known()
+  .then((k) => set({ hopeKnown: k }))
+  .catch(() => set({ hopeKnown: null }));
+
 function onEvent(m: any) {
   if (listing && (m.event === "thread.updated" || m.event === "thread.deleted")) listing.missed++;
   switch (m.event) {
+    case "hope.account":
+      // News about the account (a plan started, credits in): an old refusal no longer stands.
+      set((s) => ({ hopeKnown: { access: m.access, reason: m.reason }, refusal: m.access ? null : s.refusal }));
+      break;
+    case "hope.refused":
+      set({ refusal: { kind: m.kind, message: m.message, origin: m.origin } });
+      break;
     case "thread.updated":
       set((s) => ({ threads: upsertThread(s.threads, m.thread) }));
       break;
@@ -421,7 +440,8 @@ export async function send(threadId: string, text: string, spoken = false) {
     await call("threads.send", { id: threadId, text, ...(spoken ? { spoken } : {}) });
     return true;
   } catch (e) {
-    toast(errorText(e));
+    // Refused by the Hope account: its card says so, with the way to the account page.
+    if (get().refusal?.message !== errorText(e)) toast(errorText(e));
     return false;
   }
 }

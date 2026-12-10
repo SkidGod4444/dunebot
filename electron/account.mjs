@@ -4,7 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { ACCOUNT_HOST, ACCOUNT_PAGE, ACCOUNT_SCHEME, accountConfig, accountCsp } from "./account-config.mjs";
 import { clerkStorage } from "./account-store.mjs";
-import { clerkSession } from "./hope-server.mjs";
+import { clerkSession, signInWatch, watchedStorage } from "./hope-server.mjs";
 
 // The Hope account window: sign-in with Clerk (which methods show is set on the Clerk instance:
 // email code and Google). It is kept apart from the rest of Hope on purpose. Clerk's sign-in screen
@@ -48,7 +48,7 @@ export function accountPages({ pages, fapiHost }) {
  * Called before the app is ready (Clerk registers the hope:// scheme then). Null when sign-in is
  * off: no publishable key, the bundle not built, or a run that has no page origin Clerk accepts.
  */
-export async function setupAccount({ root, devUrl, log, windowIcon, snapshot, selfcheck, onClosed }) {
+export async function setupAccount({ root, devUrl, log, windowIcon, snapshot, selfcheck, onClosed, onSignInChange }) {
   if (snapshot) return null;
   const buildFile = path.join(root, "dist", "account", "config.json");
   const config = accountConfig(process.env, fs.existsSync(buildFile) ? fs.readFileSync(buildFile, "utf8") : "");
@@ -82,7 +82,8 @@ export async function setupAccount({ root, devUrl, log, windowIcon, snapshot, se
   const storage = clerkStorage({ file: path.join(app.getPath("userData"), "account", "clerk-session.json"), safeStorage });
   const tokens = clerkSession({ storage, fapiHost: config.fapiHost });
   createClerkBridge({
-    storage,
+    // The window's own writes: a sign-in or sign-out there is heard while it's still open.
+    storage: watchedStorage(storage, signInWatch(tokens, () => onSignInChange?.())),
     ...(packaged ? { renderer: { scheme: ACCOUNT_SCHEME, host: ACCOUNT_HOST } } : {}),
     // Hope holds the single-instance lock itself (main.mjs); a Google sign-in coming back as a
     // second launch reaches Clerk through it.

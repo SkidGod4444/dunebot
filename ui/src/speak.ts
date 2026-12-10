@@ -103,6 +103,27 @@ const fetchSarvam: SarvamFetch = (words) =>
     new Promise<null>((done) => setTimeout(() => done(null), 8000)),
   ]).catch(() => null);
 
+/** With Hope's server: what the account allows, as last heard (null: no server; undefined: not
+ * heard yet). Voice comes with Hope's AI there, so without it nothing is read aloud, and this
+ * computer's voice doesn't stand in (core/src/hope_gate.rs refuses Hope's voices). */
+const bridge = typeof window === "undefined" ? undefined : window.hope;
+let account: HopeKnown | null | undefined = bridge?.server ? undefined : null;
+bridge?.server
+  ?.known()
+  .then((k) => {
+    if (account === undefined || k === null) account = k;
+  })
+  .catch(() => {});
+bridge?.onEvent?.((m) => {
+  if (m.event === "hope.account") account = { access: m.access, reason: m.reason };
+  // Any refusal (no plan, no credits, signed out, out of reach) means no voice until news comes.
+  else if (m.event === "hope.refused" && account) account = { ...account, access: account.access && { ...account.access, voice: false } };
+});
+/** Whether the Hope account stops reading aloud (a build with Hope's server). */
+export function accountStopsVoice() {
+  return account !== null && account?.access?.voice !== true;
+}
+
 export class Speaker {
   /** Tests set 0 (the speech path runs, nothing is heard). */
   static volume = 1;
@@ -198,6 +219,7 @@ export class Speaker {
    * starts in `text` (a first line like "Sure, checking that now", then the answer): each part gets
    * its own few sentences, so a first line never uses up the answer's. */
   feed(text: string, final: boolean, parts: number[] = [0]) {
+    if (accountStopsVoice()) return this.done(final);
     if (!this.useSarvam && !Speaker.available()) return this.done(final);
     for (const end of sentenceEnds(text, this.at, final)) {
       const part = parts.filter((p) => p <= this.at).length - 1;
@@ -484,7 +506,8 @@ export class Speaker {
     // Their places move to the system voice's own count.
     this.pending -= rest.length;
     this.stats.queued -= rest.length;
-    if (!Speaker.available()) {
+    // Refused by the Hope account: this computer's voice doesn't read it instead.
+    if (!Speaker.available() || accountStopsVoice()) {
       if (!this.pending && this.finished) this.over();
       return;
     }

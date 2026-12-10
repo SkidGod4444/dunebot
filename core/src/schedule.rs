@@ -113,6 +113,9 @@ pub async fn run(app: &Arc<App>, s: &Schedule) -> anyhow::Result<Value> {
     if still_going(app, s) {
         bail!("The last run is still going (it may be waiting for your OK).");
     }
+    // Refused by the user's Hope account: no empty chat; the ledger says why (run_due).
+    let engine = crate::team::engine(app, &s.agent).map_err(|e| anyhow::anyhow!(e))?;
+    agent::gate(app, &engine, crate::asked::Origin::Schedule, None).await?;
     let t = app.create_thread(&s.agent, &s.title, s.cwd.as_deref())?;
     app.db(|d| d.scheduled_add(&t.id, s.id))?;
     app.db(|d| d.schedule_ran(s.id, &t.id))?;

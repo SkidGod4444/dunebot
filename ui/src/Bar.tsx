@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, Maximize2, Mic, RotateCcw, Square } from "lucide-react";
-import { AGENT_LOOK, agentName, call, errorText, get, keysLabel, openMain, openThread, pickMainEngine, sendFromBar, startFresh, toast as showToast, useStore, type Agent } from "./store";
+import { AGENT_LOOK, agentName, call, errorText, get, keysLabel, openMain, openThread, pickMainEngine, sendFromBar, set, startFresh, toast as showToast, useStore, type Agent } from "./store";
 import { Mascot, Typing } from "./parts";
 import { botLook, useBots } from "./bots";
 import { afterTurn, cardDone, hold, READ_WAIT_MS, readWaitOver, type Held, type Step } from "./held";
@@ -71,7 +71,9 @@ export function Bar() {
   const transcribing = voice.state === "transcribing";
 
   // Just the input row: a capsule, like Spotlight. With a note under it: a card.
-  const showFooter = !!toast || voice.state === "downloading" || (voice.state === "error" && !!voice.message);
+  // Refused by the Hope account (a plan, credits, sign-in): why, and the way to the account page.
+  const refusal = useStore((s) => s.refusal);
+  const showFooter = !!refusal || !!toast || voice.state === "downloading" || (voice.state === "error" && !!voice.message);
   const [cardHeight, setCardHeight] = useState(60);
   // Capped at 30: a taller input stays a rounded rectangle instead of a growing pill.
   const radius = showFooter ? 24 : Math.min(30, Math.round(cardHeight / 2));
@@ -378,7 +380,24 @@ export function Bar() {
 
         {showFooter && (
         <div role="status" aria-live="polite" className="flex items-center gap-3 border-t border-line px-4 py-2 text-[11.5px] text-muted">
-          {toast ? (
+          {refusal ? (
+            <>
+              <span title={refusal.message} className="truncate font-medium text-ink">
+                {refusal.message}
+              </span>
+              {refusal.kind !== "unreachable" && (
+                <button
+                  onClick={() => {
+                    set({ refusal: null });
+                    window.hope.openMain("settings");
+                  }}
+                  className="shrink-0 font-semibold text-ink underline underline-offset-2"
+                >
+                  Open Account
+                </button>
+              )}
+            </>
+          ) : toast ? (
             <span className="font-medium text-ink">{toast}</span>
           ) : voice.state === "downloading" ? (
             <span className="truncate">Getting voice ready (one-time 190 MB download)… {voice.progress ?? 0}%</span>
@@ -387,7 +406,8 @@ export function Bar() {
               {voice.message}
             </span>
           ) : null}
-          <span className="ml-auto shrink-0">{hint}</span>
+          {/* A refusal needs the room more than the keys do. */}
+          {!refusal && <span className="ml-auto shrink-0">{hint}</span>}
         </div>
         )}
       </div>

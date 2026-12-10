@@ -41,8 +41,7 @@ impl std::fmt::Display for Refused {
 }
 impl std::error::Error for Refused {}
 
-/// Whether an error is the server's refusal.
-#[cfg(test)]
+/// Whether an error is the server's refusal (or no sign-in to ask it with).
 pub fn is_refusal(e: &anyhow::Error) -> bool {
     e.downcast_ref::<Refused>().is_some()
 }
@@ -105,6 +104,11 @@ impl HopeVoice {
         *self.signed_in.lock().unwrap() = p.get("signedIn").and_then(Value::as_bool);
         *self.refused.lock().unwrap() = None;
         Ok(json!({ "ok": true }))
+    }
+
+    /// Lets the next request ask the server again (the account changed).
+    pub fn lift_refusal(&self) {
+        *self.refused.lock().unwrap() = None;
     }
 
     /// The server's address when voice goes through it.
@@ -529,6 +533,12 @@ mod through_server {
         let e = call("voice.say", json!({ "text": "नमस्ते" })).await.unwrap_err();
         assert_eq!(e.to_string(), OUT_OF_CREDITS);
         assert_eq!((server.seen().len(), asked.load(Ordering::SeqCst)), (before + 1, tokens));
+        // Dictation while it holds: this computer's model doesn't listen instead; the server's words.
+        let a = app.clone();
+        let speech: Vec<f32> = (0..32_000).map(|i| ((i as f32) * 0.05).sin() * if (i / 8_000) % 2 == 0 { 0.3 } else { 0.001 }).collect();
+        let heard = tokio::task::spawn_blocking(move || crate::voice::transcribe(&a, &speech, 16_000, crate::sarvam::Words::AsSaid)).await.unwrap().unwrap();
+        assert_eq!(heard, (String::new(), Some(OUT_OF_CREDITS)));
+        assert_eq!(server.seen().len(), before + 1, "nothing sent");
 
         // A new word from the app (a card added): a stream. It connects to Deepgram's voice; the
         // first sentence is Hindi, so it moves to Sarvam's, set up and sent; a piece of sound comes,

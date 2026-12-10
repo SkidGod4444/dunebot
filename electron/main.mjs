@@ -35,7 +35,7 @@ import { answersNow, needsSetup as needsSetupFor } from "./setup-needed.mjs";
 import { checkApiAgent, startApiAgent, stopAllApiAgents, stopApiAgent } from "./api-agent.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
 import { setupAccount } from "./account.mjs";
-import { serverUrlOf } from "./hope-server.mjs";
+import { hopeServer, serverUrlOf } from "./hope-server.mjs";
 import { ACCOUNT_PAGE, isAccountLink } from "./account-config.mjs";
 import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
 import { place as placeCaption, corner as captionCorner, covers, inside, heading, WIN_W as CAPTION_W, WIN_H as CAPTION_H } from "./caption-place.mjs";
@@ -171,7 +171,9 @@ const account = await setupAccount({
   windowIcon: isMac ? {} : { icon: path.join(here, "assets", "icon.png") },
   snapshot,
   selfcheck,
-  onClosed: () => sendApiStatus(),
+  // Signed in or out (in the window, or when it closes): Hope's AI and the gate hear it.
+  onClosed: () => accountChanged(),
+  onSignInChange: () => accountChanged(),
 });
 
 // Hope's server (hope-server.mjs): Hope's AI for a signed-in account. Off without an address, and
@@ -195,6 +197,66 @@ function hopeTokenForCore(requestId) {
       answer({ reason: "unreachable" });
     },
   );
+}
+
+/** Snapshots (scripts/snap/account.js): Settings › Account drawn from a made-up answer
+ *  (HOPE_SNAPSHOT_ACCOUNT: {known, account}), with no server or sign-in, and no page opened. */
+const snapshotAccount = (() => {
+  if (!snapshot || !process.env.HOPE_SNAPSHOT_ACCOUNT) return null;
+  try {
+    return JSON.parse(process.env.HOPE_SNAPSHOT_ACCOUNT);
+  } catch {
+    return null;
+  }
+})();
+/** Hope's server for the account: the gate's answers and Settings › Account (hope-server.mjs). */
+const hopeAccount = hopeServerUrl ? hopeServer({ url: hopeServerUrl, token: () => account.tokens.token() }) : null;
+/** What the account allowed when last asked ({access} or {reason}), as the windows were told. */
+let hopeKnown = null;
+/** The windows hear what the account allows when it changes (no secrets in it). */
+function tellWindows(r) {
+  if (JSON.stringify(r) === JSON.stringify(hopeKnown)) return;
+  hopeKnown = r;
+  broadcast({ event: "hope.account", ...r });
+}
+/** The core asked whether a start may go ahead (core/src/hope_gate.rs). `use`: the user started
+ *  it at this computer; the server may top up expired credits first. */
+function hopeAccessForCore(requestId, use) {
+  const answer = (r) => call("hope.accessResult", { requestId, ...r }).catch(() => {});
+  if (!hopeAccount) return answer({ reason: "signed-out" });
+  hopeAccount.access(use === true).then((r) => {
+    tellWindows(r);
+    answer(r);
+  });
+}
+/** Looks again (never with `use`) and tells the core and the windows: at startup, every 5 minutes,
+ *  when someone signs in or out, and while a billing page is open. */
+async function refreshHope() {
+  if (!hopeAccount || !core) return null;
+  const r = await hopeAccount.access(false);
+  tellWindows(r);
+  call("hope.accessResult", r).catch(() => {});
+  return r;
+}
+if (hopeAccount) setInterval(refreshHope, 5 * 60_000).unref?.();
+function accountChanged() {
+  sendApiStatus();
+  refreshHope();
+}
+/** After a checkout or card page opens: credits and plans arrive by the payment's webhook, so look
+ *  every 5 s (for up to 10 minutes) until the account changes. One watch at a time. */
+let paymentWatch = null;
+function watchForPayment() {
+  if (paymentWatch) return;
+  const before = JSON.stringify(hopeKnown);
+  const until = Date.now() + 10 * 60_000;
+  paymentWatch = setInterval(async () => {
+    const r = await refreshHope();
+    if ((r && JSON.stringify(r) !== before) || Date.now() > until) {
+      clearInterval(paymentWatch);
+      paymentWatch = null;
+    }
+  }, 5_000);
 }
 
 function newest(files) {
@@ -249,9 +311,15 @@ function startCore() {
   if (!snapshot && !selfcheck) env.HOPE_CHORD = "1";
   const cm = codemaxBinary();
   if (cm) env.HOPE_CODEMAX = cm;
+  // With Hope's server, nothing runs until the account allows it, from the core's first moment
+  // (core/src/hope_gate.rs); without it, the gate is open whatever the environment says.
+  if (hopeAccount) env.HOPE_GATE = "1";
+  else delete env.HOPE_GATE;
   core = spawn(bin, [], { env, stdio: ["pipe", "pipe", "pipe"] });
   // Which API keys are saved (never the keys), for the agent picker.
   queueMicrotask(sendApiStatus);
+  // What the account allows, for the gate (it stays shut until this answer).
+  queueMicrotask(refreshHope);
   core.stderr.on("data", (d) => {
     process.stderr.write(d);
     toLogFile(String(d));
@@ -279,6 +347,9 @@ function startCore() {
     } else if (m.event === "clipboard.request") {
       // What to copy: for this process only, never a window.
       clipboardForCore(m);
+    } else if (m.event === "hope.access") {
+      // May a start go ahead (core/src/hope_gate.rs): answered by asking Hope's server. Not for a window.
+      hopeAccessForCore(m.requestId, m.use);
     } else if (m.event === "hope.token") {
       // A session token for one voice request (core/src/hope_voice.rs): for this process only,
       // never a window or the log.
@@ -386,7 +457,34 @@ ipcMain.handle("core:call", (e, method, params) => {
 });
 
 // The Hope account window (sign-in). Settings asks whether there is one, and opens it.
-ipcMain.handle("account:available", (e) => fromOurPage(e) && !!account?.open);
+ipcMain.handle("account:available", (e) => fromOurPage(e) && (!!account?.open || !!snapshotAccount));
+// What the account allows as last heard ({} until then), for a window that just opened; null
+// without a server.
+ipcMain.handle("hope:known", (e) => {
+  if (!fromOurPage(e)) return null;
+  if (snapshotAccount) return snapshotAccount.known ?? {};
+  return hopeAccount ? (hopeKnown ?? {}) : null;
+});
+// Settings › Account with Hope's server: plan, credits, prices; null without a server.
+ipcMain.handle("hope:account", async (e) => {
+  if (!fromOurPage(e)) return null;
+  if (snapshotAccount) return snapshotAccount.account ?? null;
+  if (!hopeAccount) return null;
+  const a = await hopeAccount.account();
+  if (a.access) tellWindows({ access: a.access });
+  return a;
+});
+// A billing page (checkout, a new card, receipts), opened in the browser: https only, and only
+// the address Hope's server gave. Then Hope looks for the payment until the account changes.
+ipcMain.handle("hope:open", async (e, kind) => {
+  if (fromOurPage(e) && snapshotAccount) return { ok: true };
+  if (!fromOurPage(e) || !hopeAccount) return { error: "This build has no Hope account." };
+  const r = await hopeAccount.page(String(kind));
+  if (!r.url) return r;
+  await shell.openExternal(r.url);
+  watchForPayment();
+  return { ok: true };
+});
 ipcMain.on("account:open", (e) => {
   if (fromOurPage(e)) account?.open?.();
 });

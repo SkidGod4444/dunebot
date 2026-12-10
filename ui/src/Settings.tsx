@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { KEYS, errorText, keysLabel, loadAgents, savePref, useStore } from "./store";
+import { KEYS, errorText, hopeServerBuild, keysLabel, loadAgents, savePref, useStore } from "./store";
+import { HopePlans } from "./HopeAccount";
 import { lockedBy, lockNoun, Segmented, PageShell } from "./ui";
 import { DictationSetting } from "./dictation";
 
@@ -132,14 +133,18 @@ function AccountSetting() {
   return (
     <>
       <h2 className="mt-6 mb-2.5 text-[12px] font-semibold tracking-[.08em] text-muted uppercase">Account</h2>
-      <div className="flex items-center gap-4 rounded-2xl border border-line px-4 py-3.5">
-        <div className="flex-1">
-          <span className="text-[15px] font-medium">Hope account</span>
-          <p className="mt-0.5 text-[13px] text-muted">Sign in with an email code or Google. It opens in its own window.</p>
+      <div className="divide-y divide-line rounded-2xl border border-line">
+        <div className="flex items-center gap-4 px-4 py-3.5">
+          <div className="flex-1">
+            <span className="text-[15px] font-medium">Hope account</span>
+            <p className="mt-0.5 text-[13px] text-muted">Sign in or out with an email code or Google. It opens in its own window.</p>
+          </div>
+          <button onClick={() => window.hope.account?.open()} className="h-9 rounded-full bg-ink px-4 text-[13.5px] font-semibold text-white hover:bg-black">
+            Open
+          </button>
         </div>
-        <button onClick={() => window.hope.account?.open()} className="h-9 rounded-full bg-ink px-4 text-[13.5px] font-semibold text-white hover:bg-black">
-          Open
-        </button>
+        {/* A build with Hope's server: the plans (null without one). */}
+        <HopePlans />
       </div>
     </>
   );
@@ -165,8 +170,47 @@ function KeySettings() {
 
 type KeyApi = { status: () => Promise<SarvamStatus>; save: (key: string) => Promise<SarvamStatus>; remove: () => Promise<SarvamStatus> };
 
-/** Who listens and reads aloud: Sarvam AI and Deepgram (the user's own keys) or this computer. */
+/** Who listens and reads aloud (Settings › Voice). */
 function VoiceSettings() {
+  const server = useStore(hopeServerBuild);
+  if (server) return <HopeVoiceSettings />;
+  return <OwnVoiceSettings />;
+}
+
+/** With Hope's server: Hope's voices through it, paid from credits (the user's own voice keys
+ *  aren't used, and stay saved), or this computer. Either way, voice comes with Hope's AI. */
+function HopeVoiceSettings() {
+  const engine = useStore((s) => s.prefs["voice.engine"]) === "local" ? "local" : "sarvam";
+  const voice = useStore((s) => s.hopeKnown?.access?.voice === true);
+  const pick = (value: "sarvam" | "local") => savePref("voice.engine", value);
+  return (
+    <div className="rounded-2xl border border-line px-4 py-3.5">
+      <div className="flex items-center gap-4">
+        <span className="flex-1 text-[15px] font-medium">Listening and reading aloud</span>
+        <Segmented
+          label="Listening and reading aloud"
+          value={engine}
+          options={[
+            ["sarvam", "Hope's voice"],
+            ["local", "This computer"],
+          ] as const}
+          onChange={pick}
+        />
+      </div>
+      <p className="mt-1.5 text-[13px] text-muted">
+        {!voice
+          ? "Talking to Hope comes with Hope's AI (Settings › Account). Until then, Hope doesn't listen or read aloud, on this computer either."
+          : engine === "sarvam"
+            ? "What you say goes through Hope's server to Sarvam AI to become text (English, Hindi and other Indian languages, mixed too), and answers go to Sarvam or Deepgram to be read aloud. It's paid from your credits. Silence never goes, and Hope keeps no recording. If they don't answer, this computer listens and reads instead."
+            : "Listening (English) and reading aloud stay on this computer. Nothing is sent, and it uses no credits."}
+      </p>
+    </div>
+  );
+}
+
+/** Who listens and reads aloud with no Hope server: Sarvam AI and Deepgram (the user's own keys)
+ *  or this computer. */
+function OwnVoiceSettings() {
   const engine = useStore((s) => s.prefs["voice.engine"]) === "local" ? "local" : "sarvam";
   const [st, setSt] = useState<SarvamStatus | null>(null);
   const [dg, setDg] = useState<SarvamStatus | null>(null);
