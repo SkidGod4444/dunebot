@@ -1,6 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import "./crew.css";
-import { crewOf, hueOf, type Member } from "./crew-list";
+import { crewOf, type Member } from "./crew-list";
+import { mascotSvg } from "./mascot/mascot";
+import { liveFace, type LiveFace } from "./mascot/live";
+import { savedLook } from "./mascot/saved";
+import "./mascot/mascot.css";
 import { STATE_TEXT, useStore, type AgentState } from "./store";
 
 /**
@@ -65,7 +69,7 @@ export function Crew() {
   return (
     <div className="dm-crew" data-edge={edge} role="list" aria-label="Your agents">
       <div className="dm-crew-col">
-        {shown.map((m) => (
+        {shown.map((m, i) => (
           <div key={m.id} className="dm-crew-slot" role="listitem" data-rest={resting(m) || undefined}>
             <button
               className="dm-crew-mate"
@@ -75,7 +79,7 @@ export function Crew() {
               onPointerLeave={leave}
               onClick={() => bridge?.open(m.id)}
             >
-              <Mate m={m} />
+              <Mate m={m} edge={edge} glanceAt={glanceAt(shown, hover, i)} />
               {m.state === "needs-you" && <span className="dm-crew-ring" />}
             </button>
             {(m.state === "needs-you" || m.state === "done" || m.state === "failed") && (
@@ -110,76 +114,57 @@ export function Crew() {
   );
 }
 
-/** One character: a little sand-coloured sprite in the agent's own colour, its face saying what
- * it's doing. The main agent has an antenna with a light on it. */
-function Mate({ m }: { m: Member }) {
-  const h = hueOf(m.id);
-  const fill = `hsl(${h} 62% 68%)`;
-  const line = `hsl(${h} 45% 26%)`;
-  const ink = "#1c1c1e";
-  const eyes =
-    m.state === "done" ? (
-      <g fill="none" stroke={ink} strokeWidth={2} strokeLinecap="round">
-        <path d="M16.5 25 Q19.5 21.5 22.5 25" />
-        <path d="M25.5 25 Q28.5 21.5 31.5 25" />
-      </g>
-    ) : m.state === "failed" ? (
-      <g stroke={ink} strokeWidth={2} strokeLinecap="round">
-        <path d="M16.5 25.5 h6" />
-        <path d="M25.5 25.5 h6" />
-      </g>
-    ) : (
-      <g className="dm-crew-eyes">
-        <ellipse cx={19.5} cy={24.5} rx={3.6} ry={4.2} fill="#fff" stroke={line} strokeWidth={1} />
-        <ellipse cx={28.5} cy={24.5} rx={3.6} ry={4.2} fill="#fff" stroke={line} strokeWidth={1} />
-        <g className="dm-crew-pupils" fill={ink}>
-          <circle cx={m.state === "needs-you" ? 19.5 : 20} cy={m.state === "needs-you" ? 23.6 : 25.2} r={1.9} />
-          <circle cx={m.state === "needs-you" ? 28.5 : 29} cy={m.state === "needs-you" ? 23.6 : 25.2} r={1.9} />
-        </g>
-      </g>
-    );
-  const mouth =
-    m.state === "done" ? (
-      <path d="M19.5 30.5 Q24 35.5 28.5 30.5" fill="none" stroke={ink} strokeWidth={2} strokeLinecap="round" />
-    ) : m.state === "failed" ? (
-      <path d="M20.5 33 Q24 30.5 27.5 33" fill="none" stroke={ink} strokeWidth={2} strokeLinecap="round" />
-    ) : m.state === "needs-you" ? (
-      <ellipse cx={24} cy={32} rx={2.4} ry={2.8} fill={ink} />
-    ) : m.state === "working" ? (
-      <circle cx={24} cy={32} r={1.4} fill={ink} />
-    ) : (
-      <path d="M21 31 Q24 33.5 27 31" fill="none" stroke={ink} strokeWidth={1.8} strokeLinecap="round" />
-    );
+/** Where a character glances while the pointer is on a crewmate: up (-1) or down (1) at it. */
+function glanceAt(shown: Member[], hover: string | null, i: number): number | null {
+  const h = shown.findIndex((m) => m.id === hover);
+  return h < 0 || h === i ? null : h < i ? -1 : 1;
+}
+
+const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SHUT = [{ transform: "scaleY(1)" }, { transform: "scaleY(0.08)" }];
+
+/** One character: the agent's own mascot (ui/src/mascot, its look kept from the first time it was
+ * drawn), with a live face (live.ts): glancing about as its state suggests, blinking, looking at the
+ * pointer or at the crewmate under it. A new state blinks through: the old face shuts its eyes, the
+ * new one opens them. The main agent wears a sprout with a glowing bud. */
+function Mate({ m, edge, glanceAt }: { m: Member; edge: Edge; glanceAt: number | null }) {
+  const look = useMemo(() => savedLook(m.id), [m.id]);
+  const [state, setState] = useState(m.state);
+  const art = useRef<HTMLSpanElement>(null);
+  const face = useRef<LiveFace | null>(null);
+  const svg = useMemo(() => mascotSvg(look, state, { size: 48, main: m.main }), [look, state, m.main]);
+
+  useEffect(() => {
+    if (m.state === state) return;
+    const eyes = art.current?.querySelector<SVGGElement>(".hm-eyes");
+    if (!eyes || reduced()) return setState(m.state);
+    const shut = eyes.animate(SHUT, { duration: 90, easing: "ease-in", fill: "forwards" });
+    shut.onfinish = () => setState(m.state);
+    return () => shut.cancel();
+  }, [m.state, state]);
+
+  useLayoutEffect(() => {
+    const el = art.current?.querySelector<SVGSVGElement>("svg");
+    if (!el) return;
+    face.current = liveFace(el, state, edge, m.id);
+    if (!reduced()) el.querySelector<SVGGElement>(".hm-eyes")?.animate([...SHUT].reverse(), { duration: 140, easing: "ease-out" });
+    return () => face.current?.stop();
+  }, [svg, edge]);
+
+  useEffect(() => face.current?.look(glanceAt == null ? null : { x: 0, y: glanceAt * 0.9 }), [glanceAt, svg]);
+
+  function follow(e: PointerEvent<HTMLSpanElement>) {
+    const b = e.currentTarget.getBoundingClientRect();
+    face.current?.look({ x: (e.clientX - b.left) / (b.width / 2) - 1, y: (e.clientY - b.top) / (b.height / 2) - 1 });
+  }
   return (
-    <svg viewBox="0 0 48 48" aria-hidden>
-      <ellipse cx={24} cy={45} rx={12} ry={2.2} fill="rgba(0,0,0,.22)" />
-      <g className="dm-crew-body">
-        {m.main && (
-          <g>
-            <path d="M24 11 V5" stroke={line} strokeWidth={2} strokeLinecap="round" />
-            <circle className="dm-crew-antenna" cx={24} cy={4} r={2.6} fill="#ffd34d" stroke={line} strokeWidth={1} />
-          </g>
-        )}
-        <path
-          d="M9.5 37.5 C9.5 21 14 10.5 24 10.5 C34 10.5 38.5 21 38.5 37.5 C38.5 41.5 35.5 42.5 32.5 41.2 C29.8 40 27.4 42.6 24 42.6 C20.6 42.6 18.2 40 15.5 41.2 C12.5 42.5 9.5 41.5 9.5 37.5 Z"
-          fill={fill}
-          stroke={line}
-          strokeWidth={2}
-          strokeLinejoin="round"
-        />
-        <ellipse cx={17} cy={17.5} rx={3.2} ry={2} fill="#fff" opacity={0.4} transform="rotate(-30 17 17.5)" />
-        {eyes}
-        {mouth}
-        {m.state === "failed" && <path d="M34 18 q1.6 2.6 0 3.6 q-1.6 -1 0 -3.6 Z" fill="#8fd3ff" stroke={line} strokeWidth={0.8} />}
-      </g>
-      {m.state === "working" && (
-        // Above the main agent's antenna, or where it would be.
-        <g fill={ink} transform={m.main ? "translate(0 -6)" : undefined}>
-          <circle className="dm-crew-dot" cx={18} cy={4.5} r={1.6} />
-          <circle className="dm-crew-dot" cx={24} cy={4.5} r={1.6} />
-          <circle className="dm-crew-dot" cx={30} cy={4.5} r={1.6} />
-        </g>
-      )}
-    </svg>
+    <span
+      ref={art}
+      className="dm-crew-art"
+      aria-hidden
+      onPointerMove={follow}
+      onPointerLeave={() => face.current?.look(null)}
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
   );
 }

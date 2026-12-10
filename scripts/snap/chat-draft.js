@@ -30,7 +30,11 @@
   await dm.openThread(a);
   await sleep(300);
   const open = [...document.querySelectorAll("[aria-current='page']")].map((e) => e.textContent).join(" | ");
-  // The chats in the list, top first (each row starts with its agent's initials).
-  const rows = [...document.querySelectorAll("button")].map((e) => e.textContent.match(/^Ec(First chat|Second chat)/)?.[1]).filter(Boolean);
+  // The chats in the list, top first: the buttons with an agent's mascot in them (the chat's own name,
+  // over the chat, is a button too, without one).
+  const rows = [...document.querySelectorAll("button")]
+    .filter((e) => e.querySelector(".hm-mascot"))
+    .map((e) => e.textContent.match(/^(First chat|Second chat)/)?.[1])
+    .filter(Boolean);
   return { started, answered: firstAnswered && secondAnswered, inOther, back: box()?.value ?? null, chats: a !== b, open, rows };
 })();
