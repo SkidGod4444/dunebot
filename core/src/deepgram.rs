@@ -13,9 +13,15 @@ pub const STREAM_RATE: u32 = 24000;
 pub const WS_URL: &str = "wss://api.deepgram.com/v1/speak?model=aura-2-thalia-en&encoding=linear16&sample_rate=24000";
 const REST_URL: &str = "https://api.deepgram.com/v1/speak?model=aura-2-thalia-en&encoding=mp3";
 
+/// Through hope-server (hope_voice.rs): the same voice, under /v1/voice/deepgram.
+pub const HOPE_WS_PATH: &str = "/v1/voice/deepgram/speak?model=aura-2-thalia-en&encoding=linear16&sample_rate=24000";
+const HOPE_REST_PATH: &str = "/v1/voice/deepgram/speak?model=aura-2-thalia-en&encoding=mp3";
+
 #[derive(Default)]
 pub struct Deepgram {
     key: Mutex<Option<String>>,
+    /// Voice through hope-server, in a build that has it (set once, by App::new).
+    pub(crate) hope: std::sync::OnceLock<std::sync::Arc<crate::hope_voice::HopeVoice>>,
 }
 
 impl Deepgram {
@@ -35,13 +41,21 @@ impl Deepgram {
         self.key.lock().unwrap().is_some()
     }
 
+    /// Deepgram can be asked: through hope-server when the build has it, else with the user's key.
+    pub fn usable(&self) -> bool {
+        match self.hope.get() {
+            Some(h) if h.base().is_some() => h.usable(),
+            _ => self.has_key(),
+        }
+    }
+
     pub(crate) fn key(&self) -> anyhow::Result<String> {
         self.key.lock().unwrap().clone().ok_or_else(|| anyhow!("no Deepgram key"))
     }
 
     /// Speech for `text` (one sentence or a few), whole: base64 MP3.
     pub fn say(&self, text: &str) -> anyhow::Result<String> {
-        let key = self.key()?;
+        use crate::hope_voice::Access;
         let text = text.trim();
         if text.is_empty() {
             bail!("nothing to read aloud");
@@ -49,23 +63,35 @@ impl Deepgram {
         if text.chars().count() > MAX_SAY_CHARS {
             bail!("too long to read aloud at once");
         }
+        let access = match self.hope.get() {
+            Some(h) => h.access(|| self.key())?,
+            None => Access::Own(self.key()?),
+        };
+        let (url, auth) = match &access {
+            Access::Own(key) => (REST_URL.to_string(), format!("Token {key}")),
+            Access::Hope { base, token } => (format!("{base}{HOPE_REST_PATH}"), format!("Bearer {token}")),
+        };
+        let key = access.secret();
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(20)))
             .http_status_as_error(false)
             .build()
             .into();
         let mut resp = agent
-            .post(REST_URL)
-            .header("authorization", &format!("Token {key}"))
+            .post(&url)
+            .header("authorization", &auth)
             .header("content-type", "application/json")
             .send(&serde_json::to_vec(&json!({ "text": text }))?[..])
-            .map_err(|e| anyhow!("Deepgram couldn't be reached ({})", scrub(&e.to_string(), &key)))?;
+            .map_err(|e| anyhow!("{} couldn't be reached ({})", if matches!(access, Access::Own(_)) { "Deepgram" } else { "Hope's voice" }, scrub(&e.to_string(), key)))?;
         let status = resp.status().as_u16();
         if status != 200 {
             let body = resp.body_mut().with_config().limit(64 << 10).read_to_string().unwrap_or_default();
+            if let (Access::Hope { .. }, Some(h)) = (&access, self.hope.get()) {
+                return Err(h.refusal(status, &scrub(&body, key)));
+            }
             let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
             let msg = ["/err_msg", "/message", "/error"].iter().find_map(|p| v.pointer(p).and_then(Value::as_str)).unwrap_or("");
-            let msg: String = scrub(msg, &key).chars().take(160).collect();
+            let msg: String = scrub(msg, key).chars().take(160).collect();
             bail!("Deepgram said {status}{}", if msg.is_empty() { String::new() } else { format!(": {msg}") });
         }
         let audio = resp.body_mut().with_config().limit(8 << 20).read_to_vec()?;

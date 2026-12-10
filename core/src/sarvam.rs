@@ -13,9 +13,11 @@ use serde_json::{Value, json};
 use std::sync::Mutex;
 use std::time::Duration;
 
-pub const STT_URL: &str = "https://api.sarvam.ai/speech-to-text";
-pub const TTS_URL: &str = "https://api.sarvam.ai/text-to-speech";
-pub const TRANSLATE_URL: &str = "https://api.sarvam.ai/translate";
+/// Sarvam's API; through hope-server (hope_voice.rs), the same paths under /v1/voice/sarvam.
+const API: &str = "https://api.sarvam.ai";
+const STT_PATH: &str = "/speech-to-text";
+const TTS_PATH: &str = "/text-to-speech";
+const TRANSLATE_PATH: &str = "/translate";
 pub const STT_MODEL: &str = "saaras:v4";
 
 /// What a recording becomes. Talking to Hope keeps your words as said (Hindi in Devanagari,
@@ -47,6 +49,8 @@ const KEYTERMS: &str = r#"["Hope","Claude","Codex"]"#;
 #[derive(Default)]
 pub struct Sarvam {
     key: Mutex<Option<String>>,
+    /// Voice through hope-server, in a build that has it (set once, by App::new).
+    pub(crate) hope: std::sync::OnceLock<std::sync::Arc<crate::hope_voice::HopeVoice>>,
     /// Streaming voices that are open (speak_stream.rs), by id.
     pub streams: Mutex<std::collections::HashMap<String, crate::speak_stream::Handle>>,
     /// The language Sarvam last heard you speak ("en-IN", "hi-IN", …): which voice to connect to
@@ -118,9 +122,65 @@ impl Sarvam {
         self.key.lock().unwrap().clone().ok_or_else(|| anyhow!("no Sarvam key"))
     }
 
+    /// Voice goes through hope-server (the user's own key isn't used).
+    pub fn via_hope(&self) -> bool {
+        self.hope.get().is_some_and(|h| h.base().is_some())
+    }
+
+    /// Sarvam can be asked: through hope-server when the build has it, else with the user's key.
+    pub fn usable(&self) -> bool {
+        match self.hope.get() {
+            Some(h) if h.base().is_some() => h.usable(),
+            _ => self.has_key(),
+        }
+    }
+
+    /// One request's way in: a fresh token for hope-server, or the user's key.
+    fn access(&self) -> anyhow::Result<crate::hope_voice::Access> {
+        match self.hope.get() {
+            Some(h) => h.access(|| self.key()),
+            None => Ok(crate::hope_voice::Access::Own(self.key()?)),
+        }
+    }
+
+    /// Sends one request (a token each, through hope-server); an error says what went wrong, in
+    /// Sarvam's or hope-server's words, never the key or the token.
+    fn post(&self, path: &str, content_type: &str, body: Vec<u8>, limit: Duration) -> anyhow::Result<Value> {
+        use crate::hope_voice::Access;
+        let access = self.access()?;
+        let (url, header, value) = match &access {
+            Access::Own(key) => (format!("{API}{path}"), "api-subscription-key", key.clone()),
+            Access::Hope { base, token } => (format!("{base}/v1/voice/sarvam{path}"), "authorization", format!("Bearer {token}")),
+        };
+        let secret = access.secret();
+        let who = if matches!(access, Access::Own(_)) { "Sarvam" } else { "Hope's voice" };
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .timeout_global(Some(limit))
+            .http_status_as_error(false)
+            .build()
+            .into();
+        let mut resp = agent
+            .post(&url)
+            .header(header, &value)
+            .header("content-type", content_type)
+            .send(&body[..])
+            .map_err(|e| anyhow!("{who} couldn't be reached ({})", scrub(&e.to_string(), secret)))?;
+        let status = resp.status().as_u16();
+        let text = resp.body_mut().with_config().limit(16 << 20).read_to_string().unwrap_or_default();
+        if status != 200 {
+            if let (Access::Hope { .. }, Some(h)) = (&access, self.hope.get()) {
+                return Err(h.refusal(status, &scrub(&text, secret)));
+            }
+            let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+            let msg = v.pointer("/error/message").and_then(Value::as_str).unwrap_or("");
+            let msg: String = scrub(msg, secret).chars().take(160).collect();
+            bail!("Sarvam said {status}{}", if msg.is_empty() { String::new() } else { format!(": {msg}") });
+        }
+        Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
+    }
+
     /// Text for 16 kHz mono audio, as `words` asks. Returns the text and the language Sarvam heard.
     pub fn transcribe(&self, audio: &[f32], words: Words) -> anyhow::Result<(String, String)> {
-        let key = self.key()?;
         let mut text = Vec::new();
         let mut lang = String::new();
         for (a, b) in parts(audio, crate::voice::RATE, MAX_PART_SECS) {
@@ -128,7 +188,7 @@ impl Sarvam {
             let wav = wav_pcm16(&audio[a..b], crate::voice::RATE);
             let fields = [("model", STT_MODEL), ("mode", words.mode()), ("language_code", "unknown"), ("keyterms", KEYTERMS)];
             let body = multipart(&boundary, &fields, "speech.wav", "audio/wav", &wav);
-            let reply = post(&key, STT_URL, &format!("multipart/form-data; boundary={boundary}"), body)?;
+            let reply = self.post(STT_PATH, &format!("multipart/form-data; boundary={boundary}"), body, REQUEST_LIMIT)?;
             let part = reply.get("transcript").and_then(Value::as_str).unwrap_or("").trim().to_string();
             if lang.is_empty() {
                 lang = reply.get("language_code").and_then(Value::as_str).unwrap_or("").to_string();
@@ -152,14 +212,13 @@ impl Sarvam {
 
     /// The answer being read is for a Hindi or Hinglish question, and Sarvam can read it in Hinglish.
     pub fn hinglish_answer(&self) -> bool {
-        self.hinglish_answer.load(std::sync::atomic::Ordering::Relaxed) && self.has_key()
+        self.hinglish_answer.load(std::sync::atomic::Ordering::Relaxed) && self.usable()
     }
 
     /// An English sentence as it's said in Hinglish, for the voice only (the card stays English):
     /// Hindi with everyday English words kept, numbers said the English way, in Devanagari, which the
     /// voice reads best. Takes ~1.5 s.
     pub fn hinglish_speech(&self, english: &str) -> anyhow::Result<String> {
-        let key = self.key()?;
         let body = json!({
             "input": english,
             "source_language_code": "en-IN",
@@ -170,7 +229,7 @@ impl Sarvam {
             "speaker_gender": "Female",
             "numerals_format": "international",
         });
-        let v = post_within(&key, TRANSLATE_URL, "application/json", serde_json::to_vec(&body)?, Duration::from_secs(5))?;
+        let v = self.post(TRANSLATE_PATH, "application/json", serde_json::to_vec(&body)?, Duration::from_secs(5))?;
         let out = v.get("translated_text").and_then(Value::as_str).unwrap_or("").trim();
         if out.is_empty() {
             bail!("Sarvam sent no translation");
@@ -185,7 +244,6 @@ impl Sarvam {
 
     /// Speech for `text` in the voice for `lang` (a Hinglish answer: hi-IN, whatever its script).
     pub fn say_as(&self, text: &str, lang: &str, max_chars: usize) -> anyhow::Result<String> {
-        let key = self.key()?;
         let text = text.trim();
         if text.is_empty() {
             bail!("nothing to read aloud");
@@ -201,7 +259,7 @@ impl Sarvam {
             "speech_sample_rate": 22050,
             "output_audio_codec": "mp3",
         });
-        let reply = post(&key, TTS_URL, "application/json", serde_json::to_vec(&body)?)?;
+        let reply = self.post(TTS_PATH, "application/json", serde_json::to_vec(&body)?, REQUEST_LIMIT)?;
         let audio = reply.pointer("/audios/0").and_then(Value::as_str).unwrap_or("");
         if audio.is_empty() || !audio.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'=') {
             bail!("Sarvam sent no audio");
@@ -210,33 +268,8 @@ impl Sarvam {
     }
 }
 
-/// Sends one request; an error says the status and Sarvam's message, never the key.
-fn post(key: &str, url: &str, content_type: &str, body: Vec<u8>) -> anyhow::Result<Value> {
-    post_within(key, url, content_type, body, Duration::from_secs(20))
-}
-
-fn post_within(key: &str, url: &str, content_type: &str, body: Vec<u8>, limit: Duration) -> anyhow::Result<Value> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(limit))
-        .http_status_as_error(false)
-        .build()
-        .into();
-    let mut resp = agent
-        .post(url)
-        .header("api-subscription-key", key)
-        .header("content-type", content_type)
-        .send(&body[..])
-        .map_err(|e| anyhow!("Sarvam couldn't be reached ({})", scrub(&e.to_string(), key)))?;
-    let status = resp.status().as_u16();
-    let text = resp.body_mut().with_config().limit(16 << 20).read_to_string().unwrap_or_default();
-    let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
-    if status != 200 {
-        let msg = v.pointer("/error/message").and_then(Value::as_str).unwrap_or("");
-        let msg: String = scrub(msg, key).chars().take(160).collect();
-        bail!("Sarvam said {status}{}", if msg.is_empty() { String::new() } else { format!(": {msg}") });
-    }
-    Ok(v)
-}
+/// How long one request may take (a translation: 5 s).
+const REQUEST_LIMIT: Duration = Duration::from_secs(20);
 
 pub(crate) fn scrub(s: &str, key: &str) -> String {
     if key.len() >= 8 { s.replace(key, "…") } else { s.to_string() }

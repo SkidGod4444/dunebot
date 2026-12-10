@@ -269,6 +269,7 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
             let audio = tokio::task::spawn_blocking(move || {
                 if american {
                     match app.deepgram.say(&text) {
+                        // (hope-server's refusal holds for Sarvam too: it's refused without asking.)
                         Err(e) if sarvam => {
                             eprintln!("hope-core: voice: Deepgram couldn't read a sentence ({e:#}); Sarvam reads it");
                             app.sarvam.say(&text)
@@ -284,6 +285,10 @@ pub(crate) async fn handle(app: &Arc<App>, method: &str, p: &Value) -> anyhow::R
         }
         // Streaming reading aloud: open one per answer (connects at once), then a sentence at a time.
         // Audio arrives as `voice.audio` events; no "done" is waited for, so the card decides.
+        // Voice through hope-server (hope_voice.rs): where it is and whether someone is signed in,
+        // and the session tokens the core asked for (for this process only, never a window).
+        "hope.voice" => app.hope_voice.set(p)?,
+        "hope.tokenResult" => app.hope_voice.answer(p)?,
         "voice.streamOpen" => {
             if !app.sarvam_on() && !app.deepgram_on() {
                 anyhow::bail!("Sarvam is off");

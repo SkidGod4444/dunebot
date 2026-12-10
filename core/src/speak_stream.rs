@@ -210,18 +210,40 @@ pub fn close(app: &Arc<App>, stream: &str) {
 
 type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
+/// Hope's voice streams under these paths on hope-server (hope_voice.rs).
+const HOPE_SARVAM_WS_PATH: &str = "/v1/voice/sarvam/text-to-speech/ws?model=bulbul:v4-flash";
+
 async fn connect(app: &App, voice: Voice) -> anyhow::Result<Ws> {
-    let (url, header, value) = match voice {
-        Voice::Sarvam => (TTS_WS_URL, "api-subscription-key", app.sarvam.key()?),
-        Voice::Deepgram => (crate::deepgram::WS_URL, "authorization", format!("Token {}", app.deepgram.key()?)),
+    use crate::hope_voice::Access;
+    let own = match voice {
+        Voice::Sarvam => app.sarvam.key().ok(),
+        Voice::Deepgram => app.deepgram.key().ok(),
+    };
+    let hope = app.hope_voice.clone();
+    // A fresh token for each connection: the app mints it (blocking, up to 20 s).
+    let access = tokio::task::spawn_blocking(move || hope.access(|| own.ok_or_else(|| anyhow!("no {} key", voice.name())))).await??;
+    let (url, header, value) = match (&access, voice) {
+        (Access::Own(key), Voice::Sarvam) => (TTS_WS_URL.to_string(), "api-subscription-key", key.clone()),
+        (Access::Own(key), Voice::Deepgram) => (crate::deepgram::WS_URL.to_string(), "authorization", format!("Token {key}")),
+        (Access::Hope { base, token }, v) => {
+            let path = if v == Voice::Sarvam { HOPE_SARVAM_WS_PATH } else { crate::deepgram::HOPE_WS_PATH };
+            (crate::hope_voice::ws_url(base, path), "authorization", format!("Bearer {token}"))
+        }
     };
     let mut req = url.into_client_request()?;
     req.headers_mut().insert(header, HeaderValue::from_str(&value).map_err(|_| anyhow!("bad key"))?);
-    let (ws, _) = tokio::time::timeout(Duration::from_secs(8), tokio_tungstenite::connect_async(req))
+    let connected = tokio::time::timeout(Duration::from_secs(8), tokio_tungstenite::connect_async(req))
         .await
-        .map_err(|_| anyhow!("{}'s voice didn't answer", voice.name()))?
-        .map_err(|e| anyhow!("{}'s voice couldn't be reached ({e})", voice.name()))?;
-    Ok(ws)
+        .map_err(|_| anyhow!("{}'s voice didn't answer", voice.name()))?;
+    match connected {
+        Ok((ws, _)) => Ok(ws),
+        // hope-server refuses before the stream opens (no credits, no plan, too many): its words.
+        Err(tokio_tungstenite::tungstenite::Error::Http(resp)) if matches!(access, Access::Hope { .. }) => {
+            let body = resp.body().as_deref().map(String::from_utf8_lossy).unwrap_or_default();
+            Err(app.hope_voice.refusal(resp.status().as_u16(), &crate::sarvam::scrub(&body, access.secret())))
+        }
+        Err(e) => Err(anyhow!("{}'s voice couldn't be reached ({})", voice.name(), crate::sarvam::scrub(&e.to_string(), access.secret()))),
+    }
 }
 
 async fn run(app: &Arc<App>, id: &str, mut rx: mpsc::UnboundedReceiver<Cmd>) -> anyhow::Result<()> {
@@ -318,6 +340,10 @@ async fn run(app: &Arc<App>, id: &str, mut rx: mpsc::UnboundedReceiver<Cmd>) -> 
                         let what = v.get("description").and_then(Value::as_str).unwrap_or("");
                         eprintln!("hope-core: voice: Deepgram warns: {}", what.chars().take(160).collect::<String>());
                     }
+                }
+                // hope-server closes with 4402 when the credits run out mid-answer: its words.
+                Some(Ok(Message::Close(Some(f)))) if u16::from(f.code) == 4402 => {
+                    return Err(app.hope_voice.refused(f.reason.as_str()));
                 }
                 Some(Ok(Message::Close(_))) | None => return Ok(()),
                 Some(Ok(_)) => {}

@@ -14,6 +14,7 @@ mod lookonly;
 mod macapps;
 mod app;
 mod deepgram;
+mod hope_voice;
 mod history;
 mod mcp;
 mod policy;
