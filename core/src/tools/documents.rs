@@ -142,8 +142,8 @@ pub async fn peek(path: &Path) -> Found {
 }
 
 /// Before a document's text is read: a bot must be let read documents (Permissions › Bots), then
-/// "Read PDFs and Word files" decides, as any action does (Ask, Always, Never, "for this chat", the
-/// phone's file switch). The card shows the path, the kind and the pages asked for: never the text.
+/// "Read PDFs and Word files" decides, as any action does (Ask, Always, Never, "for this chat"). The
+/// card shows the path, the kind and the pages asked for: never the text.
 pub async fn gate(app: &App, thread: &Thread, shown: &str, detail: &str) -> Result<(), String> {
     crate::team::may_also(app, thread, Action::DocumentsRead, "read_file")?;
     app.gate(&thread.id, Action::DocumentsRead, shown, detail).await

@@ -48,8 +48,8 @@ and every action goes through one gate that asks you first when it's risky.
   and, if you turn it on, Messages. Each is read only when your own words name it.
 - **Connects your accounts.** Slack, Notion, Gmail, Google Calendar, X, and Outlook and OneDrive
   (Beta), each in Permissions › Connectors. Hope talks to each service directly.
-- **And more:** your phone through a Telegram bot of your own, bots with their own role and
-  limits, scheduled chats, quick reminders, the clipboard and the selected text.
+- **And more:** bots with their own role and limits, scheduled chats, quick reminders, the
+  clipboard and the selected text.
 
 ## Requirements
 
@@ -123,7 +123,7 @@ watching what you type.
   for one step at a time.
 - **Agents & activity…** in the menu bar opens Agents: each conversation is an agent, with what it's
   doing (needs your OK, working, done), what it asked your bots under it, **Settings** (look, keys,
-  AI, voice, updates) and **Permissions** (actions, accounts, phone, bots, what's off limits).
+  AI, voice, updates) and **Permissions** (actions, accounts, bots, what's off limits).
 - Your agents as little characters on the screen's edge while they work, need you or have news
   (Settings › Look; not under Wayland yet). Only names and states, never their answers.
 - Light or dark: dark by default; Settings › Look, or menu bar › Theme.
@@ -190,7 +190,6 @@ nothing in the cloud.
 | Sarvam AI | Your recording, and the words of answers read aloud | With a Sarvam key and Settings › Voice › Sarvam |
 | Deepgram | The words of English answers read aloud | With a Deepgram key |
 | Slack, Notion, Google, X, Microsoft | Requests for what you ask about that account | Once you connect it |
-| Telegram | Messages between you and your bot | Once you pair your phone |
 | GitHub (api.github.com) | A request for the newest version number, nothing about you beyond your internet address | Once a day; Settings › Updates › Off sends nothing |
 | Apple (macOS's geocoder) | The coordinates, to name the area | When an agent finds where you are, on macOS |
 | Hugging Face | A download of the speech model | Once, during setup |

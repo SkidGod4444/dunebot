@@ -76,12 +76,6 @@ contextBridge.exposeInMainWorld("hope", {
     save: (key) => ipcRenderer.invoke("openai:save", String(key)),
     remove: () => ipcRenderer.invoke("openai:remove"),
   },
-  // The Telegram bot's token (Permissions › Phone): the same, save or remove, never read.
-  telegram: {
-    status: () => ipcRenderer.invoke("telegram:status"),
-    save: (key) => ipcRenderer.invoke("telegram:save", String(key)),
-    remove: () => ipcRenderer.invoke("telegram:remove"),
-  },
   setup: {
     status: () => ipcRenderer.invoke("setup:status"),
     ask: (what) => ipcRenderer.invoke("setup:ask", what),

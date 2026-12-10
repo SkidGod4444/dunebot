@@ -69,7 +69,7 @@ pub async fn call(app: &App, thread: &Thread, name: &str, args: &Value) -> Resul
 
 /// The user's rule for reading, then Permissions ("Read your notes": Always unless changed).
 async fn may_read(app: &App, thread: &Thread, target: &str, detail: &str) -> Result<(), String> {
-    if let Err(why) = crate::asked::check_app(app, &thread.id, MacApp::Notes) {
+    if let Err(why) = crate::asked::may_read_app(&thread.id, MacApp::Notes) {
         app.ledger(&thread.id, Action::NotesRead, target, "blocked (not asked)", &why);
         return Err(why);
     }

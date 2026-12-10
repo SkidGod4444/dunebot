@@ -328,7 +328,6 @@ const ALLOWED = new Set([
   "threads.cancel", "threads.changes", "threads.undo", "agents.stopAll", "fixes.list", "fixes.add", "fixes.set", "fixes.delete",
   "schedules.list", "schedules.add", "schedules.set", "schedules.delete", "schedules.run", "approvals.respond", "settings.get", "settings.set", "prefs.set", "agents.list", "ledger.list",
   "bots.list", "bots.save", "bots.delete", "looks.list", "looks.keep",
-  "phone.status", "phone.set", "phone.unpair",
   "voice.status", "voice.start", "voice.stop", "voice.cancel", "voice.say",
   "voice.streamOpen", "voice.streamSay", "voice.streamClose",
   "connectors.list", "connectors.connect", "connectors.cancel", "connectors.disconnect",
@@ -1267,8 +1266,6 @@ function connectorConnect(params) {
 
 const sarvamKey = lockedKey({ id: "sarvam", name: "Sarvam", file: "sarvam-key.bin", pattern: /^[A-Za-z0-9_-]{10,200}$/, method: "voice.key" });
 const deepgramKey = lockedKey({ id: "deepgram", name: "Deepgram", file: "deepgram-key.bin", pattern: /^[A-Za-z0-9_-]{20,200}$/, method: "voice.deepgramKey" });
-// Permissions › Phone: the user's Telegram bot token, locked the same way. The core polls Telegram with
-// it from the start (core/src/telegram.rs), so it's handed over as soon as the core runs.
 // The API agent's keys (Settings › AI): they stay in the app and go only to the agent it runs
 // (electron/api-agent.mjs), never to the core.
 const anthropicKey = lockedKey({ id: "anthropic", name: "Anthropic API", file: "anthropic-key.bin", pattern: /^sk-ant-[A-Za-z0-9_-]{20,300}$/, onChange: () => sendApiStatus() });
@@ -1290,7 +1287,6 @@ function sendApiStatus() {
 async function apiKeyFor(provider) {
   return (await apiKeys[provider]?.unlock()) ?? null;
 }
-const telegramKey = lockedKey({ id: "telegram", name: "Telegram bot", file: "telegram-token.bin", pattern: /^\d{5,15}:[A-Za-z0-9_-]{30,60}$/, method: "phone.token" });
 /** Both keys with the core before anything is heard or read aloud. */
 // While the keys are unlocked (the keychain can ask), the core holds back turning a recording into text
 // (voice.keysComing), so the mic never waits for them and stops when you let go.
@@ -1341,7 +1337,7 @@ async function sarvamImport() {
   }
 }
 
-for (const [id, store] of [["sarvam", sarvamKey], ["deepgram", deepgramKey], ["telegram", telegramKey], ["anthropic", anthropicKey], ["openai", openaiKey]]) {
+for (const [id, store] of [["sarvam", sarvamKey], ["deepgram", deepgramKey], ["anthropic", anthropicKey], ["openai", openaiKey]]) {
   for (const what of ["status", "save", "remove"]) {
     ipcMain.handle(`${id}:${what}`, (e, arg) => {
       if (!fromOurPage(e)) throw new Error("refused");
@@ -2830,8 +2826,7 @@ app.whenReady().then(async () => {
     takeSnapshot(win);
     return;
   }
-  telegramKey.ready(); // the phone's bot answers from the start (Permissions › Phone)
-  // Dune Bot (Hope's old name) still running would answer the same keys and the same Telegram bot:
+  // Dune Bot (Hope's old name) still running would answer the same keys:
   // asked once to quit it (electron/old-app.mjs looks at the list of programs, not its folder).
   oldAppRunning().then((running) => {
     if (!running) return;

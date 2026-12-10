@@ -100,8 +100,6 @@ pub struct App {
     pub deepgram: crate::deepgram::Deepgram,
     /// Voice through hope-server (hope_voice.rs), shared with Sarvam's and Deepgram's clients.
     pub hope_voice: Arc<crate::hope_voice::HopeVoice>,
-    /// The user's phone, through their Telegram bot (telegram.rs).
-    pub phone: crate::telegram::Phone,
     pub cancelled: Mutex<HashSet<String>>,
     pub sessions: tokio::sync::Mutex<HashMap<String, Arc<Codemax>>>,
     /// The newest fix each chat's agent has been given, so a fix made mid-chat reaches it once.
@@ -158,7 +156,6 @@ impl App {
             sarvam: Default::default(),
             deepgram: Default::default(),
             hope_voice,
-            phone: Default::default(),
             busy: Mutex::new(HashSet::new()),
             cancelled: Mutex::new(HashSet::new()),
             sessions: tokio::sync::Mutex::new(HashMap::new()),
@@ -813,27 +810,7 @@ impl App {
     ) -> Result<(), String> {
         let shown = shown.unwrap_or(detail);
         let mut why: Option<String> = None;
-        // A turn from the user's paired phone (telegram.rs), or a teammate's working for one (team.rs),
-        // is a remote way in. Reading files, looking inside folders, searching past chats and finding
-        // the computer need "Read my files from my phone"; looking at the screen, clicking, typing,
-        // running commands, changing files and sending or changing anything in an account need "Let my
-        // phone run actions" (telegram::switch_for). With the switch off it's refused; on, each one
-        // asks, every time ("for this chat" from an earlier card doesn't count), whatever Permissions
-        // says ("Never" still means never).
-        let phone_switch = crate::telegram::switch_for(action)
-            .filter(|_| crate::team::works_for(self, thread_id) == crate::asked::Origin::Phone);
-        let from_phone = phone_switch.is_some();
-        if let Some(key) = phone_switch {
-            if self.mode(action) != Mode::Never && !crate::telegram::switch_on(self, key) {
-                self.ledger(thread_id, action, target, "blocked (from your phone)", detail);
-                return Err(crate::telegram::refused(key).into());
-            }
-        }
         let mode = match self.mode(action) {
-            Mode::Always | Mode::Auto | Mode::Ask if from_phone => {
-                why = Some("it came from your phone".into());
-                Mode::Ask
-            }
             // A chat a schedule started runs while you may be away: it always asks before commands,
             // file changes and looks at the screen, whatever Permissions says ("Never" still means never).
             Mode::Always | Mode::Auto
@@ -870,7 +847,7 @@ impl App {
             Mode::Always => "allowed (always)",
             // (Auto has been decided above: it never gets here as Auto.)
             Mode::Ask | Mode::Auto => {
-                let once = from_phone || self.once_only(thread_id, action);
+                let once = self.once_only(thread_id, action);
                 if !once && self.grants.lock().unwrap().contains(&(thread_id.to_string(), action)) {
                     "allowed (this chat)"
                 } else {
@@ -904,8 +881,8 @@ impl App {
         action.once_only() || self.db(|d| d.get_setting(MAIN_AGENT)).ok().flatten().as_deref() == Some(thread_id)
     }
 
-    /// `shown`: what the card shows (the detail without the gate's reason); `why` (Auto, the phone)
-    /// says why this one asks.
+    /// `shown`: what the card shows (the detail without the gate's reason); `why` (Auto) says why
+    /// this one asks.
     async fn ask(&self, thread_id: &str, action: Action, target: &str, shown: &str, why: Option<&str>) -> Option<Decision> {
         let id = new_id();
         let (tx, rx) = oneshot::channel();

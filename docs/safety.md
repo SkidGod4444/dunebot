@@ -36,9 +36,8 @@ you allow runs with your full access and can reach these; the card shows it firs
 machines so far) have their own permission, "Read PDFs and Word files", **Ask** by default: a card
 names the file, its kind and the pages asked for (never its text) before anything is read, and
 "for this chat" covers the rest of that chat. Plain text files keep "Read a file" and no card.
-The off-limits places above still refuse first, "Read a file" on Never stops documents too, a new
-bot starts without it, and from the phone it needs "Read my files from my phone" and an OK at the
-computer. On every system, in Rust, no program of the system's: a PDF's, a Word (.docx),
+The off-limits places above still refuse first, "Read a file" on Never stops documents too, and a
+new bot starts without it. On every system, in Rust, no program of the system's: a PDF's, a Word (.docx),
 PowerPoint (.pptx) or OpenDocument (.odt) file's text, up to 50,000 characters at a time, after a
 line saying how many pages there are, what was shown and how to read on (a page range, "3-7"). It
 never reads pictures (a scanned PDF says it has no text), never tries a password (a PDF that opens
@@ -58,7 +57,7 @@ don't show a file's content don't count (`cp`, `mv`, `ls`, `stat`, `touch`, `chm
 `git add`/`mv`/`rm`/`status`, `unzip -l`, also after `sudo`); a copy read later in the same line,
 or in a later command by what's in it, still counts. In an off-limits place only names count. When the command's
 own card shows anyway, that card says which documents it reads, so there's one card. Never and a
-bot without it refuse; the phone follows `read_file`'s rules. Not caught: a program or script that
+bot without it refuse. Not caught: a program or script that
 finds a document by itself, or a copy that no longer looks like one.
 
 ## Approval cards are single use
@@ -73,8 +72,7 @@ click or keystroke can't approve a command nobody read.
 
 (macOS: `search_notes`, `read_note`, `create_note`, in `core/src/macapps/`) are
 read like an account: only once your own words in the chat name them ("check my notes", "in Apple
-Notes"; a bare "note" doesn't count), never in a scheduled chat or for another bot, and from your
-phone only with its reading switch on. Locked notes stay locked. A new note shows whole on a card
+Notes"; a bare "note" doesn't count), never in a scheduled chat or for another bot. Locked notes stay locked. A new note shows whole on a card
 first, and its text is escaped (no links or pictures). Hope never changes, moves or deletes a
 note: Notes can only rewrite a note's whole body, which turns checklists into plain lists. macOS
 asks once to let Hope control Notes (Automation, no Full Disk Access). The activity log keeps
@@ -87,8 +85,7 @@ you turn on "Read your Messages", and it needs Full Disk Access for Hope (the Pe
 opens the place). Messages has no scripting for its history, so Hope reads its database
 (`~/Library/Messages/chat.db`) read-only, never copied, decoding the text Messages archives in
 `attributedBody`. Only your own messages named as yours count ("check my messages", "my texts",
-"iMessage"; not "send a message" or "my message"), never from your phone (one-time codes arrive by
-text), never in scheduled chats, and new bots start without it. Agents are told not to repeat a
+"iMessage"; not "send a message" or "my message"), never in scheduled chats, and new bots start without it. Agents are told not to repeat a
 code or password unless you asked for it. Hope can't send messages. Full Disk Access opens
 other apps' data to commands too, so while Hope has it, every app's data folder is off limits
 to the file tools and asks under Auto (without it, macOS guards the private ones itself); turning
@@ -150,8 +147,7 @@ read. An address can hold a sign-in token, so it goes only to the agent: never t
 `write_clipboard`, `core/src/tools/clipboard.rs`; the app reads it, `electron/clipboard.mjs`).
 The text you copied, only once your message names it ("summarise what I copied", "my
 clipboard"; a bare "copy" doesn't count), and text put on it only once you asked to copy ("copy
-that"), so a web page can't plant a command there. Never in a schedule's or another bot's chat;
-from your phone, reading needs Phone's reading switch and copying its actions switch. What a
+that"), so a web page can't plant a command there. Never in a schedule's or another bot's chat. What a
 password manager marked hidden (macOS's `org.nspasteboard.ConcealedType` and `TransientType`,
 Windows' monitor and clipboard-history marks, KDE's `x-kde-passwordManagerHint`) is never read,
 and if the marks can't be checked nothing is read. A picture or files: only their kind and size.
@@ -222,14 +218,12 @@ none. When the system says no, the agent asks you instead.
 (Beta; `set_quick_reminder`, `list_quick_reminders`, `cancel_quick_reminder`,
 `core/src/remind.rs`; every system): "remind me in 20 minutes to stretch", "at 5 pm tell me to call
 Mum", "what reminders have I set?", "cancel the stretch one". At the time Hope shows a system
-notification titled "Reminder you set", with your words, and sends a copy to your phone when one is
-paired. Both go out only while this computer is awake and Hope is running (this computer sends
-the phone's copy too: a Telegram bot can't send one later by itself), so for one that matters, use
-your phone's own reminders as well. No agent runs then. Times are your local time; the answer says
-the exact time it set and that it needs the computer awake ("Set for 5:00 pm today, Wed 2 Dec. It
-goes off only while Hope is running on this computer; ..."), and a time passed or more than a
-year ahead is refused. At most 200 characters. From your paired phone it needs no switch (like the
-teaching ring). Only in your own chats, never a schedule's or another bot's, so a page an agent
+notification titled "Reminder you set", with your words. It goes off only while this computer is
+awake and Hope is running, so for one that matters, use your phone's own reminders as well. No
+agent runs then. Times are your local time; the answer says the exact time it set and that it
+needs the computer awake ("Set for 5:00 pm today, Wed 2 Dec. It goes off only while Hope is
+running on this computer; ..."), and a time passed or more than a year ahead is refused. At most
+200 characters. Only in your own chats, never a schedule's or another bot's, so a page an agent
 read can't put a notification on your screen. Kept in the database: one that comes due while Hope
 is closed or the computer asleep shows when it opens, marked "missed, was due 5:00 pm", and
 each shows once. With notifications off it's still set, and the agent says where to turn them on.

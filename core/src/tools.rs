@@ -686,11 +686,9 @@ async fn run_command(app: &App, thread: &Thread, args: &Value) -> Result<String,
     let nothing_risky = look.is_ok();
     // A command that reads a PDF or Word file goes through "Read PDFs and Word files" too, as
     // read_file does, whatever "Run a command" says: the more specific permission wins (the user's
-    // choice, 2026-12-02). Never, a bot without it, and the phone's file switch refuse it. At most
-    // one card on the computer: when the command's own card will show anyway, that card says which
-    // documents it reads; otherwise the documents' card shows. From the phone each asks (the
-    // documents' card needs the computer, as read_file's does). Cards name the documents and what
-    // reads them, never what's in them.
+    // choice, 2026-12-02). Never and a bot without it refuse it. At most one card: when the command's
+    // own card will show anyway, that card says which documents it reads; otherwise the documents'
+    // card shows. Cards name the documents and what reads them, never what's in them.
     let mut shown_where = format!("in {}", cwd.display());
     let mut on_command_card = None;
     // (Off the async threads: it may list a folder, or walk one for up to 300 ms.)
@@ -700,11 +698,10 @@ async fn run_command(app: &App, thread: &Thread, args: &Value) -> Result<String,
         .map_err(|_| "Hope couldn't check which files this command reads, so it wasn't run.".to_string())?;
     if let Some(d) = found {
         crate::team::may_also(app, thread, Action::DocumentsRead, "run_command")?;
-        if !refused_outright(app, &thread.id, Action::RunCommand) {
-            let from_phone = crate::team::works_for(app, &thread.id) == crate::asked::Origin::Phone;
+        if !refused_outright(app, Action::RunCommand) {
             let would_ask = matches!(app.mode(Action::DocumentsRead), policy::Mode::Ask | policy::Mode::Auto)
                 && !app.granted(&thread.id, Action::DocumentsRead);
-            if would_ask && !from_phone && command_card_coming(app, &thread.id, nothing_risky) {
+            if would_ask && command_card_coming(app, &thread.id, nothing_risky) {
                 shown_where = format!("{shown_where}\nIt reads {}: {}", d.what, d.target);
                 on_command_card = Some(d);
             } else {
@@ -868,12 +865,9 @@ fn command_card_coming(app: &App, thread_id: &str, nothing_risky: bool) -> bool 
     asks && !app.granted(thread_id, Action::RunCommand)
 }
 
-/// Whether the gate refuses `action` here without asking: "Never", or from the phone with its
-/// switch off (App::gate).
-fn refused_outright(app: &App, thread_id: &str, action: Action) -> bool {
+/// Whether the gate refuses `action` here without asking: "Never" (App::gate).
+fn refused_outright(app: &App, action: Action) -> bool {
     app.mode(action) == policy::Mode::Never
-        || (crate::team::works_for(app, thread_id) == crate::asked::Origin::Phone
-            && crate::telegram::switch_for(action).is_some_and(|k| !crate::telegram::switch_on(app, k)))
 }
 
 async fn write_file(app: &App, thread: &Thread, args: &Value) -> Result<String, String> {

@@ -45,7 +45,7 @@ fn reworded(why: String) -> String {
 }
 
 pub async fn read(app: &App, thread: &Thread) -> Result<String, String> {
-    if let Err(why) = crate::asked::check_app(app, &thread.id, MacApp::Selection).map_err(reworded) {
+    if let Err(why) = crate::asked::may_read_app(&thread.id, MacApp::Selection).map_err(reworded) {
         app.ledger(&thread.id, Action::SelectionRead, TARGET, "blocked (not asked)", &why);
         return Err(why);
     }
@@ -318,22 +318,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn from_the_phone_only_with_its_reading_switch_on() {
+    async fn a_chat_reads_it_only_when_the_users_words_name_it() {
         let (app, rx, thread) = rig();
-        let (task, asked) = answer_requests(app.clone(), rx, json!({ "status": "ok", "text": "phone words", "app": "Notes" }));
-        begin(&thread.id, Origin::Phone, "explain the text I selected");
-        let no = read(&app, &thread).await.unwrap_err();
-        assert!(no.contains("from your phone is off"), "{no}");
+        let (task, asked) = answer_requests(app.clone(), rx, json!({ "status": "ok", "text": "chosen words", "app": "Notes" }));
+        begin(&thread.id, Origin::Schedule, "explain the text I selected");
+        assert!(read(&app, &thread).await.unwrap_err().contains("schedule"));
         assert_eq!(asked.load(Ordering::SeqCst), 0, "refused before the app is asked");
-        app.db(|d| d.set_setting("phone.reads", "on")).unwrap();
-        let yes = read(&app, &thread).await.unwrap();
-        assert!(yes.contains("\nphone words\n"), "{yes}");
-        assert_eq!(asked.load(Ordering::SeqCst), 1);
-        // "this" from the phone isn't the bar.
         forget(&thread.id);
-        begin(&thread.id, Origin::Phone, "explain this");
+        begin(&thread.id, Origin::User, "explain this");
+        assert!(read(&app, &thread).await.unwrap_err().contains("hasn't pointed at their selection"), "\"this\" in a chat window isn't the bar");
+        assert_eq!(asked.load(Ordering::SeqCst), 0);
+        forget(&thread.id);
+        begin(&thread.id, Origin::User, "explain this");
         from_bar(&thread.id, "explain this");
-        assert!(read(&app, &thread).await.unwrap_err().contains("hasn't pointed at their selection"));
+        let yes = read(&app, &thread).await.unwrap();
+        assert!(yes.contains("\nchosen words\n"), "{yes}");
         assert_eq!(asked.load(Ordering::SeqCst), 1);
         forget(&thread.id);
         task.abort();

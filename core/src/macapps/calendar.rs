@@ -180,7 +180,7 @@ async fn ask_app(app: &App, mac_app: MacApp, req: Value) -> Result<Value, String
 
 /// The user's rule for reading, then Permissions (Always unless changed).
 async fn may_read(app: &App, thread: &Thread, mac_app: MacApp, action: Action, target: &str, detail: &str) -> Result<(), String> {
-    if let Err(why) = crate::asked::check_app(app, &thread.id, mac_app) {
+    if let Err(why) = crate::asked::may_read_app(&thread.id, mac_app) {
         app.ledger(&thread.id, action, target, "blocked (not asked)", &why);
         return Err(why);
     }
@@ -207,19 +207,11 @@ fn calendar_names(list: &[Value]) -> String {
         .join(", ")
 }
 
-/// What the gate would refuse at once ("Never", or the phone's switch off), checked before anything
-/// reaches the app: finding where an addition goes (`target`) comes before the card.
+/// What the gate would refuse at once ("Never"), checked before anything reaches the app: finding where an addition goes (`target`) comes before the card.
 fn refused_at_once(app: &App, thread: &Thread, action: Action, card: &str) -> Result<(), String> {
     if app.mode(action) == crate::policy::Mode::Never {
         app.ledger(&thread.id, action, card, "blocked by settings", "");
         return Err(format!("\"{}\" is turned off in Hope's settings, so this was not done.", action.label()));
-    }
-    let from_phone = crate::telegram::switch_for(action).filter(|_| crate::team::works_for(app, &thread.id) == crate::asked::Origin::Phone);
-    if let Some(key) = from_phone {
-        if !crate::telegram::switch_on(app, key) {
-            app.ledger(&thread.id, action, card, "blocked (from your phone)", "");
-            return Err(crate::telegram::refused(key).into());
-        }
     }
     Ok(())
 }

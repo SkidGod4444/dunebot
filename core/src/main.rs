@@ -25,7 +25,6 @@ mod speak_stream;
 mod schedule;
 mod store;
 mod team;
-mod telegram;
 mod tools;
 mod undo;
 mod voice;
@@ -71,8 +70,6 @@ async fn main() -> anyhow::Result<()> {
     schedule::spawn(app.clone());
     // Quick reminders the user set (remind.rs): shown at their time, or late and marked missed.
     remind::spawn(app.clone());
-    // The user's Telegram bot (Permissions › Phone): polls once the app hands over its token.
-    telegram::spawn(app.clone());
     {
         let app = app.clone();
         tokio::task::spawn_blocking(move || history::backfill(&app));
