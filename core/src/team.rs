@@ -1251,8 +1251,12 @@ mod tests {
         let ops = save(&r.app, &json!({ "name": "Ops", "role": "Runs commands", "engine": "echo" })).unwrap();
         let chat = r.chat(agent::ECHO);
         let t0 = Instant::now();
-        let e = ask_bot_within(&r.app, &chat, &json!({ "bot": "Ops", "task": if cfg!(windows) { "run ping -n 34 127.0.0.1" } else { "run sleep 33" } }), Duration::from_millis(600)).await.unwrap_err();
-        assert!(e.contains("Ops took longer than 0 seconds") && t0.elapsed() < Duration::from_secs(5), "{e} after {:?}", t0.elapsed());
+        // The limit runs out while the command runs (as Stop all's test waits for): Windows starts
+        // cmd and ping slower than 0.6 s on CI, and a turn stopped before its command started ends
+        // "done", not "cancelled".
+        let (task, limit) = if cfg!(windows) { ("run ping -n 34 127.0.0.1", Duration::from_secs(3)) } else { ("run sleep 33", Duration::from_millis(600)) };
+        let e = ask_bot_within(&r.app, &chat, &json!({ "bot": "Ops", "task": task }), limit).await.unwrap_err();
+        assert!(e.contains("Ops took longer than") && t0.elapsed() < limit + Duration::from_secs(5), "{e} after {:?}", t0.elapsed());
         let o = &r.chats_of(&ops)[0];
         assert!(!busy(&r.app, &o.id));
         assert_eq!(r.last_said(o).1, "cancelled");
