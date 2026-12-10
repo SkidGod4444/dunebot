@@ -39,11 +39,6 @@ interface Window {
       save: (key: string) => Promise<SarvamStatus>;
       remove: () => Promise<SarvamStatus>;
     };
-    telegram: {
-      status: () => Promise<SarvamStatus>;
-      save: (key: string) => Promise<SarvamStatus>;
-      remove: () => Promise<SarvamStatus>;
-    };
     setup: {
       status: () => Promise<import("./Setup").SetupStatus>;
       ask: (what: "mic" | "mic-test" | "notifications" | "folders" | "voice" | "screen" | "gnome-keys" | "gnome-dictate-key") => Promise<any>;
