@@ -1,10 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Reply, Typing, TypingLine } from "./reply";
 import { useSmoothText, type StreamStats } from "./smooth";
 import { Check, ChevronDown, ShieldAlert, ShieldCheck, ShieldX, Trash2, Wrench } from "lucide-react";
 import { AGENT_LOOK, agentName, answer, call, errorText, toast, type Message } from "./store";
 import mascot from "./mascot.svg";
 import { botLook } from "./bots";
+import { mascotSvg, type AgentState as MascotState } from "./mascot/mascot";
+import { savedLook } from "./mascot/saved";
+import "./mascot/mascot.css";
 import { isSendKey } from "./ui";
 
 /** A short question under the button that opened it (Undo, Delete…). Escape or a click outside
@@ -172,6 +175,18 @@ const DOT_LOOK: Record<Dot, string> = {
   done: "bg-[#2f9e5b]",
 };
 
+/** An agent's (or a bot's) own mascot on its tile (ui/src/mascot), its face saying what it's doing. */
+export function MascotAvatar({ id, state = "idle", main, size = 36, dot }: { id: string; state?: MascotState; main?: boolean; size?: number; dot?: Dot }) {
+  const svg = useMemo(() => mascotSvg(savedLook(id), state, { size, tile: true, main }), [id, state, size, main]);
+  return (
+    <span className="relative inline-block shrink-0" style={{ width: size, height: size }}>
+      <span aria-hidden className="block" dangerouslySetInnerHTML={{ __html: svg }} />
+      {dot && <span className={`absolute -right-0.5 -bottom-0.5 size-3 rounded-full border-2 border-side ${DOT_LOOK[dot]}`} />}
+    </span>
+  );
+}
+
+/** An engine (Claude, Codex…): its initials on a dark tile. */
 export function AgentAvatar({ id, size = 36, dot }: { id: string; size?: number; dot?: Dot }) {
   const look = AGENT_LOOK[id] ?? botLook(id) ?? { short: id.slice(0, 2) };
   return (

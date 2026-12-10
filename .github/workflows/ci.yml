@@ -166,6 +166,7 @@ jobs:
           bun scripts/check_store_events.ts
           bun scripts/check_bar_chat.ts
           bun scripts/check_crew.ts
+          bun scripts/check_mascot.ts
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1440x900x24" bun scripts/check_reply_live.ts
           else bun scripts/check_reply_live.ts; fi
       - name: Windows drawn hidden

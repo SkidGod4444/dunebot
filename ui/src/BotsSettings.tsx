@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { agentName, call, errorText, loadAgents, toast, useStore } from "./store";
 import { BOT_MODELS, CLAUDE_ENGINE, MAY, MAY_ACCOUNTS, MAY_NEW, mayText, modelText, useBots, type Bot } from "./bots";
-import { AgentAvatar, DeleteButton } from "./parts";
+import { DeleteButton, MascotAvatar } from "./parts";
 
 type Draft = { id?: string; name: string; role: string; engine: string; may: string[]; model: string };
 
@@ -43,7 +43,7 @@ export function BotsSettings() {
             <Editor key={b.id} draft={draft} engines={engines} onChange={setDraft} onDone={() => setDraft(null)} />
           ) : (
             <div key={b.id} className="flex items-start gap-3 px-4 py-3">
-              <AgentAvatar id={b.id} size={34} />
+              <MascotAvatar id={b.id} size={34} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14.5px] font-medium text-ink">{b.name}</p>
                 <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink/70 select-text">{b.role}</p>

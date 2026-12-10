@@ -1,0 +1,78 @@
+/* Hope's mascots in motion (ui/src/mascot/mascot.ts draws them). The state is data-state on the
+   svg; the parts are found by class. Each mascot carries its own pivot (--hm-oy, its body's bottom)
+   and its own blink offset (--hm-blink), so a crew never blinks in step. Hops stay within 8 px. */
+
+.hm-mascot { overflow: visible; } /* a hop or the bud's glow may pass the box's edge */
+.hm-mascot .hm-body { transform-box: view-box; transform-origin: 24px var(--hm-oy, 45px); }
+.hm-mascot .hm-eyes,
+.hm-mascot .hm-mouth,
+.hm-mascot .hm-bud { transform-box: fill-box; transform-origin: 50% 50%; }
+
+/* idle: breathing, and a blink now and then */
+.hm-mascot[data-state="idle"] .hm-body { animation: hm-breathe 4.8s ease-in-out var(--hm-blink, 0s) infinite; }
+.hm-mascot[data-state="idle"] .hm-eyes,
+.hm-mascot[data-state="working"] .hm-eyes,
+.hm-mascot[data-state="needs-you"] .hm-eyes { animation: hm-blink 5.6s linear var(--hm-blink, 0s) infinite; }
+
+/* working: a busy little bob */
+.hm-mascot[data-state="working"] .hm-body { animation: hm-bob 0.9s ease-in-out infinite; }
+
+/* needs you: a bounce and a pause, again */
+.hm-mascot[data-state="needs-you"] .hm-body { animation: hm-bounce 1.6s ease-out infinite; }
+
+/* done: one hop */
+.hm-mascot[data-state="done"] .hm-body { animation: hm-hop 0.7s cubic-bezier(0.3, 0.7, 0.4, 1) 1; }
+
+/* failed: a slow sigh (the slump itself is drawn) */
+.hm-mascot[data-state="failed"] .hm-body { animation: hm-sigh 5.6s ease-in-out infinite; }
+
+/* the main agent's bud glows */
+.hm-mascot[data-main] .hm-bud { animation: hm-glow 3.2s ease-in-out infinite; }
+
+/* tiles (lists, icons) keep still but for a blink */
+.hm-mascot[data-tile] .hm-body { animation: none; }
+
+@keyframes hm-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.012, 1.028); }
+}
+@keyframes hm-blink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  95.5% { transform: scaleY(0.12); }
+}
+@keyframes hm-bob {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  45% { transform: translateY(-1.4px) scale(0.99, 1.02); }
+  85% { transform: translateY(0) scale(1.02, 0.975); }
+}
+@keyframes hm-bounce {
+  0% { transform: translateY(0) scale(1, 1); }
+  10% { transform: translateY(0) scale(1.05, 0.94); }
+  28% { transform: translateY(-5px) scale(0.97, 1.04); }
+  46% { transform: translateY(0) scale(1.04, 0.95); }
+  56%, 100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes hm-hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  15% { transform: translateY(0) scale(1.06, 0.92); }
+  45% { transform: translateY(-7px) scale(0.96, 1.05); }
+  75% { transform: translateY(0) scale(1.05, 0.95); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes hm-sigh {
+  0%, 100% { transform: scale(1, 1); }
+  40% { transform: scale(1.015, 0.97); }
+  60% { transform: scale(1.015, 0.97); }
+}
+@keyframes hm-glow {
+  0%, 100% { opacity: 0.8; transform: scale(0.94); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+/* a live face (live.ts) blinks at its own unsteady pace, and its eyes glance about */
+.hm-mascot[data-live] .hm-eyes { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-mascot,
+  .hm-mascot * { animation: none !important; }
+}
