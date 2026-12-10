@@ -7,14 +7,15 @@
   "main": "electron/main.mjs",
   "scripts": {
     "core": "cargo build --manifest-path core/Cargo.toml",
-    "build": "bun run core && bun run native && bun run agent-host && vite build",
+    "build": "bun run core && bun run native && bun run agent-host && bun run account && vite build",
     "start": "node scripts/start.mjs",
-    "dev": "bun run core && bun run native && bun run agent-host && node scripts/dev.mjs",
+    "dev": "bun run core && bun run native && bun run agent-host && bun run account && node scripts/dev.mjs",
     "test:core": "cargo test --manifest-path core/Cargo.toml && bun run core && python3 -I scripts/core_smoke.py core/target/debug/hope-core \"$(mktemp -d)\"",
     "native": "node scripts/native.mjs",
     "icon": "electron scripts/icon.mjs",
     "package": "node scripts/package.mjs",
-    "agent-host": "bun build agent-host/host.mjs --target=node --format=esm --outfile dist/agent-host/host.mjs"
+    "agent-host": "bun build agent-host/host.mjs --target=node --format=esm --outfile dist/agent-host/host.mjs",
+    "account": "bun build electron/account-bridge.src.mjs --target=node --format=esm --external electron --outfile dist/account/bridge.mjs && bun build electron/account-preload.src.cjs --target=node --format=cjs --external electron --outfile dist/account/preload.cjs"
   },
   "trustedDependencies": [
     "electron"
@@ -35,6 +36,7 @@
     "@ai-sdk/anthropic": "4.0.115",
     "@ai-sdk/mcp": "2.0.110",
     "@ai-sdk/openai": "4.0.130",
+    "@clerk/electron": "0.1.25",
     "@streamdown/code": "2.0.0",
     "ai": "7.1.1",
     "geist": "^1.9.2",

@@ -38,6 +38,8 @@ contextBridge.exposeInMainWorld("hope", {
   wayland: !process.env.HOPE_SNAPSHOT && process.platform === "linux" && (process.env.XDG_SESSION_TYPE === "wayland" || !!process.env.WAYLAND_DISPLAY),
   call: (method, params) => ipcRenderer.invoke("core:call", method, params),
   pickFolder: () => ipcRenderer.invoke("pick-folder"),
+  // The Hope account (sign-in) window: whether this build has one, and opening it.
+  account: { available: () => ipcRenderer.invoke("account:available"), open: () => ipcRenderer.send("account:open") },
   // macOS: Apple's own Dictation is on (its shortcut may be Control twice, as "⌃ twice" is).
   appleDictation: () => ipcRenderer.invoke("dictation:apple"),
   onEvent: listen("core:event"),

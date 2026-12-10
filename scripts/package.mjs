@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 import { packager } from "@electron/packager";
 import { buildArch } from "./arch.mjs";
 import { refuseOldSettings } from "../electron/old-app.mjs";
+import { ACCOUNT_SCHEME, fapiHostOf } from "../electron/account-config.mjs";
 
 refuseOldSettings(); // DUNEBOT_… settings from before the rename would be skipped without a word
 
@@ -47,6 +48,12 @@ run("node", ["scripts/native.mjs"]);
 run(process.execPath, [path.join(root, "node_modules", "vite", "bin", "vite.js"), "build"]);
 // The API agent (Claude or OpenAI with the user's key) with its libraries, for a utility process.
 run(platform === "win32" ? "bun.exe" : "bun", ["run", "agent-host"]);
+// Sign-in (Clerk's main-process bridge and the sign-in window's preload, electron/account.mjs).
+run(platform === "win32" ? "bun.exe" : "bun", ["run", "account"]);
+// The Clerk instance this build signs in to: HOPE_CLERK_PUBLISHABLE_KEY (a publishable key, not a
+// secret). Without one the build has no sign-in at all, and claims no hope:// links.
+const clerkKey = (process.env.HOPE_CLERK_PUBLISHABLE_KEY ?? "").trim();
+if (clerkKey && !fapiHostOf(clerkKey)) throw new Error("HOPE_CLERK_PUBLISHABLE_KEY isn't a Clerk publishable key (pk_test_… or pk_live_…)");
 
 // 2. Stage.
 fs.rmSync(stage, { recursive: true, force: true });
@@ -55,6 +62,9 @@ const copy = (from, to = from) => fs.cpSync(path.join(root, from), path.join(sta
 copy("electron");
 copy("dist/ui");
 copy("dist/agent-host");
+copy("dist/account/bridge.mjs");
+copy("dist/account/preload.cjs");
+if (clerkKey) fs.writeFileSync(path.join(stage, "dist", "account", "config.json"), JSON.stringify({ publishableKey: clerkKey }));
 copy(cross ? `native/hope_native-${arch}.node` : "native/hope_native.node", "native/hope_native.node"); // the mouse and keyboard everywhere; more on macOS
 if (isMac) {
   for (const m of ["electron-liquid-glass/package.json", "electron-liquid-glass/dist", "electron-liquid-glass/prebuilds", "node-gyp-build"])
@@ -153,6 +163,8 @@ const [appDir] = await packager({
   icon: path.join(root, "assets", "icon", "hope"),
   asar: { unpack: "**/*.node" },
   prune: false,
+  // Google's sign-in comes back as a hope:// link (macOS reads the scheme from the app's Info.plist).
+  ...(clerkKey ? { protocols: [{ name: "Hope sign-in", schemes: [ACCOUNT_SCHEME] }] } : {}),
   extraResource,
   extendInfo: {
     LSUIElement: true,
