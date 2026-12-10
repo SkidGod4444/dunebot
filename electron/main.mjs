@@ -35,6 +35,7 @@ import { answersNow, needsSetup as needsSetupFor } from "./setup-needed.mjs";
 import { checkApiAgent, startApiAgent, stopAllApiAgents, stopApiAgent } from "./api-agent.mjs";
 import { createVoiceStart } from "./voice-start.mjs";
 import { setupAccount } from "./account.mjs";
+import { serverUrlOf } from "./hope-server.mjs";
 import { ACCOUNT_PAGE, isAccountLink } from "./account-config.mjs";
 import { RELEASES, isNewer, newerRelease, parseVersion } from "./updates.mjs";
 import { place as placeCaption, corner as captionCorner, covers, inside, heading, WIN_W as CAPTION_W, WIN_H as CAPTION_H } from "./caption-place.mjs";
@@ -170,7 +171,19 @@ const account = await setupAccount({
   windowIcon: isMac ? {} : { icon: path.join(here, "assets", "icon.png") },
   snapshot,
   selfcheck,
+  onClosed: () => sendApiStatus(),
 });
+
+// Hope's server (hope-server.mjs): Hope's AI for a signed-in account. Off without an address, and
+// without sign-in.
+const hopeServerUrl = (() => {
+  if (!account?.tokens) return null;
+  const buildFile = path.join(root, "dist", "account", "config.json");
+  return serverUrlOf(process.env, fs.existsSync(buildFile) ? fs.readFileSync(buildFile, "utf8") : "");
+})();
+if (account?.tokens) log(`hope-server: ${hopeServerUrl ? `on (${new URL(hopeServerUrl).host})` : "off (no address)"}`);
+/** Hope's AI for the API agent: the server and fresh session tokens, or null when it's off. */
+const hopeForAgent = hopeServerUrl ? { url: hopeServerUrl, token: () => account.tokens.token() } : null;
 
 function newest(files) {
   return files.filter((f) => fs.existsSync(f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
@@ -257,7 +270,7 @@ function startCore() {
     } else if (m.event === "apiAgent.start" || m.event === "apiAgent.stop") {
       // A one-time token for the API agent's connection: for this process only, never a window.
       if (m.event === "apiAgent.stop") stopApiAgent(m);
-      else startApiAgent(m, { keyFor: apiKeyFor, log }).catch((e) => log(`api-agent: couldn't start (${e.message})`));
+      else startApiAgent(m, { keyFor: apiKeyFor, log, hope: hopeForAgent }).catch((e) => log(`api-agent: couldn't start (${e.message})`));
     } else if (m.event) {
       broadcast(m);
       onCoreEvent(m);
@@ -1248,6 +1261,13 @@ const apiKeys = { anthropic: anthropicKey, openai: openaiKey };
 function sendApiStatus() {
   if (!core) return;
   call("apiAgents.status", { anthropic: anthropicKey.saved(), openai: openaiKey.saved() }).catch((e) => log(`api-agent: status not sent (${e.message})`));
+  // Hope's AI is ready once someone is signed in (minting a token says so; it's kept a minute).
+  if (!hopeForAgent) return;
+  account.tokens
+    .signedIn()
+    .catch(() => false)
+    .then((hope) => core && call("apiAgents.status", { hope }))
+    .catch((e) => log(`api-agent: status not sent (${e.message})`));
 }
 async function apiKeyFor(provider) {
   return (await apiKeys[provider]?.unlock()) ?? null;

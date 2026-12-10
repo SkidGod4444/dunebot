@@ -13,6 +13,11 @@ points it at stand-ins for Anthropic's and OpenAI's APIs (made-up keys, made-up 
    goes on; the step cap stops a runaway and says so;
  - plain errors: no key saved, a refused key (401), an unknown model (404), a refusal;
  - a chat reopened after its agent was closed for being idle gets the conversation so far as text;
+ - Hope's AI: listed only once the app mentions it, ready once someone is signed in; Claude's API
+   through hope-server, a session token asked from the app at setup and before each request and
+   sent as the key; Opus 5.5 whatever Settings says, a bot on its own model; hope-server's own
+   sentences (402, a retried 503) shown as they are; signed out, or the sign-in service out of reach,
+   nothing is sent and the chat says which;
  - the key goes only to its provider, in its header: never in the core's log or answers, the
    agent's log, or anything in the data folder.
 Any system with Node. Usage: python3 -I core_api_agent_turn.py <core> <dist/agent-host/host.mjs> <data-dir>"""
@@ -23,7 +28,8 @@ core, host, data = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3]
 NODE = shutil.which("node")
 results = []
 RAW = []  # every line the core sent, both runs
-KEYS = {"anthropic": "sk-ant-madeup-test-key-Qm7xT2vL9pR4wZ8nB3", "openai": "sk-madeup-openai-test-key-Hk3dJ6sV1bN5cX0q"}
+KEYS = {"anthropic": "sk-ant-madeup-test-key-Qm7xT2vL9pR4wZ8nB3", "openai": "sk-madeup-openai-test-key-Hk3dJ6sV1bN5cX0q",
+        "hope": "eyJmadeup.session-token.Tz4pW8kQ2"}
 PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
 def check(name, ok, detail=""):
@@ -34,9 +40,10 @@ def check(name, ok, detail=""):
 class Fake:
     """Answers each request with the next planned reply: ("text", words), ("tool", name, input),
     ("loop", name, input) (a tool call every time), ("slow", words) (one delta, then holds until
-    released), ("refusal",), ("status", code)."""
+    released), ("refusal",), ("status", code[, message]). Hope's AI (hope-server) is Claude's API
+    under /hope/v1."""
     def __init__(self):
-        self.plans = {"anthropic": [], "openai": []}
+        self.plans = {"anthropic": [], "openai": [], "hope": []}
         self.requests = []
         self.release = threading.Event()
         self.lock = threading.Lock()
@@ -44,9 +51,9 @@ class Fake:
         class H(BaseHTTPRequestHandler):
             def log_message(self, *a): pass
             def do_POST(self):
-                provider = "anthropic" if self.path.endswith("/messages") else "openai" if self.path.endswith("/responses") else None
+                provider = ("hope" if self.path.startswith("/hope/") else "anthropic") if self.path.endswith("/messages") else "openai" if self.path.endswith("/responses") else None
                 body = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))) or b"{}")
-                key_ok = (self.headers.get("x-api-key") == KEYS["anthropic"]) if provider == "anthropic" else (self.headers.get("authorization") == f"Bearer {KEYS['openai']}")
+                key_ok = (self.headers.get("x-api-key") == KEYS[provider]) if provider in ("anthropic", "hope") else (self.headers.get("authorization") == f"Bearer {KEYS['openai']}")
                 with fake.lock:
                     plan = fake.plans.get(provider) or []
                     step = plan[0] if plan else ("text", "Out of script.")
@@ -54,16 +61,19 @@ class Fake:
                     fake.requests.append({"provider": provider, "path": self.path, "body": body, "key_ok": key_ok,
                                           "other_key": any(k in str(self.headers) for p, k in KEYS.items() if p != provider)})
                 if step[0] == "status":
-                    msg = {"anthropic": {"type": "error", "error": {"type": "error", "message": "made-up failure"}},
-                           "openai": {"error": {"message": "made-up failure", "type": "invalid_request_error", "code": None}}}[provider]
+                    said = step[2] if len(step) > 2 else "made-up failure"
+                    claude = {"type": "error", "error": {"type": "error", "message": said}}
+                    msg = {"anthropic": claude, "hope": claude,
+                           "openai": {"error": {"message": said, "type": "invalid_request_error", "code": None}}}[provider]
                     out = json.dumps(msg).encode()
                     self.send_response(step[1]); self.send_header("content-type", "application/json"); self.send_header("content-length", str(len(out))); self.end_headers()
                     self.wfile.write(out); return
                 self.send_response(200); self.send_header("content-type", "text/event-stream"); self.end_headers()
-                try: (anthropic_stream if provider == "anthropic" else openai_stream)(self.wfile, step, len(fake.requests), fake.release)
+                try: (openai_stream if provider == "openai" else anthropic_stream)(self.wfile, step, len(fake.requests), fake.release)
                 except (BrokenPipeError, ConnectionResetError): pass  # stopped: the agent hung up
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), H)
         self.base = f"http://127.0.0.1:{self.server.server_address[1]}/v1"
+        self.hope = f"http://127.0.0.1:{self.server.server_address[1]}/hope"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
     def plan(self, provider, *steps):
         with self.lock:
@@ -121,6 +131,8 @@ class App:
                                   env=env, text=True, encoding="utf-8", bufsize=1)
         self.q = queue.Queue(); self.n = 0
         self.keys = dict(KEYS); self.decision = "once"; self.cards = []; self.hosts = []; self.stops = []
+        self.sessions = 0  # session tokens Hope's AI asked for
+        self.session_answers = []  # the next answers, as (token, reason); then the saved one
         self.wrong_token = None  # on the next start: connect with a wrong token first, and say whether it was dropped
         def read():
             for line in self.p.stdout:
@@ -143,10 +155,23 @@ class App:
             try: self.wrong_token = s.recv(100) == b""
             except OSError: self.wrong_token = True
             s.close()
-        h = subprocess.Popen([NODE, host], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=open(os.path.join(data, "agent-stderr.log"), "a"))
-        h.stdin.write((json.dumps({"port": m["port"], "token": m["token"], "key": self.keys.get(m["provider"]), "baseURL": self.fake.base}) + "\n").encode())
-        h.stdin.close()
+        hope = m["provider"] == "hope"
+        h = subprocess.Popen([NODE, host], stdin=subprocess.PIPE, stdout=subprocess.PIPE if hope else subprocess.DEVNULL, stderr=open(os.path.join(data, "agent-stderr.log"), "a"))
+        # As electron/api-agent.mjs: Hope's AI gets no key, only the server's address.
+        start = {"port": m["port"], "token": m["token"], "key": None if hope else self.keys.get(m["provider"]), "baseURL": f"{self.fake.hope}/v1" if hope else self.fake.base}
+        h.stdin.write((json.dumps(start) + "\n").encode()); h.stdin.flush()
         self.hosts.append(h)
+        if not hope:
+            h.stdin.close(); return
+        # Session tokens on request, as main does (hope-server.mjs), until the agent ends.
+        for line in h.stdout:
+            ask = json.loads(line)
+            if ask.get("type") != "session": continue
+            self.sessions += 1
+            value, reason = self.session_answers.pop(0) if self.session_answers else (self.keys.get("hope"), None)
+            reply = {"type": "session", "id": ask["id"], "value": value, "reason": reason or (None if value else "signed-out")}
+            try: h.stdin.write((json.dumps(reply) + "\n").encode()); h.stdin.flush()
+            except (BrokenPipeError, OSError): break
     def wait(self, pred, timeout):
         end = time.time() + timeout
         while time.time() < end:
@@ -204,6 +229,13 @@ check("picker: both API agents listed, not ready without a key", not rows.get("a
 app.call("apiAgents.status", anthropic=True, openai=True)
 rows = {a["id"]: a for a in app.call("agents.list")["agents"]}
 check("picker: ready once the app says a key is saved", rows["anthropic-api"]["installed"] and rows["openai-api"]["installed"])
+check("picker: no Hope's AI until the app mentions it (a build without hope-server never does)", "hope-ai" not in rows)
+app.call("apiAgents.status", hope=False)
+rows = {a["id"]: a for a in app.call("agents.list")["agents"]}
+check("picker: Hope's AI listed once the app has a server, not ready until signed in", rows.get("hope-ai", {}).get("installed") is False and "Sign in" in rows.get("hope-ai", {}).get("note", ""), json.dumps(rows.get("hope-ai")))
+app.call("apiAgents.status", hope=True)
+rows = {a["id"]: a for a in app.call("agents.list")["agents"]}
+check("picker: Hope's AI ready once the app says so; the keys' rows kept", rows["hope-ai"]["installed"] and rows["anthropic-api"]["installed"] and rows["openai-api"]["installed"])
 
 # Claude: the screen, a file on Ask, an answer.
 fake.plan("anthropic", ("tool", "look_at_screen", {}), ("tool", "write_file", {"path": "api-note.txt", "content": "made-up note\n"}), ("text", "Done: looked and wrote the note."))
@@ -284,6 +316,50 @@ before = len(fake.requests)
 end = app.turn(app.call("threads.create", agent="openai-api", cwd=cwd)["id"], "hello")
 check("error: no key saved says where to add one, and nothing is sent", end.get("status") == "error" and "No OpenAI API key is saved. Add one in Settings › AI." in (end.get("error") or "") and len(fake.requests) == before, json.dumps(end))
 app.keys["openai"] = KEYS["openai"]
+
+# Hope's AI: Claude's API through hope-server, a fresh session token per request as the key.
+app.call("prefs.set", key="agent.anthropicModel", value="claude-sonnet-5-5")
+fake.plan("hope", ("tool", "look_at_screen", {}), ("text", "Hope's AI looked."))
+asked = app.sessions
+th = app.call("threads.create", agent="hope-ai", cwd=cwd)["id"]
+end = app.turn(th, "look at my screen on Hope's AI")
+hreqs = [r for r in fake.requests if r["provider"] == "hope"]
+check("hope's ai: the turn ends done with the answer", end.get("status") == "done" and app.answer(th).strip() == "Hope's AI looked.", json.dumps(end) + " " + app.answer(th))
+check("hope's ai: Claude's API at hope-server, the session token in the key header, no API key sent", len(hreqs) == 2 and all(r["path"] == "/hope/v1/messages" and r["key_ok"] and not r["other_key"] for r in hreqs),
+      json.dumps([(r["path"], r["key_ok"], r["other_key"]) for r in hreqs]))
+check("hope's ai: a session token asked when the chat is set up, then for each request", app.sessions - asked == 3, f"asked {app.sessions - asked}")
+check("hope's ai: Opus 5.5 whatever Settings › AI says, streaming, caching asked", hreqs[0]["body"].get("model") == "claude-opus-5-5" and hreqs[0]["body"].get("stream") is True
+      and hreqs[0]["body"].get("cache_control") == {"type": "ephemeral"}, json.dumps({k: hreqs[0]["body"].get(k) for k in ("model", "stream", "cache_control")}))
+app.call("prefs.set", key="agent.anthropicModel", value="")
+hbot = app.call("bots.save", name="Scout", role="Looks things up.", engine="hope-ai", model="claude-haiku-5-5")
+fake.plan("hope", ("text", "Scout here."))
+app.turn(app.call("threads.create", agent=hbot["id"], cwd=cwd)["id"], "hello scout")
+check("hope's ai: a bot on its own model, at medium effort", fake.last("hope")["body"].get("model") == "claude-haiku-5-5"
+      and (fake.last("hope")["body"].get("output_config") or {}).get("effort") == "medium", json.dumps(fake.last("hope")["body"].get("model")))
+SHORT = "You're out of Hope credits. Add a card in Settings › Account to keep going."
+fake.plan("hope", ("status", 402, SHORT))
+end = app.turn(app.call("threads.create", agent="hope-ai", cwd=cwd)["id"], "hello")
+check("hope's ai: hope-server's own sentence (402), as it is", end.get("status") == "error" and end.get("error") == SHORT, json.dumps(end))
+fake.plan("hope", ("status", 401))
+end = app.turn(app.call("threads.create", agent="hope-ai", cwd=cwd)["id"], "hello")
+check("hope's ai: a token hope-server refuses (401) says to sign in", end.get("error") == "Sign in to Hope (Settings › Account) to use Hope's AI.", json.dumps(end))
+CANT = "Hope couldn't reach its sign-in service to check your account. Check your connection and try again."
+SIGN = "Sign in to Hope (Settings › Account) to use Hope's AI."
+fake.plan("hope", *[("status", 503, "Hope can't check your credits right now. Try again in a minute.")] * 3)
+before = len(fake.requests)
+end = app.turn(app.call("threads.create", agent="hope-ai", cwd=cwd)["id"], "hello", timeout=90)
+check("hope's ai: a 503 is tried three times, then hope-server's own sentence", end.get("error") == "Hope can't check your credits right now. Try again in a minute." and len(fake.requests) - before == 3,
+      f"{json.dumps(end)} requests {len(fake.requests) - before}")
+def no_token(name, answers, want):
+    app.session_answers = list(answers)
+    before = len(fake.requests)
+    end = app.turn(app.call("threads.create", agent="hope-ai", cwd=cwd)["id"], "hello")
+    app.session_answers = []
+    check(f"hope's ai: {name}: nothing is sent and the chat says so", end.get("status") == "error" and want in (end.get("error") or "") and len(fake.requests) == before, json.dumps(end))
+no_token("signed out", [(None, "signed-out")], SIGN)
+no_token("sign-in service out of reach (not 'sign in')", [(None, "unreachable")], CANT)
+no_token("signed out after the chat was set up", [(KEYS["hope"], None), (None, "signed-out")], SIGN)
+no_token("sign-in service lost after the chat was set up", [(KEYS["hope"], None), (None, "unreachable")], CANT)
 
 # A bot on Claude with the key: its role reaches the model, its chat runs like any other.
 bot = app.call("bots.save", name="Helper", role="Answers in one short line, Lime-2290.", engine="anthropic-api")
@@ -375,7 +451,7 @@ for root, _, files in os.walk(data):
         leaks += [f"{f}: {p}" for p, k in KEYS.items() if k.encode() in b]
 check("keys: never in the logs or the data folder", not leaks, ", ".join(sorted(set(leaks))))
 # Nor the chat: the agent's log (kept in the app's log file) and the core's hold no prompt, answer or tool output.
-CHAT = ["look at my screen", "made-up note", "Papaya-31", "write me something long", "Working on", "list forever", "one pixel", PNG[:24]]
+CHAT = ["look at my screen", "made-up note", "Scout here", "hello scout", "Papaya-31", "write me something long", "Working on", "list forever", "one pixel", PNG[:24]]
 said = [f"{name}: {w!r}" for name in ("core-stderr.log", "agent-stderr.log") for w in CHAT
         if w in open(os.path.join(data, name), encoding="utf-8", errors="replace").read()]
 check("chat: never in the agent's or the core's log", not said, ", ".join(said))
