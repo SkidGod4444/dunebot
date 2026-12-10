@@ -495,6 +495,17 @@ impl Turn {
 }
 
 /// `origin`: who started this turn; only the user's own words may ask for their accounts (asked.rs).
+/// A start on `engine` that the user's Hope account doesn't allow is refused, in words that say
+/// why, and the app's windows are told (they offer Settings › Account).
+pub async fn gate(app: &Arc<App>, engine: &str, origin: crate::asked::Origin, thread: Option<&str>) -> anyhow::Result<()> {
+    use crate::hope_gate::{How, Need};
+    let how = if origin == crate::asked::Origin::User { How::Use } else { How::Look };
+    app.hope_gate.check(Need::for_engine(engine), how).await.map_err(|r| {
+        app.hope_gate.tell(r, &format!("{origin:?}").to_lowercase(), thread);
+        anyhow!(r.sentence())
+    })
+}
+
 pub async fn send(app: Arc<App>, thread_id: &str, text: &str, spoken: bool, origin: crate::asked::Origin) -> anyhow::Result<Value> {
     let text = text.trim();
     if text.is_empty() {
@@ -503,6 +514,9 @@ pub async fn send(app: Arc<App>, thread_id: &str, text: &str, spoken: bool, orig
     let thread = app.db(|d| d.get_thread(thread_id))?;
     // A bot's chat runs on the bot's engine; a deleted bot's chat takes no more messages.
     let engine = crate::team::engine(&app, &thread.agent).map_err(|e| anyhow!(e))?;
+    // A build with Hope's server: what the user's account allows (hope_gate.rs). The user's own
+    // starts may top up expired credits; schedules and bots only look.
+    gate(&app, &engine, origin, Some(&thread.id)).await?;
     if !app.busy.lock().unwrap().insert(thread.id.clone()) {
         bail!("this chat is still working on the last message");
     }

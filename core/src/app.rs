@@ -100,6 +100,8 @@ pub struct App {
     pub deepgram: crate::deepgram::Deepgram,
     /// Voice through hope-server (hope_voice.rs), shared with Sarvam's and Deepgram's clients.
     pub hope_voice: Arc<crate::hope_voice::HopeVoice>,
+    /// What the user's Hope account allows, in a build with Hope's server (hope_gate.rs).
+    pub hope_gate: Arc<crate::hope_gate::HopeGate>,
     /// The user's phone, through their Telegram bot (telegram.rs).
     pub phone: crate::telegram::Phone,
     pub cancelled: Mutex<HashSet<String>>,
@@ -143,6 +145,10 @@ pub const LOOK_MAX: usize = 16 * 1024;
 impl App {
     pub fn new(out: Out, store: Store, data_dir: PathBuf) -> Self {
         let hope_voice = Arc::new(crate::hope_voice::HopeVoice::new(out.clone()));
+        let hope_gate = Arc::new(crate::hope_gate::HopeGate::new(out.clone()));
+        // News from the account (credits arrived, a plan started) lets voice ask the server again.
+        let held = hope_voice.clone();
+        hope_gate.when_changed(move || held.lift_refusal());
         let app = Self {
             out,
             store: Mutex::new(store),
@@ -158,6 +164,7 @@ impl App {
             sarvam: Default::default(),
             deepgram: Default::default(),
             hope_voice,
+            hope_gate,
             phone: Default::default(),
             busy: Mutex::new(HashSet::new()),
             cancelled: Mutex::new(HashSet::new()),

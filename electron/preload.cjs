@@ -40,6 +40,8 @@ contextBridge.exposeInMainWorld("hope", {
   pickFolder: () => ipcRenderer.invoke("pick-folder"),
   // The Hope account (sign-in) window: whether this build has one, and opening it.
   account: { available: () => ipcRenderer.invoke("account:available"), open: () => ipcRenderer.send("account:open") },
+  // Hope's server (a build that has one): the account's plan and credits, and its billing pages.
+  hope: { account: () => ipcRenderer.invoke("hope:account"), open: (kind) => ipcRenderer.invoke("hope:open", kind) },
   // macOS: Apple's own Dictation is on (its shortcut may be Control twice, as "⌃ twice" is).
   appleDictation: () => ipcRenderer.invoke("dictation:apple"),
   onEvent: listen("core:event"),

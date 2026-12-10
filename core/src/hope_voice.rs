@@ -107,6 +107,11 @@ impl HopeVoice {
         Ok(json!({ "ok": true }))
     }
 
+    /// Lets the next request ask the server again (the account changed).
+    pub fn lift_refusal(&self) {
+        *self.refused.lock().unwrap() = None;
+    }
+
     /// The server's address when voice goes through it.
     pub fn base(&self) -> Option<String> {
         self.url.lock().unwrap().clone()

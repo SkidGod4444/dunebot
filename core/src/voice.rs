@@ -507,6 +507,12 @@ mod engine {
     /// Returns the text, or "" and a note saying why there's none. `words`: as said, or English (dictation;
     /// this computer's model is English-only, so its text is English either way).
     pub fn transcribe(app: &App, samples: &[f32], rate: u32, words: crate::sarvam::Words) -> anyhow::Result<(String, Option<&'static str>)> {
+        // Voice comes with Hope's AI in a build with Hope's server, this computer's model too
+        // (hope_gate.rs): the start just asked, so its answer is what counts here.
+        if let Err(r) = app.hope_gate.allows_now(crate::hope_gate::Need::Voice) {
+            app.hope_gate.tell(r, "user", None);
+            return Ok((String::new(), Some(r.sentence())));
+        }
         let audio = resample(samples, rate, RATE);
         match check_speech(&audio) {
             Heard::Speech => {}
