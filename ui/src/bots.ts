@@ -3,16 +3,20 @@ import { useSyncExternalStore } from "react";
 /** One of the user's own bots, as the core lists it (core/src/team.rs). */
 export type Bot = { id: string; name: string; role: string; engine: string; may: string[]; createdAt: number; updatedAt: number; model: string };
 
-/** What a bot on the Claude API engine runs on, the first the default (core/src/api_agent.rs, BOT_MODELS).
- * The main agent and the user's own chats keep Settings › AI's model. */
+/** What a bot on the Claude API engine or Hope's AI runs on, the first the default
+ * (core/src/api_agent.rs, BOT_MODELS). The main agent and the user's own chats keep Settings › AI's
+ * model (on Hope's AI, Opus 5.5). */
 export const CLAUDE_ENGINE = "anthropic-api";
+export const HOPE_ENGINE = "hope-ai";
+/** Whether a bot on this engine runs one of BOT_MODELS (core: api_agent::runs_claude). */
+export const runsClaude = (engine: string) => engine === CLAUDE_ENGINE || engine === HOPE_ENGINE;
 export const BOT_MODELS: [string, string][] = [
   ["claude-sonnet-5-5", "Sonnet 5.5"],
   ["claude-haiku-5-5", "Haiku 5.5"],
 ];
-/** " · Sonnet 5.5" for a bot on the Claude API engine; nothing on others (their own app picks). */
+/** " · Sonnet 5.5" for a bot on the Claude API engine or Hope's AI; nothing on others (their own app picks). */
 export function modelText(engine: string, model: string) {
-  if (engine !== CLAUDE_ENGINE) return "";
+  if (!runsClaude(engine)) return "";
   return ` · ${(BOT_MODELS.find(([m]) => m === model) ?? BOT_MODELS[0])[1]}`;
 }
 

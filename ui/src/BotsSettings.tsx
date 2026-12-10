@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { agentName, call, errorText, loadAgents, toast, useStore } from "./store";
-import { BOT_MODELS, CLAUDE_ENGINE, MAY, MAY_ACCOUNTS, MAY_NEW, mayText, modelText, useBots, type Bot } from "./bots";
+import { BOT_MODELS, runsClaude, MAY, MAY_ACCOUNTS, MAY_NEW, mayText, modelText, useBots, type Bot } from "./bots";
 import { DeleteButton, MascotAvatar } from "./parts";
 
 type Draft = { id?: string; name: string; role: string; engine: string; may: string[]; model: string };
@@ -100,7 +100,7 @@ function Editor({
     setSaving(true);
     try {
       // The model counts only on the Claude API engine (empty: what it had, else Sonnet 5.5).
-      const model = draft.engine === CLAUDE_ENGINE ? draft.model : "";
+      const model = runsClaude(draft.engine) ? draft.model : "";
       await call("bots.save", { ...(draft.id ? { id: draft.id } : {}), name: draft.name, role: draft.role, engine: draft.engine, may: draft.may, model });
       onDone();
     } catch (e) {
@@ -130,7 +130,7 @@ function Editor({
           ))}
         </select>
       </div>
-      {draft.engine === CLAUDE_ENGINE && (
+      {runsClaude(draft.engine) && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <select
             aria-label="Model"

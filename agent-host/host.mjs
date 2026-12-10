@@ -1,4 +1,5 @@
-// Hope's API agent: Claude or OpenAI with the user's own API key, through the Vercel AI SDK.
+// Hope's API agent: Claude or OpenAI with the user's own API key, or Hope's AI (Claude through
+// hope-server, paid from the user's Hope credits), through the Vercel AI SDK.
 //
 // The app starts it in an Electron utility process (electron/api-agent.mjs) when the core asks
 // (core/src/api_agent.rs) and hands it, by message only, where to reach the core and the key. It
@@ -10,7 +11,11 @@
 // gate and its Allow cards. Nothing is written to disk; the key is never logged, put in the
 // environment or sent anywhere but the provider.
 //
-// Tests run it with plain Node: `node host.mjs` reads the start message as one JSON line on stdin.
+// Hope's AI has no key here: it asks the app for a session token before each request (they last a
+// minute) and sends it as the key, to hope-server only.
+//
+// Tests run it with plain Node: `node host.mjs` reads the start message as one JSON line on stdin,
+// asks for session tokens as {"type":"session","id":n} lines on stdout, and reads the answers on stdin.
 import http from "node:http";
 import net from "node:net";
 import { createInterface } from "node:readline";
@@ -21,7 +26,10 @@ import { isStepCount, streamText } from "ai";
 
 /** Model steps (a tool call and its answer is one) in one message before it stops and says so. */
 export const MAX_STEPS = 40;
-const NAMES = { anthropic: "Anthropic", openai: "OpenAI" };
+const NAMES = { anthropic: "Anthropic", openai: "OpenAI", hope: "Hope's AI" };
+const SIGN_IN = "Sign in to Hope (Settings › Account) to use Hope's AI.";
+/** How long a request waits for the app to hand over a session token. */
+const SESSION_WAIT_MS = 10_000;
 
 const log = (s) => process.stderr.write(`api-agent: ${s}\n`);
 // The app keeps this process's stderr in its log file. The AI libraries print a failed request
@@ -67,6 +75,13 @@ export function plainError(provider, e) {
   const name = NAMES[provider] ?? provider;
   const status = e?.statusCode ?? e?.lastError?.statusCode;
   const said = String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 200);
+  if (provider === "hope") {
+    // hope-server's own sentences are written for the user (out of credits, card refused...).
+    if (status === 401) return SIGN_IN;
+    if (status >= 500 && status !== 503) return `Hope's AI had a problem on its side (${status}). Try again in a minute.`;
+    if (status) return said;
+    return `Hope couldn't reach its server: ${said}`;
+  }
   if (status === 401 || status === 403) return `${name} refused the API key (${status}). Check it in Settings › AI.`;
   if (status === 429) return `${name} says too many requests, or no credit left (429). Try again in a minute, or check your ${name} account.`;
   if (status === 404) return `${name} doesn't know that model (404). Check the model name in Settings › AI.`;
@@ -77,7 +92,24 @@ export function plainError(provider, e) {
 
 const EFFORTS = ["low", "medium", "high"];
 
-export function createHost({ send, key, baseURL }) {
+/**
+ * fetch for Hope's AI: each request carries a fresh session token as its key. With none (signed
+ * out, or the app didn't answer) it doesn't go out: it's answered here as hope-server would.
+ */
+export function hopeFetch(askSession, inner = fetch) {
+  return async (url, init = {}) => {
+    const token = await askSession();
+    if (!token) {
+      const body = { type: "error", error: { type: "authentication_error", message: "Sign in to Hope to use Hope's AI." } };
+      return new Response(JSON.stringify(body), { status: 401, headers: { "content-type": "application/json" } });
+    }
+    const headers = new Headers(init.headers);
+    headers.set("x-api-key", token);
+    return inner(url, { ...init, headers });
+  };
+}
+
+export function createHost({ send, key, baseURL, askSession = async () => null }) {
   let config = null;
   let provider = null;
   let mcp = null;
@@ -86,6 +118,7 @@ export function createHost({ send, key, baseURL }) {
   let running = null;
 
   function model(name) {
+    if (provider === "hope") return createAnthropic({ apiKey: "hope-session", baseURL, fetch: hopeFetch(askSession) })(name);
     const opts = { apiKey: key, ...(baseURL ? { baseURL } : {}) };
     if (provider === "anthropic") return createAnthropic(opts)(name);
     if (provider === "openai") return createOpenAI(opts)(name);
@@ -95,7 +128,11 @@ export function createHost({ send, key, baseURL }) {
   async function configure(p) {
     provider = p.provider;
     if (!NAMES[provider]) throw new Error(`Unknown provider "${provider}".`);
-    if (!key) throw new Error(`No ${NAMES[provider]} API key is saved. Add one in Settings › AI.`);
+    if (provider === "hope") {
+      if (!baseURL) throw new Error("Hope's AI isn't set up in this build of Hope.");
+      // Signed out: said now, not after the user's first message has gone nowhere.
+      if (!(await askSession())) throw new Error(SIGN_IN);
+    } else if (!key) throw new Error(`No ${NAMES[provider]} API key is saved. Add one in Settings › AI.`);
     if (typeof p.model !== "string" || !p.model) throw new Error("No model is set. Pick one in Settings › AI.");
     config = p;
     const server = p.mcp?.[0]?.transport;
@@ -135,7 +172,7 @@ export function createHost({ send, key, baseURL }) {
       // keep the chat on OpenAI's side (`store`); each request carries what it needs.
       // A bot (a working agent) asks Claude for "medium" effort (core/src/api_agent.rs, BOT_EFFORT).
       providerOptions:
-        provider === "anthropic"
+        provider === "anthropic" || provider === "hope"
           ? { anthropic: { cacheControl: { type: "ephemeral" }, ...(EFFORTS.includes(config.effort) ? { effort: config.effort } : {}) } }
           : { openai: { store: false } },
     });
@@ -212,12 +249,36 @@ export function createHost({ send, key, baseURL }) {
   };
 }
 
+/** Asks the app for session tokens: `ask()` resolves to one, or null after 10 s with no answer. */
+function sessionAsker(post) {
+  const waiting = new Map();
+  let n = 0;
+  return {
+    ask() {
+      return new Promise((resolve) => {
+        const id = ++n;
+        waiting.set(id, resolve);
+        post({ type: "session", id });
+        setTimeout(() => {
+          if (waiting.delete(id)) resolve(null);
+        }, SESSION_WAIT_MS).unref?.();
+      });
+    },
+    answer(m) {
+      const resolve = waiting.get(m.id);
+      if (!resolve) return;
+      waiting.delete(m.id);
+      resolve(typeof m.value === "string" && m.value ? m.value : null);
+    },
+  };
+}
+
 /** Connects to the core and serves it until the connection closes. */
-function begin(start) {
+function begin(start, askSession) {
   const sock = net.connect({ host: "127.0.0.1", port: Number(start.port) });
   sock.setNoDelay(true);
   const send = (v) => sock.write(JSON.stringify(v) + "\n");
-  const host = createHost({ send, key: start.key || null, baseURL: start.baseURL || null });
+  const host = createHost({ send, key: start.key || null, baseURL: start.baseURL || null, askSession });
   start.key = null;
   sock.on("connect", () => {
     sock.write(`${start.token}\n`);
@@ -244,13 +305,32 @@ function begin(start) {
 }
 
 if (process.parentPort) {
-  // Electron utility process: the app's first message says where the core is, and the key.
-  process.parentPort.once("message", (e) => begin(e.data ?? {}));
+  // Electron utility process: the app's first message says where the core is, and the key; later
+  // ones are session tokens for Hope's AI.
+  const port = process.parentPort;
+  const sessions = sessionAsker((m) => port.postMessage(m));
+  let started = false;
+  port.on("message", (e) => {
+    const m = e.data ?? {};
+    if (m.type === "session") return sessions.answer(m);
+    if (started) return;
+    started = true;
+    begin(m, sessions.ask);
+  });
 } else if (process.argv[1]?.endsWith("host.mjs")) {
-  // Tests: the start message is the first line on stdin.
+  // Tests: the start message is the first line on stdin, session tokens the lines after it.
   const rl = createInterface({ input: process.stdin });
-  rl.once("line", (line) => {
-    rl.close();
-    begin(JSON.parse(line));
+  const sessions = sessionAsker((m) => process.stdout.write(JSON.stringify(m) + "\n"));
+  let started = false;
+  rl.on("line", (line) => {
+    let m;
+    try {
+      m = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (started) return m?.type === "session" ? sessions.answer(m) : undefined;
+    started = true;
+    begin(m, sessions.ask);
   });
 }

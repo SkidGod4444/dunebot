@@ -4,6 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { ACCOUNT_HOST, ACCOUNT_PAGE, ACCOUNT_SCHEME, accountConfig, accountCsp } from "./account-config.mjs";
 import { clerkStorage } from "./account-store.mjs";
+import { clerkSession } from "./hope-server.mjs";
 
 // The Hope account window: sign-in with Clerk (which methods show is set on the Clerk instance:
 // email code and Google). It is kept apart from the rest of Hope on purpose. Clerk's sign-in screen
@@ -47,7 +48,7 @@ export function accountPages({ pages, fapiHost }) {
  * Called before the app is ready (Clerk registers the hope:// scheme then). Null when sign-in is
  * off: no publishable key, the bundle not built, or a run that has no page origin Clerk accepts.
  */
-export async function setupAccount({ root, devUrl, log, windowIcon, snapshot, selfcheck }) {
+export async function setupAccount({ root, devUrl, log, windowIcon, snapshot, selfcheck, onClosed }) {
   if (snapshot) return null;
   const buildFile = path.join(root, "dist", "account", "config.json");
   const config = accountConfig(process.env, fs.existsSync(buildFile) ? fs.readFileSync(buildFile, "utf8") : "");
@@ -76,8 +77,12 @@ export async function setupAccount({ root, devUrl, log, windowIcon, snapshot, se
     log("sign-in: off (needs the dev server, bun run dev, or a packaged build)");
     return null;
   }
+  // One store for the sign-in window and for the session tokens main mints (hope-server.mjs): Clerk
+  // rotates the client's token, and a second copy would keep the old one.
+  const storage = clerkStorage({ file: path.join(app.getPath("userData"), "account", "clerk-session.json"), safeStorage });
+  const tokens = clerkSession({ storage, fapiHost: config.fapiHost });
   createClerkBridge({
-    storage: clerkStorage({ file: path.join(app.getPath("userData"), "account", "clerk-session.json"), safeStorage }),
+    storage,
     ...(packaged ? { renderer: { scheme: ACCOUNT_SCHEME, host: ACCOUNT_HOST } } : {}),
     // Hope holds the single-instance lock itself (main.mjs); a Google sign-in coming back as a
     // second launch reaches Clerk through it.
@@ -146,6 +151,9 @@ export async function setupAccount({ root, devUrl, log, windowIcon, snapshot, se
     });
     w.on("closed", () => {
       if (win === w) win = null;
+      // Signed in or out there: the next session token is minted afresh.
+      tokens.forget();
+      onClosed?.();
     });
     // The publishable key isn't secret; the page reads it from its address.
     w.loadURL(`${pageUrl}?pk=${encodeURIComponent(config.publishableKey)}`);
@@ -153,5 +161,5 @@ export async function setupAccount({ root, devUrl, log, windowIcon, snapshot, se
   }
 
   log(`sign-in: on (${config.fapiHost}, ${packaged ? "email code + Google" : "dev: email code only"})`);
-  return { open, packaged, isWindow: (contents) => !!win && !win.isDestroyed() && contents === win.webContents };
+  return { open, packaged, tokens, isWindow: (contents) => !!win && !win.isDestroyed() && contents === win.webContents };
 }

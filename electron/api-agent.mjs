@@ -42,23 +42,41 @@ function fork(log) {
 /**
  * `apiAgent.start` from the core: starts the agent and tells it the core's one-time port and token
  * and the key (null when none is saved: it then says so when the chat is set up).
+ * Hope's AI (provider "hope") has no key: the agent gets hope-server's address, and asks for a
+ * session token (hope-server.mjs) before each request, by message; none is kept there.
  * @param {{requestId: string, port: number, token: string, provider: string}} m
- * @param {{keyFor: (provider: string) => Promise<string|null>, log: (s: string) => void}} h
+ * @param {{keyFor: (provider: string) => Promise<string|null>, log: (s: string) => void,
+ *   hope?: {url: string, token: () => Promise<string|null>} | null}} h
  */
-export async function startApiAgent(m, { keyFor, log }) {
+export async function startApiAgent(m, { keyFor, log, hope = null }) {
   if (!fs.existsSync(hostFile)) return log(`api-agent: missing ${hostFile} (run \`bun run agent-host\`)`);
+  const provider = String(m.provider);
   let key = null;
-  try {
-    key = await keyFor(String(m.provider));
-  } catch (e) {
-    log(`api-agent: couldn't unlock the ${m.provider} key (${e.message})`);
+  if (provider !== "hope") {
+    try {
+      key = await keyFor(provider);
+    } catch (e) {
+      log(`api-agent: couldn't unlock the ${provider} key (${e.message})`);
+    }
   }
   const child = fork(log);
   running.set(m.requestId, child);
   child.once("spawn", () => {
-    child.postMessage({ port: m.port, token: m.token, key });
+    child.postMessage({ port: m.port, token: m.token, key, ...(provider === "hope" && hope ? { baseURL: `${hope.url}/v1` } : {}) });
     key = null;
   });
+  if (provider === "hope") {
+    child.on("message", (msg) => {
+      if (msg?.type !== "session") return;
+      Promise.resolve()
+        .then(() => (hope ? hope.token() : null))
+        .catch((e) => {
+          log(`api-agent: no Hope session token (${e?.message ?? "error"})`);
+          return null;
+        })
+        .then((value) => child.postMessage({ type: "session", id: msg.id, value: value ?? null }));
+    });
+  }
   child.once("exit", (code) => {
     running.delete(m.requestId);
     if (code) log(`api-agent: ended (${code})`);
@@ -87,8 +105,20 @@ export function stopAllApiAgents() {
  */
 export async function checkApiAgent(log) {
   if (!fs.existsSync(hostFile)) return `missing: ${hostFile}`;
+  const keyed = await checkOnce(log, "anthropic", { keyFor: async () => "sk-ant-selfcheck-made-up-key" });
+  if (keyed !== "starts") return keyed;
+  // Hope's AI: no key; setting up a chat asks this process for a session token, by message.
+  let asked = 0;
+  const hope = { url: "http://127.0.0.1:9", token: async () => (asked++, "selfcheck-made-up-session") };
+  const viaHope = await checkOnce(log, "hope", { keyFor: async () => null, hope });
+  if (viaHope !== "starts") return `Hope's AI: ${viaHope}`;
+  if (!asked) return "Hope's AI: never asked for a session token";
+  return "starts, connects, gets its key or a session token, ends";
+}
+
+async function checkOnce(log, provider, h) {
   const token = randomBytes(16).toString("hex");
-  const requestId = "selfcheck";
+  const requestId = `selfcheck-${provider}`;
   const server = net.createServer();
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   let timer;
@@ -110,7 +140,7 @@ export async function checkApiAgent(log) {
         }
         if (step === "ready" && m.event === "ready") {
           step = "configure";
-          sock.write(JSON.stringify({ id: 1, method: "configure", params: { provider: "anthropic", model: "claude-opus-5-5", mcp: [] } }) + "\n");
+          sock.write(JSON.stringify({ id: 1, method: "configure", params: { provider, model: "claude-opus-5-5", mcp: [] } }) + "\n");
         } else if (step === "configure" && m.id === 1) {
           step = "done";
           resolve(m.error === "no tools endpoint" ? "starts" : `set up said: ${m.error ?? "ok"}`);
@@ -119,7 +149,7 @@ export async function checkApiAgent(log) {
       });
     });
   });
-  await startApiAgent({ requestId, port: server.address().port, token, provider: "anthropic" }, { keyFor: async () => "sk-ant-selfcheck-made-up-key", log });
+  await startApiAgent({ requestId, port: server.address().port, token, provider }, { ...h, log });
   let r = await said;
   clearTimeout(timer);
   server.close();
@@ -130,5 +160,5 @@ export async function checkApiAgent(log) {
     running.delete(requestId);
     if (r === "starts") r = "didn't end when its connection closed";
   }
-  return r === "starts" ? "starts, connects, gets its key, ends" : r;
+  return r;
 }

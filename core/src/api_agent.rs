@@ -1,4 +1,5 @@
-//! Hope's API agent: Claude or OpenAI with the user's own API key, without codemax.
+//! Hope's API agent: Claude or OpenAI with the user's own API key, or Hope's AI (Claude through
+//! hope-server, paid from the user's Hope credits), without codemax.
 //!
 //! The agent runs in the app (an Electron utility process, agent-host/host.mjs), because the app
 //! keeps the keys locked with the system's keychain and hands a key only to that process: the core
@@ -9,7 +10,9 @@
 //!
 //! What leaves this computer: the chat (the instructions, what the user asks, what the tools
 //! return, pictures of the screen included) goes to Anthropic or OpenAI, as it does for the coding
-//! agents codemax runs. Nothing goes until the user picks one of these agents and has saved a key.
+//! agents codemax runs; on Hope's AI it goes to Anthropic through hope-server, which keeps only the
+//! token counts. Nothing goes until the user picks one of these agents and has saved a key, or (Hope's
+//! AI) the app says they're signed in to a build that has the server.
 
 use std::{
     collections::HashMap,
@@ -31,13 +34,22 @@ use crate::{
 };
 
 /// (engine id, name shown, provider, default model).
-pub const ENGINES: [(&str, &str, &str, &str); 2] = [
+pub const ENGINES: [(&str, &str, &str, &str); 3] = [
+    ("hope-ai", "Hope's AI", "hope", "claude-opus-5-5"),
     ("anthropic-api", "Claude (your API key)", "anthropic", "claude-opus-5-5"),
     ("openai-api", "OpenAI (your API key)", "openai", "gpt-6.2-astra"),
 ];
 
 /// The Claude API engine's id.
 pub const CLAUDE_ENGINE: &str = "anthropic-api";
+/// Hope's AI: Claude through hope-server, which serves (and prices) only Opus 5.5 for the main
+/// agent and `BOT_MODELS` for the working agents, whatever Settings › AI says.
+pub const HOPE_ENGINE: &str = "hope-ai";
+
+/// Whether an engine runs Claude models this code picks (a bot's Sonnet 5.5 or Haiku 5.5).
+pub fn runs_claude(engine: &str) -> bool {
+    engine == CLAUDE_ENGINE || engine == HOPE_ENGINE
+}
 
 /// What a working agent (a bot, and the chats it's handed tasks in) runs on there: (model, name
 /// shown), the first the default. The main agent and the user's own chats keep Settings › AI's
@@ -78,6 +90,9 @@ pub fn check_model(value: &str) -> anyhow::Result<()> {
 }
 
 pub fn model(app: &App, provider: &str) -> String {
+    if provider == "hope" {
+        return default_model(provider).to_string();
+    }
     app.db(|d| d.get_setting(&format!("pref.{}", model_pref(provider))))
         .ok()
         .flatten()
@@ -85,7 +100,10 @@ pub fn model(app: &App, provider: &str) -> String {
         .unwrap_or_else(|| default_model(provider).to_string())
 }
 
-/// `apiAgents.status` from the app: {"anthropic": true, "openai": false}.
+/// `apiAgents.status` from the app: {"anthropic": true, "openai": false, "hope": true} (Hope's AI:
+/// signed in, in a build that has the server).
+/// Hope's AI is listed only once the app has said anything about it: a build without hope-server
+/// never does.
 pub fn set_status(p: &Value) -> Value {
     let mut saved = SAVED.lock().unwrap();
     for (_, _, prov, _) in ENGINES {
@@ -100,15 +118,18 @@ fn saved(provider: &str) -> bool {
     SAVED.lock().unwrap().get(provider).copied().unwrap_or(false)
 }
 
-/// The agent picker's rows: one per provider, ready once a key is saved.
+/// The agent picker's rows: one per provider, ready once a key is saved (Hope's AI: once signed
+/// in; not listed at all in a build without hope-server).
 pub fn list() -> Vec<Value> {
+    let hope_known = SAVED.lock().unwrap().contains_key("hope");
     ENGINES
         .iter()
+        .filter(|(_, _, prov, _)| *prov != "hope" || hope_known)
         .map(|(id, name, prov, _)| {
             let ready = saved(prov);
             let mut row = json!({ "id": id, "name": name, "installed": ready, "api": true });
             if !ready {
-                row["note"] = json!("Add a key in Settings › AI");
+                row["note"] = json!(if *prov == "hope" { "Sign in to Hope in Settings › Account" } else { "Add a key in Settings › AI" });
             }
             row
         })
@@ -204,7 +225,7 @@ pub const BOT_EFFORT: &str = "medium";
 /// A bot's model, if this chat runs as a working agent on Claude: a bot's chat, not the main agent's.
 fn working_model(app: &App, thread: &Thread, provider: &str) -> Option<String> {
     let main = app.main_thread().is_some_and(|m| m.id == thread.id);
-    (provider == "anthropic" && !main).then(|| crate::team::bot_model(app, &thread.agent)).flatten()
+    ((provider == "anthropic" || provider == "hope") && !main).then(|| crate::team::bot_model(app, &thread.agent)).flatten()
 }
 
 /// The model this chat runs on: a bot's own on Claude, except in the main agent's chat, which keeps
