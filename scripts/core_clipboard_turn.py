@@ -16,7 +16,6 @@ Made-up clipboards only, never the real one. Through the test agent:
    front, said as read when the message was sent, and only for that turn; an app that doesn't answer
    holds the message up 2 s at most;
  - the activity log and the core's log hold lengths only, never the clipboard's text.
-Phone (its reading switch, and its actions switch for a copy): core/src/telegram.rs's tests.
 Any system. Usage: python3 -I core_clipboard_turn.py <core> <data-dir>"""
 import json, os, queue, sqlite3, subprocess, sys, tempfile, threading, time
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
