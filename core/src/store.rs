@@ -298,7 +298,9 @@ impl Store {
         rows.collect()
     }
 
-    /// Keeps `look` for `id` unless one is kept already (the first drawn stays); the one kept.
+    /// Keeps `look` for `id` unless one is kept already: the first drawn stays, and nothing replaces it
+    /// (a window that can't draw it, an older Hope among them, draws its own without saving it). The
+    /// one kept.
     pub fn keep_look(&self, id: &str, look: &str) -> rusqlite::Result<String> {
         self.conn
             .execute("INSERT OR IGNORE INTO looks(id, look, created_at) VALUES (?1, ?2, ?3)", params![id, look, now_ms()])?;
@@ -705,7 +707,7 @@ mod tests {
         assert!(s.has_mascot("echo").unwrap(), "what a chat runs on");
         assert!(!s.has_mascot("nobody").unwrap());
         assert_eq!(s.keep_look("chat-1", r#"{"v":1,"a":1}"#).unwrap(), r#"{"v":1,"a":1}"#);
-        // a second window drawing it again, or a later design: the first one stays
+        // a second window drawing it again, a later design, or an older Hope: the first one stays
         assert_eq!(s.keep_look("chat-1", r#"{"v":1,"a":2}"#).unwrap(), r#"{"v":1,"a":1}"#);
         assert_eq!(s.looks().unwrap(), vec![("chat-1".to_string(), r#"{"v":1,"a":1}"#.to_string())]);
         // and it survives Hope closing

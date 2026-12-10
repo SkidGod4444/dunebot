@@ -101,7 +101,8 @@ function brow(cx: number, top: number, side: -1 | 1, len: number, tilt: number, 
 
 // ---- eyes --------------------------------------------------------------------------------------
 export type EyeFamily = "lidded" | "pie" | "googly" | "bean" | "brow" | "cheeky" | "spark";
-/** The families, and how often each turns up (the heavy-lidded retro eye most of all). */
+/** What a new mascot picks from, and how often each turns up (the heavy-lidded retro eye most of
+ * all). To retire a family, take it out of here only: it stays in EYES_DRAWN. */
 export const EYE_FAMILIES: readonly [EyeFamily, number][] = [
   ["lidded", 5],
   ["googly", 2],
@@ -111,6 +112,9 @@ export const EYE_FAMILIES: readonly [EyeFamily, number][] = [
   ["pie", 2],
   ["spark", 1],
 ];
+/** Every family a mascot may wear, a kept one included (mascot.ts isLook). Agents keep their faces
+ * for good, so a family that ever shipped stays here and drawn (scripts/check_mascot.ts pins them). */
+export const EYES_DRAWN: readonly EyeFamily[] = ["lidded", "pie", "googly", "bean", "brow", "cheeky", "spark"];
 
 export type EyeCtx = {
   small: boolean;
@@ -394,6 +398,8 @@ export const MOUTHS: Record<string, Mouth> = Object.fromEntries(
 );
 
 /** The mouths each state chooses from (by seed, so two agents in one state still differ). */
+/** What a new mascot picks from, per state. MOUTHS draws every mouth that ever shipped (kept looks
+ * wear them): to retire one, take it out of here only. */
 export const MOUTHS_FOR: Record<AgentState, readonly string[]> = {
   idle: ["smile", "soft", "cat", "content"],
   working: ["tongue", "purse", "hmm", "flat"],

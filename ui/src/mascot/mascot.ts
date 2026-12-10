@@ -11,8 +11,7 @@
 import { hash, rng } from "./rng";
 import { bodyOf, type Body, type ShapeFamily } from "./shape";
 import { coloursOf, type Colours } from "./palette";
-import { drawEyes, EYE_FAMILIES, FACE_BOX, MOUTHS, MOUTHS_FOR, r2, STATES, type AgentState, type EyeFamily, type EyeMeta, type Part } from "./parts";
-import { HUES } from "./palette";
+import { drawEyes, EYE_FAMILIES, EYES_DRAWN, FACE_BOX, MOUTHS, MOUTHS_FOR, r2, STATES, type AgentState, type EyeFamily, type EyeMeta, type Part } from "./parts";
 
 export type { AgentState, EyeFamily, ShapeFamily };
 export { STATES };
@@ -111,14 +110,42 @@ export function isLook(v: unknown, seed: string): v is Look {
     l.body.box.every(num) &&
     typeof l.body.feet === "boolean" &&
     !!c &&
-    HUES.some(([h]) => h === c.hue) &&
+    typeof c.hue === "string" &&
+    HUE_NAME.test(c.hue) &&
     ["body", "light", "shade", "lid", "tileTop", "tileBottom"].every((k) => typeof c[k] === "string" && COLOUR.test(c[k] as string)) &&
-    EYE_FAMILIES.some(([f]) => f === l.eyeFamily) &&
+    EYES_DRAWN.includes(l.eyeFamily) &&
     nums(l.gaze, ["x", "y"]) &&
     !!l.mouths &&
-    STATES.every((st) => typeof l.mouths[st] === "string" && MOUTHS_FOR[st].includes(l.mouths[st])) &&
+    STATES.every((st) => drawable(l.mouths[st])) &&
     num(l.blink)
   );
+}
+
+// A kept look is checked against what can be drawn (EYES_DRAWN, MOUTHS), never against what a new
+// mascot picks from today, so taking a part out of the mix leaves the faces wearing it as they are.
+const HUE_NAME = /^[a-z][a-z -]{0,23}$/; // a name ("hot pink"), never drawn into the markup
+const drawable = (m: unknown) => typeof m === "string" && Object.prototype.hasOwnProperty.call(MOUTHS, m);
+
+/** A kept look this code can't draw all of: its shape, colours and every part it can draw stay, and
+ * only a missing part is chosen from today's designs. Drawn, never saved (saved.ts): the part may be
+ * one a newer Hope added, and the kept look must still be there when that Hope runs again. Anything
+ * else wrong with it: null. */
+export function repairLook(v: unknown, seed: string): Look | null {
+  if (!v || typeof v !== "object") return null;
+  const l = v as Look;
+  const today = lookOf(seed);
+  const had = (l.mouths && typeof l.mouths === "object" ? l.mouths : {}) as Record<string, unknown>;
+  const fixed: Look = {
+    v: l.v,
+    seed: l.seed,
+    body: l.body,
+    colours: l.colours,
+    eyeFamily: EYES_DRAWN.includes(l.eyeFamily) ? l.eyeFamily : today.eyeFamily,
+    gaze: l.gaze,
+    mouths: Object.fromEntries(STATES.map((st) => [st, drawable(had[st]) ? had[st] : today.mouths[st]])) as Look["mouths"],
+    blink: l.blink,
+  };
+  return isLook(fixed, seed) ? fixed : null;
 }
 
 /** The face's parts, in face coordinates (for checks and the parts sheet). */

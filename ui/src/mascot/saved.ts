@@ -2,11 +2,14 @@
 // window draws it, and drawn from there on, so a later change to the designs (mascot.ts and its
 // parts) reaches new agents only, and the face survives anything that happens to a window's own
 // storage. The kept looks arrive with the store's start (store.ts loadLooks), before anything draws.
-// A missing, broken or outdated one is grown afresh from the agent's id and kept.
+// A missing one is grown from the agent's id and kept. Nothing a window draws ever replaces a kept one:
+// a kept look this code can't fully draw (a part it doesn't know: taken out of the code, which the
+// checks forbid, or added by a newer Hope) is drawn with only that part chosen anew, and one this code
+// can't read at all is drawn from the id. The kept one stays as it is, for the Hope that can draw it.
 //
 // Looks from before the core kept them (a window's own storage, `hope.mascot.<id>`) are handed over
 // the first time they're drawn, then dropped from there.
-import { isLook, lookOf, type Look } from "./mascot";
+import { isLook, lookOf, repairLook, type Look } from "./mascot";
 
 type Store = Pick<Storage, "getItem" | "removeItem">;
 /** Asks the core to keep a look; answers the one it keeps (the first drawn, if there was one). */
@@ -21,13 +24,18 @@ const pageStore = (): Store | null => {
   }
 };
 
-const kept = new Map<string, Look>();
+const kept = new Map<string, Look>(); // what this window draws, by id
+const inCore = new Set<string>(); // ids the core keeps a look for already: never asked to keep another
 let keeper: Keep | null = null;
 
 /** At start: the looks the core keeps (by id), and how to keep a new one. */
 export function keptLooks(all: Record<string, unknown>, keep: Keep) {
-  for (const [id, v] of Object.entries(all)) if (isLook(v, id)) kept.set(id, v);
   keeper = keep;
+  for (const [id, v] of Object.entries(all)) {
+    inCore.add(id);
+    const look = isLook(v, id) ? v : repairLook(v, id);
+    if (look) kept.set(id, look);
+  }
 }
 
 /** The agent's own Look: kept, or (the first time) grown from its id and kept now. */
@@ -37,11 +45,11 @@ export function savedLook(id: string, legacy: Store | null = pageStore()): Look 
   let look: Look | null = null;
   try {
     const v: unknown = JSON.parse(legacy?.getItem(LEGACY(id)) ?? "null");
-    if (isLook(v, id)) look = v;
+    look = isLook(v, id) ? v : repairLook(v, id);
   } catch {}
   look ??= lookOf(id);
   kept.set(id, look);
-  const keeping = keeper;
+  const keeping = inCore.has(id) ? null : keeper; // one it can't read: drawn from the id, not kept
   if (keeping) {
     keeping(id, look)
       .then((back) => {
@@ -59,5 +67,6 @@ export function savedLook(id: string, legacy: Store | null = pageStore()): Look 
 /** For checks: forget every look this page has, and how to keep one. */
 export function forgetKept() {
   kept.clear();
+  inCore.clear();
   keeper = null;
 }

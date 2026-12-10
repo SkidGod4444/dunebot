@@ -54,8 +54,8 @@ const PAGE = `(async () => {
 })();`;
 
 // What the page asks for itself while loading and sending (bots.list: the user's bots, a list like
-// agents.list, for the picker).
-const MINE = new Set(["threads.create", "threads.get", "threads.send", "threads.list", "threads.changes", "settings.get", "agents.list", "bots.list"]);
+// agents.list, for the picker; looks.list and looks.keep: each agent's mascot, kept by the core).
+const MINE = new Set(["threads.create", "threads.get", "threads.send", "threads.list", "threads.changes", "settings.get", "agents.list", "bots.list", "looks.list", "looks.keep"]);
 let failed = 0;
 const fail = (what: string) => {
   failed++;

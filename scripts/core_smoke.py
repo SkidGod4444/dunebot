@@ -61,6 +61,7 @@ look = {"v": 1, "seed": tid, "body": {"d": "M1 1Z"}}
 ok(tid not in send("looks.list")["result"], "a new chat has no mascot kept yet")
 ok(send("looks.keep", id=tid, look=look).get("result") == look, "a chat's mascot is kept")
 ok(send("looks.keep", id=tid, look={**look, "v": 2}).get("result") == look, "a second one for the same chat keeps the first")
+ok(send("looks.keep", id=tid, look={**look, "body": {"d": "M2 2Z"}}, replace=True).get("result") == look, "nothing replaces a kept one (an older Hope that can't draw it included)")
 ok("error" in send("looks.keep", id="no-such-chat", look=look), "a mascot for no chat or bot is refused")
 echo_look = {"v": 1, "seed": "echo"}
 ok(send("looks.keep", id="echo", look=echo_look).get("result") == echo_look, "the engine a chat runs on keeps one too (a filed chat's row shows it)")
