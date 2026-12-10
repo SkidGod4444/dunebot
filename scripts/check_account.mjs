@@ -119,7 +119,11 @@ if (!process.versions.electron) {
     const { spawnSync } = await import("node:child_process");
     // Electron's folder for this run: made and removed here (Electron leaves it busy until it's gone).
     const edir = fs.mkdtempSync(path.join(os.tmpdir(), "hope-account-e-"));
-    const r = spawnSync(process.execPath, [path.join(root, "node_modules", "electron", "cli.js"), fileURLToPath(import.meta.url)], {
+    const args = [path.join(root, "node_modules", "electron", "cli.js"), fileURLToPath(import.meta.url)];
+    // CI's Linux runners have no setuid sandbox helper (as in check_keychain.mjs). The windows here
+    // still get Electron's sandboxed preload, which is what is checked.
+    if (process.platform === "linux") args.push("--no-sandbox");
+    const r = spawnSync(process.execPath, args, {
       stdio: "inherit",
       timeout: 60_000,
       env: { ...process.env, ELECTRON_ENABLE_LOGGING: "", HOPE_ACCOUNT_CHECK_DIR: edir },
